@@ -1,0 +1,54 @@
+package com.zimparkspos.mobile.ui.theme
+
+import android.app.Activity
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+
+// ZimParks Brand Colors
+val ZimGreen = Color(0xFF1B5E20)        // Deep forest green
+val ZimGreenLight = Color(0xFF4CAF50)   // Light green
+val ZimGold = Color(0xFFFFC107)         // Accent gold
+val ZimBrown = Color(0xFF4E342E)        // Earth brown
+val ZimBackground = Color(0xFFF5F5F5)
+
+private val DarkColorScheme = darkColorScheme(
+    primary = Purple80,
+    secondary = PurpleGrey80,
+    tertiary = Pink80
+)
+
+private val LightColorScheme = lightColorScheme(
+    primary = ZimGreen,
+    onPrimary = Color.White,
+    secondary = ZimGold,
+    onSecondary = Color.Black,
+    background = ZimBackground,
+    surface = Color.White,
+    error = Color(0xFFB00020)
+
+    /* Other default colors to override
+    background = Color(0xFFFFFBFE),
+    surface = Color(0xFFFFFBFE),
+    onPrimary = Color.White,
+    onSecondary = Color.White,
+    onTertiary = Color.White,
+    onBackground = Color(0xFF1C1B1F),
+    onSurface = Color(0xFF1C1B1F),
+    */
+)
+
+@Composable
+fun ZimParksPOSTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = LightColorScheme,
+        content = content
+    )
+}

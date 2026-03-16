@@ -13,10 +13,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 
 // ZimParks Brand Colors
-val ZimGreen = Color(0xFF1B5E20)        // Deep forest green
+val ZimGreen = Color(0xFF154623)        // Dark olive green
 val ZimGreenLight = Color(0xFF4CAF50)   // Light green
-val ZimGold = Color(0xFFFFC107)         // Accent gold
-val ZimBrown = Color(0xFF4E342E)        // Earth brown
+val ZimYellow = Color(0xFFF3E71B)         // Yellow
+val ZimBrown = Color(0xFF9D8C1B)        // Olive
 val ZimBackground = Color(0xFFF5F5F5)
 
 private val DarkColorScheme = darkColorScheme(
@@ -28,8 +28,10 @@ private val DarkColorScheme = darkColorScheme(
 private val LightColorScheme = lightColorScheme(
     primary = ZimGreen,
     onPrimary = Color.White,
-    secondary = ZimGold,
+    secondary = ZimYellow,
     onSecondary = Color.Black,
+    tertiary = ZimBrown,
+    onTertiary = Color.Gray,
     background = ZimBackground,
     surface = Color.White,
     error = Color(0xFFB00020)

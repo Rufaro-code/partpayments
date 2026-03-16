@@ -24,10 +24,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
-import com.zimparkspos.mobile.ui.theme.ZimGold
+import com.zimparkspos.mobile.ui.theme.ZimYellow
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
+import com.zimparkspos.mobile.ui.theme.ZimBrown
 import coil.compose.AsyncImage
+import com.zimparkspos.mobile.navigation.NavRoutes
 
 @Composable
 fun LoginScreen(
@@ -190,12 +192,12 @@ fun LoginScreen(
 
                     // Forgot Password
                     TextButton(
-                        onClick = { /* Step 3 - Forgot password */ },
+                        onClick = { navController.navigate(NavRoutes.FORGOT_PASSWORD) },
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     ) {
                         Text(
                             text = "Forgot Password?",
-                            color = ZimGold,
+                            color = ZimYellow,
                             fontWeight = FontWeight.SemiBold
                         )
                     }

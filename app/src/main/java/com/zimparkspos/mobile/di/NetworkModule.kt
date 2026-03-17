@@ -1,6 +1,7 @@
 package com.zimparkspos.mobile.di
 import com.zimparkspos.mobile.BuildConfig
-
+import com.zimparkspos.mobile.core.network.AuthInterceptor
+import com.zimparkspos.mobile.core.network.SessionExpiredInterceptor
 import com.zimparkspos.mobile.data.remote.api.AuthApiService
 import dagger.Module
 import dagger.Provides
@@ -10,6 +11,7 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
 @Module
@@ -18,12 +20,32 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(): OkHttpClient {
-        val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY // Shows API logs in Logcat
+    fun provideLoggingInterceptor(): HttpLoggingInterceptor {
+        return HttpLoggingInterceptor().apply {
+            level = HttpLoggingInterceptor.Level.BODY
         }
+    }
+
+    @Provides
+    @Singleton
+    fun provideSessionExpiredInterceptor(): SessionExpiredInterceptor {
+        return SessionExpiredInterceptor()
+    }
+
+    @Provides
+    @Singleton
+    fun provideOkHttpClient(
+        authInterceptor: AuthInterceptor,
+        sessionExpiredInterceptor: SessionExpiredInterceptor,
+        loggingInterceptor: HttpLoggingInterceptor
+    ): OkHttpClient {
         return OkHttpClient.Builder()
-            .addInterceptor(logging)
+            .addInterceptor(authInterceptor)            // ← Attach JWT
+            .addInterceptor(sessionExpiredInterceptor)  // ← Handle 401
+            .addInterceptor(loggingInterceptor)         // ← Log requests
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
             .build()
     }
 

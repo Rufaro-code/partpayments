@@ -10,6 +10,7 @@ data class LoginResponse(
     val refreshToken: String,
     val role: String,
     val fullName: String,
+    val username: String,
     val stationId: String,
     val stationBanks: List<StationBank>
 )

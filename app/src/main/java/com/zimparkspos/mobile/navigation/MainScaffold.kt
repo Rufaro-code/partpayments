@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.zimparkspos.mobile.core.utils.AppSnackbarHost
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import kotlinx.coroutines.launch
@@ -25,6 +26,7 @@ fun MainScaffold(
     role: String,
     stationId: String,
     onLogout: () -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     content: @Composable () -> Unit
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -91,6 +93,9 @@ fun MainScaffold(
                     items = bottomNavItems,
                     hasFloatingCenter = hasFloatingCenter
                 )
+            },
+            snackbarHost = {
+                AppSnackbarHost(snackbarHostState = snackbarHostState) // ← Add this
             }
         ) { padding ->
             Box(

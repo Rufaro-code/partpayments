@@ -34,6 +34,8 @@ class SessionManager @Inject constructor(
         refreshToken: String,
         role: String,
         fullName: String,
+        username: String,
+        stationId: String,
         expiryDurationMillis: Long = 60 * 60 * 1000L
     ) {
         context.dataStore.edit { prefs ->
@@ -41,6 +43,8 @@ class SessionManager @Inject constructor(
             prefs[KEY_REFRESH_TOKEN] = refreshToken
             prefs[KEY_ROLE] = role
             prefs[KEY_FULL_NAME] = fullName
+            prefs[KEY_USERNAME] = username
+            prefs[KEY_STATION_ID] = stationId
             prefs[KEY_TOKEN_EXPIRY] = System.currentTimeMillis() + expiryDurationMillis
         }
     }

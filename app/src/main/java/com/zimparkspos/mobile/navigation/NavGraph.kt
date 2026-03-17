@@ -8,13 +8,14 @@ import com.zimparkspos.mobile.presentation.auth.forgot.ForgotPasswordScreen
 import com.zimparkspos.mobile.presentation.auth.forgot.OtpVerificationScreen
 import com.zimparkspos.mobile.presentation.auth.forgot.ResetPasswordScreen
 import com.zimparkspos.mobile.presentation.auth.login.LoginScreen
-import com.zimparkspos.mobile.presentation.dashboard.DashboardScreen
+import com.zimparkspos.mobile.presentation.dashboard.operator.OperatorDashboardScreen
+import com.zimparkspos.mobile.presentation.dashboard.supervisor.SupervisorDashboardScreen
 
 @Composable
-fun NavGraph(navController: NavHostController) {
+fun NavGraph(navController: NavHostController, startDestination: String = NavRoutes.LOGIN) {
     NavHost(
         navController = navController,
-        startDestination = NavRoutes.LOGIN
+        startDestination = startDestination
     ) {
         composable(NavRoutes.LOGIN) {
             LoginScreen(navController = navController)
@@ -35,10 +36,32 @@ fun NavGraph(navController: NavHostController) {
             ResetPasswordScreen(navController = navController, phoneNumber = phoneNumber, otp = otp)
         }
 
-        composable(NavRoutes.DASHBOARD) {
-            DashboardScreen(navController = navController)
+        // Operator
+        composable(NavRoutes.OPERATOR_DASHBOARD) {
+            OperatorDashboardScreen(navController = navController)
+        }
+        composable(NavRoutes.CREATE_TRANSACTION) {
+            // Coming soon
+        }
+        composable(NavRoutes.TRANSACTION_HISTORY) {
+            // Coming soon
+        }
+        composable(NavRoutes.CUSTOMERS) {
+            // Coming soon
         }
 
-        //TODO:  Add more screens as we build them
+        // Supervisor & Admin
+        composable(NavRoutes.SUPERVISOR_DASHBOARD) {
+            SupervisorDashboardScreen(navController = navController)
+        }
+        composable(NavRoutes.CREDIT_NOTES) {
+            // Coming soon
+        }
+        composable(NavRoutes.OPEN_SHIFT) {
+            // Coming soon — we'll build this with the Supervisor Dashboard
+        }
+        composable(NavRoutes.REPORTS) {
+            // Coming soon
+        }
     }
 }

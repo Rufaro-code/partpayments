@@ -18,7 +18,12 @@ class AuthRepository @Inject constructor(
             val response = api.login(LoginRequest(username, password))
             if (response.isSuccessful) {
                 val body = response.body()!!
-                sessionManager.saveSession(body.token, body.role, body.fullName)
+                sessionManager.saveSession(
+                    body.token,
+                    body.refreshToken,
+                    body.role,
+                    body.fullName
+                )
                 AuthResult.Success(role = body.role)
             } else {
                 AuthResult.Error("Invalid credentials. Please try again.")
@@ -43,7 +48,7 @@ class AuthRepository @Inject constructor(
 
     suspend fun verifyOtp(phoneNumber: String, otp: String): AuthResult {
         return try {
-            val response = api.verifyOtp(VerifyOtpRequest("OPERATOR", otp))
+            val response = api.verifyOtp(VerifyOtpRequest(phoneNumber, otp))
             if (response.isSuccessful) {
                 AuthResult.Success(role = "")
             } else {
@@ -56,7 +61,7 @@ class AuthRepository @Inject constructor(
 
     suspend fun resetPassword(phoneNumber: String, otp: String, newPassword: String): AuthResult {
         return try {
-            val response = api.resetPassword(ResetPasswordRequest("OPERATOR", otp, newPassword))
+            val response = api.resetPassword(ResetPasswordRequest(phoneNumber, otp, newPassword))
             if (response.isSuccessful) {
                 AuthResult.Success(role = "")
             } else {

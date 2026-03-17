@@ -8,20 +8,20 @@ object NavRoutes {
     const val RESET_PASSWORD = "reset_password/{phoneNumber}/{otp}"
 
     // Main - Operator
-    const val DASHBOARD = "dashboard"
+    const val OPERATOR_DASHBOARD = "operator_dashboard"
     const val CREATE_TRANSACTION = "create_transaction"
     const val TRANSACTION_HISTORY = "transaction_history"
     const val TRANSACTION_DETAIL = "transaction_detail/{transactionId}"
+
+    const val CASH_UP = "cash_up"
     const val CUSTOMERS = "customers"
     const val CUSTOMER_DETAIL = "customer_detail/{customerId}"
 
-    // Credit Notes
-    const val CREDIT_NOTE = "credit_note"
-
-    // Supervisor
+    // Supervisor & Admin
+    const val SUPERVISOR_DASHBOARD = "supervisor_dashboard"
+    const val CREDIT_NOTES = "credit_notes"
+    const val OPEN_SHIFT= "open_shift"
     const val REPORTS = "reports"
-
-    // Admin
     const val SETTINGS = "settings"
 
     // Helpers
@@ -29,4 +29,13 @@ object NavRoutes {
     fun customerDetail(id: String) = "customer_detail/$id"
     fun otpVerification(phoneNumber: String) = "otp_verification/$phoneNumber"
     fun resetPassword(phoneNumber: String, otp: String) = "reset_password/$phoneNumber/$otp"
+
+    // Role-based start destination
+    fun startDestinationForRole(role: String): String {
+        return when (role.uppercase()) {
+            "OPERATOR" -> OPERATOR_DASHBOARD
+            "SUPERVISOR", "ADMIN" -> SUPERVISOR_DASHBOARD
+            else -> LOGIN
+        }
+    }
 }

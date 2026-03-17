@@ -4,6 +4,8 @@ import com.zimparkspos.mobile.data.remote.dto.ForgotPasswordRequest
 import com.zimparkspos.mobile.data.remote.dto.ForgotPasswordResponse
 import com.zimparkspos.mobile.data.remote.dto.LoginRequest
 import com.zimparkspos.mobile.data.remote.dto.LoginResponse
+import com.zimparkspos.mobile.data.remote.dto.RefreshTokenRequest
+import com.zimparkspos.mobile.data.remote.dto.RefreshTokenResponse
 import com.zimparkspos.mobile.data.remote.dto.ResetPasswordRequest
 import com.zimparkspos.mobile.data.remote.dto.ResetPasswordResponse
 import com.zimparkspos.mobile.data.remote.dto.VerifyOtpRequest
@@ -16,6 +18,9 @@ interface AuthApiService {
 
     @POST("auth/login")
     suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
+
+    @POST("auth/refresh-token")
+    suspend fun refreshToken(@Body request: RefreshTokenRequest): Response<RefreshTokenResponse>
 
     @POST("auth/forgot-password")
     suspend fun forgotPassword(@Body request: ForgotPasswordRequest): Response<ForgotPasswordResponse>

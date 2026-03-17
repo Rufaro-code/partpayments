@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.data.repository.AuthRepository
 import com.zimparkspos.mobile.domain.model.AuthResult
+import com.zimparkspos.mobile.navigation.NavRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,15 +49,9 @@ class LoginViewModel @Inject constructor(
 
             when (val result = repository.login(state.username, state.password)) {
                 is AuthResult.Success -> {
-                    // Route based on role
-                    val destination = when (result.role) {
-                        "SUPERVISOR" -> "dashboard"
-                        "ADMIN" -> "dashboard"
-                        else -> "dashboard" // OPERATOR
-                    }
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        navigateTo = destination
+                        navigateTo = NavRoutes.startDestinationForRole(result.role) // ← Role based!
                     )
                 }
                 is AuthResult.Error -> {

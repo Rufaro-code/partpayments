@@ -7,8 +7,25 @@ data class LoginRequest(
 
 data class LoginResponse(
     val token: String,
+    val refreshToken: String,
     val role: String,
     val fullName: String,
+    val stationId: String,
+    val stationBanks: List<StationBank>
+)
+
+data class StationBank(
+    val code: String,
+    val name: String
+)
+
+data class RefreshTokenRequest(
+    val refreshToken: String
+)
+
+data class RefreshTokenResponse(
+    val token: String,
+    val refreshToken: String
 )
 
 data class ErrorResponse(
@@ -24,7 +41,7 @@ data class ForgotPasswordResponse(
 )
 
 data class VerifyOtpRequest(
-    val username: String,
+    val phoneNumber: String,
     val otp: String
 )
 
@@ -33,7 +50,7 @@ data class VerifyOtpResponse(
 )
 
 data class ResetPasswordRequest(
-    val username: String,
+    val phoneNumber: String,
     val otp: String,
     val newPassword: String
 )

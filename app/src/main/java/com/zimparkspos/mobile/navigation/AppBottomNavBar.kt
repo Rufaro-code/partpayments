@@ -17,13 +17,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.zimparkspos.mobile.ui.theme.ZimYellow
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 
 @Composable
 fun AppBottomNavBar(
     navController: NavController,
     items: List<BottomNavItem>,
-    hasFloatingCenter: Boolean = false // ← Add this flag
+    hasFloatingCenter: Boolean = false,
+    isShiftOpen: Boolean = true
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -34,6 +36,7 @@ fun AppBottomNavBar(
             .fillMaxWidth()
             .background(Color.Transparent)
     ) {
+        // Nav bar background — White
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -57,22 +60,27 @@ fun AppBottomNavBar(
         ) {
             items.forEachIndexed { index, item ->
                 if (hasFloatingCenter && index == centerIndex) {
-                    // Floating center button — Operator only
+                    // Floating center button
+                    // Gray when shift is closed, ZimGreen when open
                     Box(
                         modifier = Modifier
                             .size(56.dp)
                             .offset(y = (-16).dp)
                             .shadow(8.dp, CircleShape)
                             .clip(CircleShape)
-                            .background(ZimGreen),
+                            .background(if (isShiftOpen) ZimGreen else Color.Gray),
                         contentAlignment = Alignment.Center
                     ) {
                         IconButton(
                             onClick = {
-                                navController.navigate(item.route) {
-                                    launchSingleTop = true
+                                if (isShiftOpen) {
+                                    navController.navigate(item.route) {
+                                        launchSingleTop = true
+                                    }
                                 }
-                            }
+                                // Do nothing if shift is closed — banner already warns user
+                            },
+                            enabled = isShiftOpen
                         ) {
                             Icon(
                                 imageVector = item.icon,

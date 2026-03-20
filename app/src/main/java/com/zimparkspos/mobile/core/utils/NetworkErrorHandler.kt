@@ -1,5 +1,6 @@
 package com.zimparkspos.mobile.core.utils
 
+import com.google.gson.Gson
 import retrofit2.Response
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -8,6 +9,10 @@ import javax.inject.Singleton
 
 @Singleton
 class NetworkErrorHandler @Inject constructor() {
+
+    private data class ErrorBody(
+        val message: String = "Something went wrong."
+    )
 
     suspend fun <T> safeApiCall(apiCall: suspend () -> Response<T>): ApiResult<T> {
         return try {
@@ -22,10 +27,15 @@ class NetworkErrorHandler @Inject constructor() {
                     }
                 }
                 response.code() == 401 -> ApiResult.Error(ApiException.UnauthorizedException())
-                response.code() == 500 -> ApiResult.Error(ApiException.ServerException("Internal server error. Please try again later."))
                 else -> {
-                    val errorMsg = response.errorBody()?.string() ?: "Unknown error occurred"
-                    ApiResult.Error(ApiException.ServerException(errorMsg))
+                    // ✅ Extracts only the message field from ALL error responses
+                    val errorBody = response.errorBody()?.string()
+                    val errorMessage = try {
+                        Gson().fromJson(errorBody, ErrorBody::class.java).message
+                    } catch (e: Exception) {
+                        "Something went wrong."
+                    }
+                    ApiResult.Error(ApiException.ServerException(errorMessage))
                 }
             }
         } catch (e: UnknownHostException) {

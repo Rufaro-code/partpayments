@@ -3,6 +3,8 @@ import com.zimparkspos.mobile.BuildConfig
 import com.zimparkspos.mobile.core.network.AuthInterceptor
 import com.zimparkspos.mobile.core.network.SessionExpiredInterceptor
 import com.zimparkspos.mobile.data.remote.api.AuthApiService
+import com.zimparkspos.mobile.data.remote.api.DashboardApiService
+import com.zimparkspos.mobile.data.remote.api.ShiftApiService
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -63,5 +65,17 @@ object NetworkModule {
     @Singleton
     fun provideAuthApiService(retrofit: Retrofit): AuthApiService {
         return retrofit.create(AuthApiService::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideDashboardApiService(retrofit: Retrofit): DashboardApiService {
+        return retrofit.create(DashboardApiService::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideShiftApiService(retrofit: Retrofit): ShiftApiService {
+        return retrofit.create(ShiftApiService::class.java)
     }
 }

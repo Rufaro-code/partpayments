@@ -1,0 +1,22 @@
+package com.zimparkspos.mobile.data.remote.api
+
+import com.zimparkspos.mobile.data.remote.dto.CloseShiftResponse
+import com.zimparkspos.mobile.data.remote.dto.OpenShiftRequest
+import com.zimparkspos.mobile.data.remote.dto.ShiftResponse
+import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.Path
+
+interface ShiftApiService {
+
+    @POST("shifts/open")
+    suspend fun openShift(@Body request: OpenShiftRequest): Response<ShiftResponse>
+
+    @POST("shifts/close/{username}")
+    suspend fun closeShift(@Path("username") username: String): Response<CloseShiftResponse>
+
+    @GET("shifts/{username}")
+    suspend fun getShift(@Path("username") username: String): Response<ShiftResponse>
+}

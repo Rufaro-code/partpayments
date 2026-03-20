@@ -19,6 +19,8 @@ val ZimYellow = Color(0xFFF3E71B)         // Yellow
 val ZimBrown = Color(0xFF9D8C1B)        // Olive
 val ZimBackground = Color(0xFFF5F5F5)
 
+val ZimRed = Color(0xFFE53935)
+
 private val DarkColorScheme = darkColorScheme(
     primary = Purple80,
     secondary = PurpleGrey80,
@@ -34,7 +36,7 @@ private val LightColorScheme = lightColorScheme(
     onTertiary = Color.Gray,
     background = ZimBackground,
     surface = Color.White,
-    error = Color(0xFFB00020)
+    error = ZimRed
 
     /* Other default colors to override
     background = Color(0xFFFFFBFE),

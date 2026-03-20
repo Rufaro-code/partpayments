@@ -25,6 +25,7 @@ fun MainScaffold(
     fullName: String,
     role: String,
     stationId: String,
+    isShiftOpen: Boolean = true,
     onLogout: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     content: @Composable () -> Unit
@@ -91,7 +92,8 @@ fun MainScaffold(
                 AppBottomNavBar(
                     navController = navController,
                     items = bottomNavItems,
-                    hasFloatingCenter = hasFloatingCenter
+                    hasFloatingCenter = hasFloatingCenter,
+                    isShiftOpen = isShiftOpen
                 )
             },
             snackbarHost = {

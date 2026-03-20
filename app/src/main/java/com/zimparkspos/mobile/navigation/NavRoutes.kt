@@ -12,8 +12,8 @@ object NavRoutes {
     const val CREATE_TRANSACTION = "create_transaction"
     const val TRANSACTION_HISTORY = "transaction_history"
     const val TRANSACTION_DETAIL = "transaction_detail/{transactionId}"
-
     const val CASH_UP = "cash_up"
+    const val CLOSE_SHIFT = "close_shift"
     const val CUSTOMERS = "customers"
     const val CUSTOMER_DETAIL = "customer_detail/{customerId}"
 
@@ -22,6 +22,7 @@ object NavRoutes {
     const val CREDIT_NOTES = "credit_notes"
     const val OPEN_SHIFT= "open_shift"
     const val REPORTS = "reports"
+    const val PRODUCTS = "products"
     const val SETTINGS = "settings"
 
     // Helpers

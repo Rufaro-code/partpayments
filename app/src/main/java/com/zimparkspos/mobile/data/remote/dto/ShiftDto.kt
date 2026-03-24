@@ -64,3 +64,10 @@ data class OperatorStation(
     val name: String,
     val cluster: String
 )
+
+data class ActiveShiftResponse(
+    val id: String,
+    val username: String,
+    val status: String,
+    val startTime: String
+)

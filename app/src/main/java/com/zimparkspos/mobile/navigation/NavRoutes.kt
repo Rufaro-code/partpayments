@@ -20,6 +20,7 @@ object NavRoutes {
     // Supervisor & Admin
     const val SUPERVISOR_DASHBOARD = "supervisor_dashboard"
     const val CREDIT_NOTES = "credit_notes"
+    const val SHIFT_MANAGEMENT = "shift_management"
     const val OPEN_SHIFT= "open_shift"
     const val REPORTS = "reports"
     const val PRODUCTS = "products"

@@ -51,7 +51,7 @@ class LoginViewModel @Inject constructor(
                 is AuthResult.Success -> {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        navigateTo = NavRoutes.startDestinationForRole(result.role) // ← Role based!
+                        navigateTo = NavRoutes.startDestinationForRole(result.role)
                     )
                 }
                 is AuthResult.Error -> {

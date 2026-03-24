@@ -12,6 +12,7 @@ import com.zimparkspos.mobile.presentation.operator.dashboard.OperatorDashboardS
 import com.zimparkspos.mobile.presentation.operator.shift.CloseShiftScreen
 import com.zimparkspos.mobile.presentation.supervisor.dashboard.SupervisorDashboardScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.OpenShiftScreen
+import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftManagementScreen
 
 @Composable
 fun NavGraph(navController: NavHostController, startDestination: String = NavRoutes.LOGIN) {
@@ -59,6 +60,11 @@ fun NavGraph(navController: NavHostController, startDestination: String = NavRou
         composable(NavRoutes.SUPERVISOR_DASHBOARD) {
             SupervisorDashboardScreen(navController = navController)
         }
+
+        composable(NavRoutes.SHIFT_MANAGEMENT) {
+            ShiftManagementScreen(navController = navController)
+        }
+
         composable(NavRoutes.CREDIT_NOTES) {
             // Coming soon
         }

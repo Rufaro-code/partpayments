@@ -86,10 +86,6 @@ fun SupervisorDashboardScreen(
                 uiState.supervisorData?.let { data ->
                     StationOverviewCard(data)
                     ActiveOperatorsCard(data.activeOperators)
-                    ShiftManagementCard(
-                        shifts = data.shifts,
-                        onOpenShift = { navController.navigate(NavRoutes.OPEN_SHIFT) }
-                    )
                     PendingCreditNotesCard(
                         creditNotes = data.pendingCreditNotes,
                         onViewAll = { navController.navigate(NavRoutes.CREDIT_NOTES) }
@@ -248,44 +244,6 @@ fun OperatorRow(operator: ActiveOperatorData) {
                 color = Color.Gray,
                 fontSize = 12.sp
             )
-        }
-    }
-}
-
-// ─── Shift Management Card ────────────────────────────────────────────────────
-
-@Composable
-fun ShiftManagementCard(
-    shifts: List<ShiftSummaryData>,
-    onOpenShift: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(4.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Shift Management",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = ZimGreen
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            shifts.forEach { shift ->
-                ShiftRow(shift)
-                if (shift != shifts.last()) {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                }
-            }
         }
     }
 }

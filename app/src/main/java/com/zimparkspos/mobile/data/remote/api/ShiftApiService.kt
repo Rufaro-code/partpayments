@@ -1,5 +1,6 @@
 package com.zimparkspos.mobile.data.remote.api
 
+import com.zimparkspos.mobile.data.remote.dto.ActiveShiftResponse
 import com.zimparkspos.mobile.data.remote.dto.CloseShiftResponse
 import com.zimparkspos.mobile.data.remote.dto.OpenShiftRequest
 import com.zimparkspos.mobile.data.remote.dto.OperatorResponse
@@ -28,4 +29,7 @@ interface ShiftApiService {
         @Query("stationId") stationId: String,
         @Query("role") role: String = "OPERATOR"
     ): Response<PagedOperatorResponse>
+
+    @GET("shifts/active")
+    suspend fun getActiveShifts(): Response<List<ActiveShiftResponse>>
 }

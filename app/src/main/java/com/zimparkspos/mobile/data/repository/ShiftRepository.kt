@@ -5,6 +5,7 @@ import com.zimparkspos.mobile.core.utils.ApiResult
 import com.zimparkspos.mobile.core.utils.NetworkErrorHandler
 import com.zimparkspos.mobile.data.remote.api.ShiftApiService
 import com.zimparkspos.mobile.data.remote.dto.OpenShiftRequest
+import com.zimparkspos.mobile.data.remote.dto.OperatorResponse
 import com.zimparkspos.mobile.data.remote.dto.ShiftErrorResponse
 import com.zimparkspos.mobile.domain.model.CloseShiftData
 import com.zimparkspos.mobile.domain.model.ShiftData
@@ -93,6 +94,15 @@ class ShiftRepository @Inject constructor(
             }
             is ApiResult.Error -> ShiftResult.Error(result.exception.message ?: "Failed to fetch shift.")
             else -> ShiftResult.Error("Something went wrong.")
+        }
+    }
+
+    suspend fun getOperators(stationId: String): List<OperatorResponse> {
+        return when (val result = errorHandler.safeApiCall {
+            api.getOperatorsByStation(stationId)
+        }) {
+            is ApiResult.Success -> result.data.content
+            else -> emptyList()
         }
     }
 }

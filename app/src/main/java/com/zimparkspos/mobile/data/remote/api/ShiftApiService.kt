@@ -2,12 +2,15 @@ package com.zimparkspos.mobile.data.remote.api
 
 import com.zimparkspos.mobile.data.remote.dto.CloseShiftResponse
 import com.zimparkspos.mobile.data.remote.dto.OpenShiftRequest
+import com.zimparkspos.mobile.data.remote.dto.OperatorResponse
+import com.zimparkspos.mobile.data.remote.dto.PagedOperatorResponse
 import com.zimparkspos.mobile.data.remote.dto.ShiftResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface ShiftApiService {
 
@@ -19,4 +22,10 @@ interface ShiftApiService {
 
     @GET("shifts/{username}")
     suspend fun getShift(@Path("username") username: String): Response<ShiftResponse>
+
+    @GET("users")
+    suspend fun getOperatorsByStation(
+        @Query("stationId") stationId: String,
+        @Query("role") role: String = "OPERATOR"
+    ): Response<PagedOperatorResponse>
 }

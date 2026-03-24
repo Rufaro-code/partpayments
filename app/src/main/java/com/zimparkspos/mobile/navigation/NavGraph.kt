@@ -8,10 +8,10 @@ import com.zimparkspos.mobile.presentation.auth.forgot.ForgotPasswordScreen
 import com.zimparkspos.mobile.presentation.auth.forgot.OtpVerificationScreen
 import com.zimparkspos.mobile.presentation.auth.forgot.ResetPasswordScreen
 import com.zimparkspos.mobile.presentation.auth.login.LoginScreen
-import com.zimparkspos.mobile.presentation.dashboard.operator.OperatorDashboardScreen
-import com.zimparkspos.mobile.presentation.dashboard.supervisor.SupervisorDashboardScreen
-import com.zimparkspos.mobile.presentation.shift.CloseShiftScreen
-import com.zimparkspos.mobile.presentation.shift.OpenShiftScreen
+import com.zimparkspos.mobile.presentation.operator.dashboard.OperatorDashboardScreen
+import com.zimparkspos.mobile.presentation.operator.shift.CloseShiftScreen
+import com.zimparkspos.mobile.presentation.supervisor.dashboard.SupervisorDashboardScreen
+import com.zimparkspos.mobile.presentation.supervisor.shift.OpenShiftScreen
 
 @Composable
 fun NavGraph(navController: NavHostController, startDestination: String = NavRoutes.LOGIN) {

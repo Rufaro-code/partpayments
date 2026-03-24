@@ -1,8 +1,9 @@
-package com.zimparkspos.mobile.presentation.shift
+package com.zimparkspos.mobile.presentation.shared.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.session.SessionManager
+import com.zimparkspos.mobile.data.remote.dto.OperatorResponse
 import com.zimparkspos.mobile.data.repository.ShiftRepository
 import com.zimparkspos.mobile.domain.model.CloseShiftData
 import com.zimparkspos.mobile.domain.model.ShiftData
@@ -15,6 +16,10 @@ import javax.inject.Inject
 
 data class ShiftUiState(
     val username: String = "",
+    val selectedOperator: OperatorResponse? = null,
+    val operators: List<OperatorResponse> = emptyList(),
+    val isDropdownExpanded: Boolean = false,
+    val isLoadingOperators: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val openedShift: ShiftData? = null,
@@ -33,6 +38,7 @@ class ShiftViewModel @Inject constructor(
 
     init {
         loadUsername()
+        loadOperators()
     }
 
     private fun loadUsername() {
@@ -42,14 +48,37 @@ class ShiftViewModel @Inject constructor(
         }
     }
 
-    fun onUsernameChange(value: String) {
-        _uiState.value = _uiState.value.copy(username = value, errorMessage = null)
+    private fun loadOperators() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoadingOperators = true)
+            val stationId = sessionManager.getStationId() ?: ""
+            val operators = repository.getOperators(stationId)
+            _uiState.value = _uiState.value.copy(
+                operators = operators,
+                isLoadingOperators = false
+            )
+        }
+    }
+
+    fun onOperatorSelected(operator: OperatorResponse) {
+        _uiState.value = _uiState.value.copy(
+            selectedOperator = operator,
+            username = operator.username,
+            isDropdownExpanded = false,
+            errorMessage = null
+        )
+    }
+
+    fun onDropdownExpanded(expanded: Boolean) {
+        _uiState.value = _uiState.value.copy(isDropdownExpanded = expanded)
     }
 
     fun openShift() {
         val username = _uiState.value.username.trim()
         if (username.isBlank()) {
-            _uiState.value = _uiState.value.copy(errorMessage = "Please enter the operator username.")
+            _uiState.value = _uiState.value.copy(
+                errorMessage = "Please select an operator."
+            )
             return
         }
         viewModelScope.launch {
@@ -71,6 +100,12 @@ class ShiftViewModel @Inject constructor(
             }
         }
     }
+
+
+    fun onUsernameChange(value: String) {
+        _uiState.value = _uiState.value.copy(username = value, errorMessage = null)
+    }
+
 
     fun showCloseConfirmation() {
         _uiState.value = _uiState.value.copy(showCloseConfirmation = true)

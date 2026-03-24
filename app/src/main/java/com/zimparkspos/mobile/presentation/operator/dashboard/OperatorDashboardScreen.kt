@@ -1,4 +1,4 @@
-package com.zimparkspos.mobile.presentation.dashboard.operator
+package com.zimparkspos.mobile.presentation.operator.dashboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -23,7 +23,7 @@ import com.zimparkspos.mobile.domain.model.PrinterData
 import com.zimparkspos.mobile.domain.model.ShiftData
 import com.zimparkspos.mobile.navigation.MainScaffold
 import com.zimparkspos.mobile.navigation.NavRoutes
-import com.zimparkspos.mobile.presentation.dashboard.DashboardViewModel
+import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight

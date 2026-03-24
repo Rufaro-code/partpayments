@@ -38,3 +38,29 @@ data class CloseShiftResponse(
     val operator: String,
     val status: String
 )
+
+data class PagedOperatorResponse(
+    val content: List<OperatorResponse>,
+    val totalElements: Int,
+    val totalPages: Int,
+    val number: Int,
+    val size: Int,
+    val first: Boolean,
+    val last: Boolean
+)
+data class OperatorResponse(
+    val id: String,
+    val username: String,
+    val fullName: String,
+    val role: String,
+    val permissions: List<String>,
+    val station: OperatorStation,
+    val active: Boolean,
+    val cellPhone: String
+)
+
+data class OperatorStation(
+    val id: String,
+    val name: String,
+    val cluster: String
+)

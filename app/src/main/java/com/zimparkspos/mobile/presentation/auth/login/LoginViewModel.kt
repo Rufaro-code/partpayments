@@ -47,7 +47,7 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, errorMessage = null)
 
-            when (val result = repository.login(state.username, state.password)) {
+            when (val result = repository.login(state.username.trim(), state.password)) {
                 is AuthResult.Success -> {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,

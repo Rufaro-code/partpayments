@@ -1,10 +1,11 @@
-package com.zimparkspos.mobile.presentation.shift
+package com.zimparkspos.mobile.presentation.supervisor.shift
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -12,12 +13,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.domain.model.ShiftData
+import com.zimparkspos.mobile.presentation.shared.viewmodel.ShiftViewModel
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 
@@ -33,24 +34,14 @@ fun OpenShiftScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = "Open Shift",
-                        fontWeight = FontWeight.Bold,
-                        color = ZimYellow
-                    )
+                    Text(text = "Open Shift", fontWeight = FontWeight.Bold, color = ZimYellow)
                 },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(
-                            Icons.Default.ArrowBack,
-                            contentDescription = "Back",
-                            tint = ZimYellow
-                        )
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = ZimYellow)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = ZimGreen
-                )
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = ZimGreen)
             )
         }
     ) { padding ->
@@ -62,7 +53,6 @@ fun OpenShiftScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (uiState.openedShift != null) {
-                // Success State
                 ShiftOpenedCard(
                     shift = uiState.openedShift!!,
                     onDone = {
@@ -71,7 +61,6 @@ fun OpenShiftScreen(
                     }
                 )
             } else {
-                // Input State
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
@@ -82,32 +71,107 @@ fun OpenShiftScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Text(
-                            text = "Enter Operator Details",
+                            text = "Select Operator",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = ZimGreen
                         )
 
                         Text(
-                            text = "Enter the operator's username to open a shift for them.",
+                            text = "Select an operator from your station to open a shift for.",
                             fontSize = 14.sp,
                             color = Color.Gray
                         )
 
-                        // Username Field
-                        OutlinedTextField(
-                            value = uiState.username,
-                            onValueChange = viewModel::onUsernameChange,
-                            label = { Text("Operator Username") },
-                            leadingIcon = {
-                                Icon(Icons.Default.Person, contentDescription = null)
-                            },
-                            placeholder = { Text("e.g. john.moyo") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            shape = RoundedCornerShape(8.dp),
-                            isError = uiState.errorMessage != null
-                        )
+                        // Operators Dropdown
+                        if (uiState.isLoadingOperators) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    color = ZimGreen,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        } else if (uiState.operators.isEmpty()) {
+                            // No offline operators
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = Color(0xFFFFF3E0)
+                                ),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.Info,
+                                        contentDescription = null,
+                                        tint = Color(0xFFFF9800),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = "No offline operators found for your station.",
+                                        fontSize = 13.sp,
+                                        color = Color(0xFFE65100)
+                                    )
+                                }
+                            }
+                        } else {
+                            // Dropdown
+                            ExposedDropdownMenuBox(
+                                expanded = uiState.isDropdownExpanded,
+                                onExpandedChange = { viewModel.onDropdownExpanded(it) }
+                            ) {
+                                OutlinedTextField(
+                                    value = uiState.selectedOperator?.fullName ?: "",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Select Operator") },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Person, contentDescription = null)
+                                    },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(
+                                            expanded = uiState.isDropdownExpanded
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor(),
+                                    shape = RoundedCornerShape(8.dp),
+                                    isError = uiState.errorMessage != null
+                                )
+
+                                ExposedDropdownMenu(
+                                    expanded = uiState.isDropdownExpanded,
+                                    onDismissRequest = { viewModel.onDropdownExpanded(false) }
+                                ) {
+                                    uiState.operators.forEach { operator ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(
+                                                        text = operator.fullName,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = 14.sp
+                                                    )
+                                                    Text(
+                                                        text = operator.username,
+                                                        fontSize = 12.sp,
+                                                        color = Color.Gray
+                                                    )
+                                                }
+                                            },
+                                            onClick = { viewModel.onOperatorSelected(operator) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
 
                         // Error Message
                         uiState.errorMessage?.let { error ->
@@ -132,11 +196,9 @@ fun OpenShiftScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp),
-                            enabled = !uiState.isLoading,
+                            enabled = !uiState.isLoading && uiState.selectedOperator != null,
                             shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = ZimGreen
-                            )
+                            colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
                         ) {
                             if (uiState.isLoading) {
                                 CircularProgressIndicator(

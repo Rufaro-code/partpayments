@@ -1,4 +1,4 @@
-package com.zimparkspos.mobile.presentation.dashboard
+package com.zimparkspos.mobile.presentation.shared.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

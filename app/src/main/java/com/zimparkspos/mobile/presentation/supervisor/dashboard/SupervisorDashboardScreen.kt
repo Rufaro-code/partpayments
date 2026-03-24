@@ -1,4 +1,4 @@
-package com.zimparkspos.mobile.presentation.dashboard.supervisor
+package com.zimparkspos.mobile.presentation.supervisor.dashboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -23,7 +23,7 @@ import androidx.navigation.NavController
 import com.zimparkspos.mobile.domain.model.*
 import com.zimparkspos.mobile.navigation.MainScaffold
 import com.zimparkspos.mobile.navigation.NavRoutes
-import com.zimparkspos.mobile.presentation.dashboard.DashboardViewModel
+import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
@@ -110,8 +110,7 @@ fun StationOverviewCard(data: SupervisorDashboardData) {
         elevation = CardDefaults.cardElevation(4.dp)
     ) {
         Column(
-            modifier = Modifier
-                .background(ZimGreen)
+            modifier = Modifier.background(ZimGreen)
                 .padding(16.dp)
         ) {
             Text(
@@ -177,8 +176,7 @@ fun ActiveOperatorsCard(operators: List<ActiveOperatorData>) {
                     color = ZimGreen
                 )
                 Box(
-                    modifier = Modifier
-                        .background(ZimGreen, CircleShape)
+                    modifier = Modifier.background(ZimGreen, CircleShape)
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
@@ -278,13 +276,6 @@ fun ShiftManagementCard(
                     fontWeight = FontWeight.Bold,
                     color = ZimGreen
                 )
-                Button(
-                    onClick = onOpenShift,
-                    colors = ButtonDefaults.buttonColors(containerColor = ZimGreen),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(text = "+ Open Shift", fontSize = 12.sp)
-                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -379,8 +370,7 @@ fun PendingCreditNotesCard(
                     if (creditNotes.isNotEmpty()) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Box(
-                            modifier = Modifier
-                                .background(ZimRed, CircleShape)
+                            modifier = Modifier.background(ZimRed, CircleShape)
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Text(

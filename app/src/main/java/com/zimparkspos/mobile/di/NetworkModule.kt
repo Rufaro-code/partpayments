@@ -7,6 +7,7 @@ import com.zimparkspos.mobile.data.remote.api.CreditNoteApiService
 import com.zimparkspos.mobile.data.remote.api.DashboardApiService
 import com.zimparkspos.mobile.data.remote.api.ShiftApiService
 import com.zimparkspos.mobile.data.remote.api.TransactionApiService
+import com.zimparkspos.mobile.data.remote.api.UserApiService
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -91,5 +92,11 @@ object NetworkModule {
     @Singleton
     fun provideTransactionApiService(retrofit: Retrofit): TransactionApiService {
         return retrofit.create(TransactionApiService::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideUserApiService(retrofit: Retrofit): UserApiService {
+        return retrofit.create(UserApiService::class.java)
     }
 }

@@ -36,6 +36,11 @@ fun ShiftManagementScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    val navBackStackEntry = navController.currentBackStackEntry
+    LaunchedEffect(navBackStackEntry) {
+        viewModel.loadActiveShifts()
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(

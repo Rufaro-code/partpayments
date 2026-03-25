@@ -23,6 +23,7 @@ object NavRoutes {
     const val REPORTS = "reports"
     const val PRODUCTS = "products"
     const val SETTINGS = "settings"
+    const val USER_PERMISSIONS = "user_permissions/{operatorId}"
 
     // Shared
     const val CREDIT_NOTES = "credit_notes"
@@ -37,6 +38,7 @@ object NavRoutes {
     fun resetPassword(phoneNumber: String, otp: String) = "reset_password/$phoneNumber/$otp"
     fun closeShift(username: String) = "close_shift/$username"
     fun shiftSummary(username: String) = "shift_summary/$username"
+    fun userPermissions(operatorId: String) = "user_permissions/$operatorId"
 
     // Role-based start destination
     fun startDestinationForRole(role: String): String {

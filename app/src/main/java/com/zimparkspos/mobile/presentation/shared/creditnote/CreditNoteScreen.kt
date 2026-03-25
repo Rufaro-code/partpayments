@@ -68,58 +68,6 @@ fun CreditNoteScreen(
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = ZimYellow)
                     }
                 },
-                actions = {
-                    // Credit Notes notification badge
-                    if (pendingCreditNotes > 0) {
-                        Box(contentAlignment = Alignment.TopEnd) {
-                            Icon(
-                                Icons.Default.Notifications,
-                                contentDescription = "Pending Credit Notes",
-                                tint = ZimYellow
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .offset(x = 6.dp, y = (-4).dp)
-                                    .background(Color.Red, CircleShape)
-                                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    .align(Alignment.TopEnd)
-                            ) {
-                                Text(
-                                    text = pendingCreditNotes.toString(),
-                                    color = Color.White,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    // Voids notification badge
-                    if (pendingVoids > 0) {
-                        Box(contentAlignment = Alignment.TopEnd) {
-                            Icon(
-                                Icons.Default.NotificationsActive,
-                                contentDescription = "Pending Voids",
-                                tint = ZimYellow
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .offset(x = 6.dp, y = (-4).dp)
-                                    .background(Color.Red, CircleShape)
-                                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    .align(Alignment.TopEnd)
-                            ) {
-                                Text(
-                                    text = pendingVoids.toString(),
-                                    color = Color.White,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = ZimGreen)
             )
         },

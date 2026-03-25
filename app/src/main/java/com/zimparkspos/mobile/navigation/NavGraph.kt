@@ -12,6 +12,7 @@ import com.zimparkspos.mobile.presentation.dashboard.operator.OperatorDashboardS
 import com.zimparkspos.mobile.presentation.operator.shift.CloseShiftScreen
 import com.zimparkspos.mobile.presentation.shared.creditnote.CreditNoteScreen
 import com.zimparkspos.mobile.presentation.supervisor.dashboard.SupervisorDashboardScreen
+import com.zimparkspos.mobile.presentation.supervisor.settings.SettingsScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.OpenShiftScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftManagementScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftSummaryScreen
@@ -87,6 +88,10 @@ fun NavGraph(navController: NavHostController, startDestination: String = NavRou
         composable(NavRoutes.SHIFT_SUMMARY) { backStackEntry ->
             val username = backStackEntry.arguments?.getString("username") ?: ""
             ShiftSummaryScreen(navController = navController, username = username)
+        }
+
+        composable(NavRoutes.SETTINGS) {
+            SettingsScreen(navController = navController)
         }
     }
 }

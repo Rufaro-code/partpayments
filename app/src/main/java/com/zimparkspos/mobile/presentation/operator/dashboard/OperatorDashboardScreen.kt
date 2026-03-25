@@ -1,4 +1,4 @@
-package com.zimparkspos.mobile.presentation.operator.dashboard
+package com.zimparkspos.mobile.presentation.dashboard.operator
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -6,12 +6,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -27,8 +29,6 @@ import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
-import com.zimparkspos.mobile.ui.theme.ZimRed
-import kotlin.math.round
 
 @Composable
 fun OperatorDashboardScreen(
@@ -44,6 +44,77 @@ fun OperatorDashboardScreen(
         }
     }
 
+    // Show loading spinner before data arrives
+    if (uiState.isLoading && uiState.shiftData == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = ZimGreen)
+        }
+        return@OperatorDashboardScreen
+    }
+
+    // No active shift — show plain screen, NO navigation
+    if (!uiState.isShiftOpen) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(ZimGreen, ZimGreenLight)
+                    )
+                )
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(text = "🔒", fontSize = 64.sp)
+
+                Text(
+                    text = "No Active Shift",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+
+                Text(
+                    text = "You don't have an active shift.\nPlease contact your supervisor to open one.",
+                    fontSize = 14.sp,
+                    color = Color.White.copy(alpha = 0.8f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Button(
+                    onClick = viewModel::logout,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFE53935)
+                    )
+                ) {
+                    Icon(
+                        Icons.Default.ExitToApp,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Logout",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+        return@OperatorDashboardScreen
+    }
+
+    // Active shift — show full dashboard with navigation
     MainScaffold(
         navController = navController,
         title = "Dashboard",
@@ -53,7 +124,7 @@ fun OperatorDashboardScreen(
         isShiftOpen = uiState.isShiftOpen,
         onLogout = viewModel::logout
     ) {
-        if (uiState.isLoading && uiState.dashboardData == null && uiState.shiftData == null) {
+        if (uiState.isLoading && uiState.dashboardData == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = ZimGreen)
             }
@@ -92,12 +163,12 @@ fun OperatorDashboardScreen(
                             Icon(
                                 Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = ZimRed,
+                                tint = Color(0xFFE53935),
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
                                 text = "No active shift. Transactions are disabled.",
-                                color = ZimRed,
+                                color = Color(0xFFE53935),
                                 fontSize = 13.sp
                             )
                         }
@@ -150,8 +221,8 @@ fun OperatorDashboardScreen(
 @Composable
 fun RealShiftDetailsCard(
     shift: ShiftData,
-    onCloseShift: () -> Unit
-    ) {
+    onCloseShift: () -> Unit  // ← Added
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -173,7 +244,7 @@ fun RealShiftDetailsCard(
                     modifier = Modifier
                         .background(
                             color = if (shift.status == "Open") Color(0xFF4CAF50)
-                            else ZimRed,
+                            else Color(0xFFE53935),
                             shape = RoundedCornerShape(20.dp)
                         )
                         .padding(horizontal = 12.dp, vertical = 4.dp)
@@ -200,14 +271,14 @@ fun RealShiftDetailsCard(
 
             if (shift.status == "Open") {
                 Button(
-                    onClick =  onCloseShift,
+                    onClick = onCloseShift, // ← Navigates to CloseShiftScreen
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ZimRed
+                        containerColor = Color(0xFFE53935)
                     )
                 ) {
-                    Text(text = "Close Shift")
+                    Text(text = "Close Shift", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -328,7 +399,7 @@ fun TransactionSummaryCard(data: DashboardData) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 TransactionCountCard("Total", data.totalTransactions, ZimGreen, Modifier.weight(1f))
-                TransactionCountCard("Voids", data.voids, ZimRed, Modifier.weight(1f))
+                TransactionCountCard("Voids", data.voids, Color(0xFFE53935), Modifier.weight(1f))
                 TransactionCountCard("Credits", data.creditNotes, ZimYellow, Modifier.weight(1f))
             }
 
@@ -377,7 +448,7 @@ fun PrinterStatusCard(printer: PrinterData, onTestPrint: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .background(
-                            if (isOnline) Color(0xFF4CAF50) else ZimRed,
+                            if (isOnline) Color(0xFF4CAF50) else Color(0xFFE53935),
                             RoundedCornerShape(20.dp)
                         )
                         .padding(horizontal = 12.dp, vertical = 4.dp)

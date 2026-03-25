@@ -29,8 +29,15 @@ import com.zimparkspos.mobile.ui.theme.ZimRed
 @Composable
 fun CloseShiftScreen(
     navController: NavController,
+    username: String = "",
     viewModel: ShiftViewModel = hiltViewModel()
 ) {
+    LaunchedEffect(username) {
+        if (username.isNotBlank()) {
+            viewModel.onUsernameChange(username)
+        }
+    }
+
     val uiState by viewModel.uiState.collectAsState()
 
     // Close confirmation dialog
@@ -258,10 +265,10 @@ fun ShiftClosedCard(shift: CloseShiftData, onDone: () -> Unit) {
             // Shift Summary
             ShiftInfoRow("Shift ID", shift.id)
             ShiftInfoRow("Operator", shift.operator)
-            ShiftInfoRow("Closed By", shift.closedBy)
+            shift.closedBy?.let { ShiftInfoRow("Closed By", it) }
             ShiftInfoRow("Date", shift.date)
             ShiftInfoRow("Start Time", shift.start)
-            ShiftInfoRow("End Time", shift.end)
+            shift.end?.let { ShiftInfoRow("End Time", it) }
 
             HorizontalDivider()
 

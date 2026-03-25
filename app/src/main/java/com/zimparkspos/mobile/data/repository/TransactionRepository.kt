@@ -1,0 +1,30 @@
+package com.zimparkspos.mobile.data.repository
+
+import com.zimparkspos.mobile.core.utils.ApiResult
+import com.zimparkspos.mobile.core.utils.NetworkErrorHandler
+import com.zimparkspos.mobile.data.remote.api.TransactionApiService
+import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
+import javax.inject.Inject
+
+class TransactionRepository @Inject constructor(
+    private val api: TransactionApiService,
+    private val errorHandler: NetworkErrorHandler
+) {
+    suspend fun getTransactions(
+        status: String? = null,
+        customerId: String? = null,
+        shiftId: String? = null
+    ): ApiResult<List<TransactionResponse>> {
+        return errorHandler.safeApiCall {
+            api.getTransactions(status, customerId, shiftId)
+        }
+    }
+
+    suspend fun approveVoid(ref: String): ApiResult<TransactionResponse> {
+        return errorHandler.safeApiCall { api.approveVoid(ref) }
+    }
+
+    suspend fun rejectVoid(ref: String): ApiResult<TransactionResponse> {
+        return errorHandler.safeApiCall { api.rejectVoid(ref) }
+    }
+}

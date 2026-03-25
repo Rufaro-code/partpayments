@@ -86,10 +86,6 @@ fun SupervisorDashboardScreen(
                 uiState.supervisorData?.let { data ->
                     StationOverviewCard(data)
                     ActiveOperatorsCard(data.activeOperators)
-                    PendingCreditNotesCard(
-                        creditNotes = data.pendingCreditNotes,
-                        onViewAll = { navController.navigate(NavRoutes.CREDIT_NOTES) }
-                    )
                 }
             }
         }
@@ -296,121 +292,6 @@ fun ShiftRow(shift: ShiftSummaryData) {
                 color = ZimGreen,
                 fontSize = 13.sp
             )
-        }
-    }
-}
-
-// ─── Pending Credit Notes Card ────────────────────────────────────────────────
-
-@Composable
-fun PendingCreditNotesCard(
-    creditNotes: List<PendingCreditNoteData>,
-    onViewAll: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(4.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Pending Credit Notes",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = ZimGreen
-                    )
-                    if (creditNotes.isNotEmpty()) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier.background(ZimRed, CircleShape)
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                text = creditNotes.size.toString(),
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-                TextButton(onClick = onViewAll) {
-                    Text(text = "View All", color = ZimGreenLight)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            if (creditNotes.isEmpty()) {
-                Text(
-                    text = "No pending credit notes",
-                    color = Color.Gray,
-                    fontSize = 14.sp
-                )
-            } else {
-                creditNotes.take(3).forEach { note ->
-                    CreditNoteRow(note)
-                    if (note != creditNotes.last()) {
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun CreditNoteRow(note: PendingCreditNoteData) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = note.clientName,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp
-            )
-            Text(
-                text = note.reason,
-                color = Color.Gray,
-                fontSize = 12.sp
-            )
-            Text(
-                text = "By ${note.requestedBy} • ${note.date}",
-                color = Color.Gray,
-                fontSize = 11.sp
-            )
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                text = "USD ${String.format("%.2f", note.amount)}",
-                fontWeight = FontWeight.Bold,
-                color = ZimGreen,
-                fontSize = 14.sp
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            // Approve button
-            Button(
-                onClick = { /* Approval flow — coming soon */ },
-                colors = ButtonDefaults.buttonColors(containerColor = ZimGreen),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Icon(
-                    Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(text = "Approve", fontSize = 11.sp)
-            }
         }
     }
 }

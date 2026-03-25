@@ -13,24 +13,30 @@ object NavRoutes {
     const val TRANSACTION_HISTORY = "transaction_history"
     const val TRANSACTION_DETAIL = "transaction_detail/{transactionId}"
     const val CASH_UP = "cash_up"
-    const val CLOSE_SHIFT = "close_shift"
     const val CUSTOMERS = "customers"
     const val CUSTOMER_DETAIL = "customer_detail/{customerId}"
 
     // Supervisor & Admin
     const val SUPERVISOR_DASHBOARD = "supervisor_dashboard"
-    const val CREDIT_NOTES = "credit_notes"
     const val SHIFT_MANAGEMENT = "shift_management"
     const val OPEN_SHIFT= "open_shift"
     const val REPORTS = "reports"
     const val PRODUCTS = "products"
     const val SETTINGS = "settings"
 
+    // Shared
+    const val CREDIT_NOTES = "credit_notes"
+    const val CLOSE_SHIFT = "close_shift/{username}"
+    const val SHIFT_SUMMARY = "shift_summary/{username}"
+
+
     // Helpers
     fun transactionDetail(id: String) = "transaction_detail/$id"
     fun customerDetail(id: String) = "customer_detail/$id"
     fun otpVerification(phoneNumber: String) = "otp_verification/$phoneNumber"
     fun resetPassword(phoneNumber: String, otp: String) = "reset_password/$phoneNumber/$otp"
+    fun closeShift(username: String) = "close_shift/$username"
+    fun shiftSummary(username: String) = "shift_summary/$username"
 
     // Role-based start destination
     fun startDestinationForRole(role: String): String {

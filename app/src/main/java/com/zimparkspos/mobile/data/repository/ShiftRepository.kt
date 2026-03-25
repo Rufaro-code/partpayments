@@ -115,4 +115,32 @@ class ShiftRepository @Inject constructor(
             else -> emptyList()
         }
     }
+
+    suspend fun getShiftSummary(username: String): ShiftResult {
+        return when (val result = errorHandler.safeApiCall {
+            api.getShiftSummary(username)
+        }) {
+            is ApiResult.Success -> {
+                val s = result.data
+                ShiftResult.CloseSuccess(
+                    CloseShiftData(
+                        closedBy = s.closedBy,
+                        date = s.date,
+                        creditNotes = s.creditNotes,
+                        totalBaseAmount = s.totalBaseAmount,
+                        byCurrency = s.byCurrency,
+                        start = s.start,
+                        end = s.end,
+                        totalTxns = s.totalTxns,
+                        id = s.id,
+                        voids = s.voids,
+                        operator = s.operator,
+                        status = s.status
+                    )
+                )
+            }
+            is ApiResult.Error -> ShiftResult.Error(result.exception.message ?: "Failed to fetch shift summary.")
+            else -> ShiftResult.Error("Something went wrong.")
+        }
+    }
 }

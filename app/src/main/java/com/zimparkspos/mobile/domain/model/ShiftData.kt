@@ -13,13 +13,13 @@ data class ShiftData(
 )
 
 data class CloseShiftData(
-    val closedBy: String,
+    val closedBy: String?,
     val date: String,
     val creditNotes: Int,
     val totalBaseAmount: Double,
     val byCurrency: Map<String, Double>,
     val start: String,
-    val end: String,
+    val end: String?,
     val totalTxns: Int,
     val id: String,
     val voids: Int,

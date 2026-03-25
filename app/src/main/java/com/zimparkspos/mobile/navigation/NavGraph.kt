@@ -8,11 +8,13 @@ import com.zimparkspos.mobile.presentation.auth.forgot.ForgotPasswordScreen
 import com.zimparkspos.mobile.presentation.auth.forgot.OtpVerificationScreen
 import com.zimparkspos.mobile.presentation.auth.forgot.ResetPasswordScreen
 import com.zimparkspos.mobile.presentation.auth.login.LoginScreen
-import com.zimparkspos.mobile.presentation.operator.dashboard.OperatorDashboardScreen
+import com.zimparkspos.mobile.presentation.dashboard.operator.OperatorDashboardScreen
 import com.zimparkspos.mobile.presentation.operator.shift.CloseShiftScreen
+import com.zimparkspos.mobile.presentation.shared.creditnote.CreditNoteScreen
 import com.zimparkspos.mobile.presentation.supervisor.dashboard.SupervisorDashboardScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.OpenShiftScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftManagementScreen
+import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftSummaryScreen
 
 @Composable
 fun NavGraph(navController: NavHostController, startDestination: String = NavRoutes.LOGIN) {
@@ -43,15 +45,20 @@ fun NavGraph(navController: NavHostController, startDestination: String = NavRou
         composable(NavRoutes.OPERATOR_DASHBOARD) {
             OperatorDashboardScreen(navController = navController)
         }
+
         composable(NavRoutes.CREATE_TRANSACTION) {
             // Coming soon
         }
+
         composable(NavRoutes.TRANSACTION_HISTORY) {
             // Coming soon
         }
-        composable(NavRoutes.CLOSE_SHIFT) {
-            CloseShiftScreen(navController = navController)
+
+        composable(NavRoutes.CLOSE_SHIFT) { backStackEntry ->
+            val username = backStackEntry.arguments?.getString("username") ?: ""
+            CloseShiftScreen(navController = navController, username = username)
         }
+
         composable(NavRoutes.CUSTOMERS) {
             // Coming soon
         }
@@ -66,13 +73,20 @@ fun NavGraph(navController: NavHostController, startDestination: String = NavRou
         }
 
         composable(NavRoutes.CREDIT_NOTES) {
-            // Coming soon
+            CreditNoteScreen(navController = navController)
         }
+
         composable(NavRoutes.OPEN_SHIFT) {
             OpenShiftScreen(navController = navController)
         }
+
         composable(NavRoutes.REPORTS) {
             // Coming soon
+        }
+
+        composable(NavRoutes.SHIFT_SUMMARY) { backStackEntry ->
+            val username = backStackEntry.arguments?.getString("username") ?: ""
+            ShiftSummaryScreen(navController = navController, username = username)
         }
     }
 }

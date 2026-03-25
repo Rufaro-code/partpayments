@@ -1,6 +1,7 @@
 package com.zimparkspos.mobile.presentation.supervisor.shift
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,6 +25,7 @@ import androidx.navigation.NavController
 import com.zimparkspos.mobile.data.remote.dto.ActiveShiftResponse
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.ui.theme.ZimGreen
+import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,7 +63,6 @@ fun ShiftManagementScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Summary chip — active only
             ShiftSummaryChip(
                 label = "Active Shifts",
                 count = uiState.activeShifts.size,
@@ -69,7 +70,6 @@ fun ShiftManagementScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Open Shift Button
             Button(
                 onClick = { navController.navigate(NavRoutes.OPEN_SHIFT) },
                 modifier = Modifier
@@ -78,39 +78,45 @@ fun ShiftManagementScreen(
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
             ) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = "Open New Shift", fontWeight = FontWeight.Bold)
             }
 
-            // Active Shifts List
-            if (uiState.isLoading) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = ZimGreen)
+            when {
+                uiState.isLoading -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = ZimGreen)
+                    }
                 }
-            } else if (uiState.activeShifts.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(text = "No active shifts", color = Color.Gray)
+                uiState.activeShifts.isEmpty() -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(text = "No active shifts", color = Color.Gray)
+                    }
                 }
-            } else {
-                Text(
-                    text = "Active Shifts",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = ZimGreen
-                )
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(uiState.activeShifts) { shift ->
-                        ActiveShiftCard(shift = shift)
+                else -> {
+                    Text(
+                        text = "Active Shifts",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ZimGreen
+                    )
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(uiState.activeShifts) { shift ->
+                            ActiveShiftCard(
+                                navController = navController,
+                                shift = shift,
+                                onCloseShift = {
+                                    navController.navigate(
+                                        NavRoutes.closeShift(shift.username)
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
             }
 
-            // Error
             uiState.errorMessage?.let { error ->
                 Card(
                     colors = CardDefaults.cardColors(
@@ -132,12 +138,7 @@ fun ShiftManagementScreen(
 // ─── Summary Chip ─────────────────────────────────────────────────────────────
 
 @Composable
-fun ShiftSummaryChip(
-    label: String,
-    count: Int,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
+fun ShiftSummaryChip(label: String, count: Int, color: Color, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(8.dp),
@@ -149,12 +150,7 @@ fun ShiftSummaryChip(
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = count.toString(),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = color
-            )
+            Text(text = count.toString(), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = color)
             Text(text = label, fontSize = 12.sp, color = Color.Gray)
         }
     }
@@ -163,9 +159,18 @@ fun ShiftSummaryChip(
 // ─── Active Shift Card ────────────────────────────────────────────────────────
 
 @Composable
-fun ActiveShiftCard(shift: ActiveShiftResponse) {
+fun ActiveShiftCard(
+    navController: NavController,
+    shift: ActiveShiftResponse,
+    onCloseShift: () -> Unit
+) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                navController.navigate(NavRoutes.shiftSummary(shift.username))
+            }
+        ,
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(4.dp)
     ) {
@@ -176,8 +181,10 @@ fun ActiveShiftCard(shift: ActiveShiftResponse) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Avatar
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
                 Box(
                     modifier = Modifier
                         .size(44.dp)
@@ -199,29 +206,20 @@ fun ActiveShiftCard(shift: ActiveShiftResponse) {
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp
                     )
-                    Text(
-                        text = "Shift ID: ${shift.id}",
-                        color = Color.Gray,
-                        fontSize = 12.sp
-                    )
-                    Text(
-                        text = "Started: ${shift.startTime}",
-                        color = Color.Gray,
-                        fontSize = 12.sp
-                    )
+                    Text(text = "Shift ID: ${shift.id}", color = Color.Gray, fontSize = 12.sp)
+                    Text(text = "Started: ${shift.startTime}", color = Color.Gray, fontSize = 12.sp)
                 }
             }
 
-            // Status Badge
-            Box(
-                modifier = Modifier
-                    .background(Color(0xFF4CAF50), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
+            Button(
+                onClick = onCloseShift,
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ZimRed)
             ) {
                 Text(
-                    text = shift.status.uppercase(),
+                    text = "Close",
                     color = Color.White,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
             }

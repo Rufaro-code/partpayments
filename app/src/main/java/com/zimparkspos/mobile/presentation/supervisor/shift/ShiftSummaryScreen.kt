@@ -20,6 +20,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.domain.model.CloseShiftData
 import com.zimparkspos.mobile.navigation.NavRoutes
+import com.zimparkspos.mobile.ui.theme.ZimBrown
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
@@ -46,11 +47,6 @@ fun ShiftSummaryScreen(
                             fontWeight = FontWeight.Bold,
                             color = ZimYellow,
                             fontSize = 18.sp
-                        )
-                        Text(
-                            text = username,
-                            color = Color.White.copy(alpha = 0.8f),
-                            fontSize = 12.sp
                         )
                     }
                 },
@@ -211,15 +207,15 @@ fun ShiftSummaryContent(summary: CloseShiftData, modifier: Modifier = Modifier) 
                 modifier = Modifier.weight(1f)
             )
             SummaryCounterCard(
-                label = "Voids",
-                count = summary.voids,
-                color = Color(0xFFE53935),
+                label = "Credit Notes",
+                count = summary.creditNotes,
+                color = ZimBrown,
                 modifier = Modifier.weight(1f)
             )
             SummaryCounterCard(
-                label = "Credit Notes",
-                count = summary.creditNotes,
-                color = ZimYellow,
+                label = "Voids",
+                count = summary.voids,
+                color = Color(0xFFE53935),
                 modifier = Modifier.weight(1f)
             )
         }

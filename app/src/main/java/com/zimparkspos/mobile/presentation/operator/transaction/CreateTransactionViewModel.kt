@@ -356,7 +356,7 @@ class CreateTransactionViewModel @Inject constructor(
             _uiState.value = state.copy(isLoading = true, errorMessage = null)
 
             val stationId = sessionManager.getStationId() ?: ""
-            val username = sessionManager.getUsername() ?: ""
+            val fullName = sessionManager.getFullName() ?: ""
             val shiftId = sessionManager.getShiftId() ?: ""
             val vatRate = 15.5
             val vatAmount = cartTotal * (vatRate / 100)
@@ -378,7 +378,7 @@ class CreateTransactionViewModel @Inject constructor(
                 currency = state.selectedCurrency,
                 customerName = state.selectedCustomer?.name,
                 customerId = state.selectedCustomer?.id,
-                operatorName = username,
+                operatorName = fullName,
                 station = TransactionStation(
                     id = stationId,
                     name = stationId,

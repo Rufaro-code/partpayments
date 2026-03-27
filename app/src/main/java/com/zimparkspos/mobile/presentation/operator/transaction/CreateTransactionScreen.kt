@@ -2,6 +2,7 @@ package com.zimparkspos.mobile.presentation.operator.transaction
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -18,7 +18,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -658,7 +660,7 @@ fun ReceiptCard(
     val displayTendered = if (isUSD) amountTendered else amountTendered
     val change = displayTendered - displayAmount
     // Generate QR code from receipt number or transaction ref
-    val qrContent = "https://fdms.zimra.co.zw"
+    val qrContent = "https://fdms.zimra.co.zw/Receipt/Result?DeviceId=0000012896&ReceiptDate=11%2F11%2F2024%2000%3A00%3A00&ReceiptGlobalNo=0000112439&ReceiptQrData=A6FF-E04B-F842-547B"
     val qrBitmap: Bitmap = remember(qrContent) { generateQrCode(qrContent) }
 
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(4.dp)) {
@@ -671,22 +673,34 @@ fun ReceiptCard(
                     .size(80.dp)
             )
             Text(text = "Zimbabwe National Parks", fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
-            Text(text = "Official Receipt", fontWeight = FontWeight.Bold, fontSize = 14.sp, textAlign = TextAlign.Center)
+            Text(text = "Official Receipt", fontWeight = FontWeight.Normal, fontSize = 14.sp, textAlign = TextAlign.Center)
             Text(text = "VAT 15.5% Inclusive", fontSize = 12.sp, color = Color.Gray, textAlign = TextAlign.Center)
 
             Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(thickness = 1.dp, color = Color.DarkGray)
-            Spacer(modifier = Modifier.height(8.dp))
-
-            ReceiptDetailRow("Ref", transaction.ref)
-            ReceiptDetailRow("Operator", transaction.operatorName)
-            ReceiptDetailRow("Shift", transaction.shiftId)
-            ReceiptDetailRow("Date", transaction.txDate)
-            ReceiptDetailRow("Time", transaction.txTime)
-            ReceiptDetailRow("Customer", transaction.customerName ?: "Walk-in")
-
-            Spacer(modifier = Modifier.height(8.dp))
             HorizontalDivider(thickness = 1.dp, color = Color.LightGray)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            ReceiptDetailRow("Ref :", transaction.ref)
+            ReceiptDetailRow("Operator :", transaction.operatorName)
+            ReceiptDetailRow("Shift :", transaction.shiftId)
+            ReceiptDetailRow("Date :", transaction.txDate)
+            ReceiptDetailRow("Time :", transaction.txTime)
+            ReceiptDetailRow("Customer :", transaction.customerName ?: "Walk-in")
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+            ) {
+                drawLine(
+                    color = Color.LightGray,
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, 0f),
+                    strokeWidth = 4f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
 
             // Items
@@ -704,7 +718,19 @@ fun ReceiptCard(
             }
 
             Spacer(modifier = Modifier.height(4.dp))
-            HorizontalDivider(thickness = 1.dp, color = Color.LightGray)
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+            ) {
+                drawLine(
+                    color = Color.LightGray,
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, 0f),
+                    strokeWidth = 4f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
 
             val subTotal = transaction.amount - transaction.vatAmount
@@ -712,7 +738,7 @@ fun ReceiptCard(
             ReceiptDetailRow("VAT (15.5% Inc)", "$currency ${String.format("%.2f", if (isUSD) transaction.vatAmount else transaction.vatAmount * exchangeRate)}")
 
             Spacer(modifier = Modifier.height(4.dp))
-            HorizontalDivider(thickness = 2.dp, color = Color.DarkGray)
+            HorizontalDivider(thickness = 1.dp, color = Color.LightGray)
             Spacer(modifier = Modifier.height(4.dp))
 
             // Total
@@ -734,7 +760,21 @@ fun ReceiptCard(
                 ReceiptDetailRow("Base Amount (USD)", "USD ${String.format("%.2f", transaction.amount)}")
                 ReceiptDetailRow("Exchange Rate", "1 USD = ${String.format("%.2f", exchangeRate)} $currency")
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(4.dp))
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+            ) {
+                drawLine(
+                    color = Color.LightGray,
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, 0f),
+                    strokeWidth = 4f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
 
             // QR Code
             Image(

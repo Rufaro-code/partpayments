@@ -1,0 +1,16 @@
+package com.zimparkspos.mobile.data.repository
+
+import com.zimparkspos.mobile.core.utils.ApiResult
+import com.zimparkspos.mobile.core.utils.NetworkErrorHandler
+import com.zimparkspos.mobile.data.remote.api.CustomerApiService
+import com.zimparkspos.mobile.data.remote.dto.CustomerResponse
+import javax.inject.Inject
+
+class CustomerRepository @Inject constructor(
+    private val api: CustomerApiService,
+    private val errorHandler: NetworkErrorHandler
+) {
+    suspend fun getCustomers(): ApiResult<List<CustomerResponse>> {
+        return errorHandler.safeApiCall { api.getCustomers() }
+    }
+}

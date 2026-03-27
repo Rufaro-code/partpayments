@@ -27,6 +27,7 @@ class SessionManager @Inject constructor(
         private val KEY_USERNAME = stringPreferencesKey("username")
         private val KEY_STATION_ID = stringPreferencesKey("station_id")
         private val KEY_TOKEN_EXPIRY = longPreferencesKey("token_expiry")
+        private val KEY_SHIFT_ID = stringPreferencesKey("shift_id")
     }
 
     suspend fun saveSession(
@@ -97,6 +98,15 @@ class SessionManager @Inject constructor(
             prefs[KEY_TOKEN_EXPIRY] = System.currentTimeMillis() + expiryDurationMillis
         }
     }
+
+    suspend fun saveShiftId(shiftId: String) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_SHIFT_ID] = shiftId
+        }
+    }
+
+    suspend fun getShiftId(): String? =
+        context.dataStore.data.first()[KEY_SHIFT_ID]
 
     suspend fun clearSession() {
         context.dataStore.edit { it.clear() }

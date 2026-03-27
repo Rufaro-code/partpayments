@@ -4,7 +4,10 @@ import com.zimparkspos.mobile.core.network.AuthInterceptor
 import com.zimparkspos.mobile.core.network.SessionExpiredInterceptor
 import com.zimparkspos.mobile.data.remote.api.AuthApiService
 import com.zimparkspos.mobile.data.remote.api.CreditNoteApiService
+import com.zimparkspos.mobile.data.remote.api.CurrencyApiService
+import com.zimparkspos.mobile.data.remote.api.CustomerApiService
 import com.zimparkspos.mobile.data.remote.api.DashboardApiService
+import com.zimparkspos.mobile.data.remote.api.ProductApiService
 import com.zimparkspos.mobile.data.remote.api.ShiftApiService
 import com.zimparkspos.mobile.data.remote.api.TransactionApiService
 import com.zimparkspos.mobile.data.remote.api.UserApiService
@@ -98,5 +101,23 @@ object NetworkModule {
     @Singleton
     fun provideUserApiService(retrofit: Retrofit): UserApiService {
         return retrofit.create(UserApiService::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideProductApiService(retrofit: Retrofit): ProductApiService {
+        return retrofit.create(ProductApiService::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideCustomerApiService(retrofit: Retrofit): CustomerApiService {
+        return retrofit.create(CustomerApiService::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideCurrencyApiService(retrofit: Retrofit): CurrencyApiService {
+        return retrofit.create(CurrencyApiService::class.java)
     }
 }

@@ -79,4 +79,5 @@ dependencies {
     implementation(libs.material.icons.extended)
     implementation(libs.coil)
     implementation(libs.lifecycle.viewmodel.ktx)
+    implementation(libs.zxing.core)
 }

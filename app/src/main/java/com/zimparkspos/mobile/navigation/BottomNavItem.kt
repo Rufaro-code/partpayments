@@ -39,7 +39,7 @@ sealed class BottomNavItem(
     )
     object CreditNotes : BottomNavItem(
         route = NavRoutes.CREDIT_NOTES,
-        label = "Credit Notes",
+        label = "Approvals",
         icon = Icons.Default.NoteAlt
     )
     object OpenShift : BottomNavItem(NavRoutes.OPEN_SHIFT, "Open Shift", Icons.Default.Add)

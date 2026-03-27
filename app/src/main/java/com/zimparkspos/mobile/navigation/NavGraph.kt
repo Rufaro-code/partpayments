@@ -10,6 +10,7 @@ import com.zimparkspos.mobile.presentation.auth.forgot.ResetPasswordScreen
 import com.zimparkspos.mobile.presentation.auth.login.LoginScreen
 import com.zimparkspos.mobile.presentation.dashboard.operator.OperatorDashboardScreen
 import com.zimparkspos.mobile.presentation.operator.shift.CloseShiftScreen
+import com.zimparkspos.mobile.presentation.operator.transaction.CreateTransactionScreen
 import com.zimparkspos.mobile.presentation.shared.creditnote.CreditNoteScreen
 import com.zimparkspos.mobile.presentation.supervisor.dashboard.SupervisorDashboardScreen
 import com.zimparkspos.mobile.presentation.supervisor.settings.SettingsScreen
@@ -48,7 +49,7 @@ fun NavGraph(navController: NavHostController, startDestination: String = NavRou
         }
 
         composable(NavRoutes.CREATE_TRANSACTION) {
-            // Coming soon
+            CreateTransactionScreen(navController = navController)
         }
 
         composable(NavRoutes.TRANSACTION_HISTORY) {

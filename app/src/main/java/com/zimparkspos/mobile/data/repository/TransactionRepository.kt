@@ -3,6 +3,8 @@ package com.zimparkspos.mobile.data.repository
 import com.zimparkspos.mobile.core.utils.ApiResult
 import com.zimparkspos.mobile.core.utils.NetworkErrorHandler
 import com.zimparkspos.mobile.data.remote.api.TransactionApiService
+import com.zimparkspos.mobile.data.remote.dto.CreateTransactionRequest
+import com.zimparkspos.mobile.data.remote.dto.EntryTransactionResponse
 import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
 import javax.inject.Inject
 
@@ -10,6 +12,12 @@ class TransactionRepository @Inject constructor(
     private val api: TransactionApiService,
     private val errorHandler: NetworkErrorHandler
 ) {
+
+    suspend fun createTransaction(
+        request: CreateTransactionRequest
+    ): ApiResult<TransactionResponse> {
+        return errorHandler.safeApiCall { api.createTransaction(request) }
+    }
     suspend fun getTransactions(
         status: String? = null,
         customerId: String? = null,
@@ -26,5 +34,9 @@ class TransactionRepository @Inject constructor(
 
     suspend fun rejectVoid(ref: String): ApiResult<TransactionResponse> {
         return errorHandler.safeApiCall { api.rejectVoid(ref) }
+    }
+
+    suspend fun getEntryTickets(txRef: String): ApiResult<List<EntryTransactionResponse>> {
+        return errorHandler.safeApiCall { api.getEntryTickets(txRef) }
     }
 }

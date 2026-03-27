@@ -477,7 +477,7 @@ fun VoidCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = transaction.customerName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(text = transaction.customerName ?: "N/A", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(text = transaction.ref, color = Color.Gray, fontSize = 12.sp)
                     Text(
                         text = "${transaction.currency} ${String.format("%.2f", transaction.amount)}",

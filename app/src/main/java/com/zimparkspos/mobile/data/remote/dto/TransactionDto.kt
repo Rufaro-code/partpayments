@@ -9,8 +9,8 @@ data class TransactionResponse(
     val txTime: String,
     val txDate: String,
     val currency: String,
-    val customerName: String,
-    val customerId: String,
+    val customerName: String?,
+    val customerId: String?,
     val operatorName: String,
     val station: TransactionStation,
     val bankCode: String,
@@ -20,10 +20,32 @@ data class TransactionResponse(
     val vatRate: Double,
     val vatAmount: Double,
     val shiftId: String,
+    val virtualDeviceId: String?,
+    val hasEntry: Boolean,
     val itemsList: List<TransactionItem>,
     val breakdown: List<TransactionBreakdown>,
     val vehicle: TransactionVehicle?,
     val receipt: TransactionReceipt?
+)
+
+data class CreateTransactionRequest(
+    val productCode: String,
+    val items: Int,
+    val amount: Double,
+    val currency: String,
+    val customerName: String? = null,
+    val customerId: String? = null,
+    val operatorName: String,
+    val station: TransactionStation,
+    val bankCode: String,
+    val vatRate: Double,
+    val vatAmount: Double,
+    val shiftId: String,
+    val virtualDeviceId: String,
+    val hasEntry: Boolean,
+    val itemsList: List<TransactionItem>,
+    val breakdown: List<TransactionBreakdown>,
+    val vehicle: TransactionVehicle? = null
 )
 
 data class TransactionStation(
@@ -33,8 +55,8 @@ data class TransactionStation(
 )
 
 data class TransactionItem(
-    val id: Long,
-    val txRef: String,
+    val id: Long? = null,
+    val txRef: String? = null,
     val productCode: String,
     val descr: String,
     val quantity: Int,
@@ -43,8 +65,8 @@ data class TransactionItem(
 )
 
 data class TransactionBreakdown(
-    val id: Long,
-    val txRef: String,
+    val id: Long? = null,
+    val txRef: String? = null,
     val originalCurrency: String,
     val originalAmount: Double,
     val type: String,
@@ -53,7 +75,7 @@ data class TransactionBreakdown(
 )
 
 data class TransactionVehicle(
-    val txRef: String,
+    val txRef: String? = null,
     val plate: String,
     val make: String,
     val model: String,
@@ -71,4 +93,13 @@ data class TransactionReceipt(
     val vatRate: Double,
     val vatAmount: Double,
     val shiftId: String
+)
+
+data class EntryTransactionResponse(
+    val id: Long,
+    val txRef: String,
+    val productCode: String,
+    val productDescr: String,
+    val amount: Double,
+    val createdAt: String
 )

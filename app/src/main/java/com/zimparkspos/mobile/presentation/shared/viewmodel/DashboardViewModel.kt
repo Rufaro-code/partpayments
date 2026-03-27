@@ -73,9 +73,10 @@ class DashboardViewModel @Inject constructor(
     private suspend fun fetchShift(username: String) {
         when (val result = shiftRepository.getShift(username)) {
             is ShiftResult.Success -> {
+                sessionManager.saveShiftId(result.shift.id)
                 _uiState.value = _uiState.value.copy(
                     shiftData = result.shift,
-                    isShiftOpen = result.shift.status == "Open" // ← Check if open
+                    isShiftOpen = result.shift.status == "Open"
                 )
             }
             is ShiftResult.Error -> {

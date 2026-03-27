@@ -181,7 +181,7 @@ class CreditNoteViewModel @Inject constructor(
     fun onVoidSearch(query: String) {
         _uiState.value = _uiState.value.copy(voidSearch = query)
         val filtered = _uiState.value.allVoids.filter {
-            it.customerName.contains(query, ignoreCase = true) ||
+            it.customerName?.contains(query, ignoreCase = true) == true ||
                     it.ref.contains(query, ignoreCase = true) ||
                     it.operatorName.contains(query, ignoreCase = true)
         }

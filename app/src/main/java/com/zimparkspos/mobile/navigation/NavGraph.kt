@@ -58,7 +58,12 @@ fun NavGraph(navController: NavHostController, startDestination: String = NavRou
         }
 
         composable(NavRoutes.TRANSACTION_HISTORY) {
-            // Coming soon
+            TransactionHistoryScreen(navController = navController)
+        }
+
+        composable(NavRoutes.TRANSACTION_DETAIL) { backStackEntry ->
+            val ref = backStackEntry.arguments?.getString("ref") ?: ""
+            TransactionDetailScreen(navController = navController, ref = ref)
         }
 
         composable(NavRoutes.CLOSE_SHIFT) { backStackEntry ->
@@ -111,15 +116,6 @@ fun NavGraph(navController: NavHostController, startDestination: String = NavRou
 
         composable(NavRoutes.SETTINGS) {
             SettingsScreen(navController = navController)
-        }
-
-        // Shared
-        composable(NavRoutes.TRANSACTION_HISTORY) {
-            TransactionHistoryScreen(navController = navController)
-        }
-        composable(NavRoutes.TRANSACTION_DETAIL) { backStackEntry ->
-            val ref = backStackEntry.arguments?.getString("ref") ?: ""
-            TransactionDetailScreen(navController = navController, ref = ref)
         }
     }
 }

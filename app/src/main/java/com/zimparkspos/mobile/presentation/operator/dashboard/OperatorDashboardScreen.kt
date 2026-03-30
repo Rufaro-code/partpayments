@@ -183,12 +183,15 @@ fun OperatorDashboardScreen(
                 uiState.shiftData?.let { shift ->
                     RealShiftDetailsCard(
                         shift = shift,
-                        onCloseShift = { navController.navigate(NavRoutes.CLOSE_SHIFT) }
+                        onCloseShift = {
+                            navController.navigate(NavRoutes.closeShift(uiState.username))
+                        }
                     )
                 }
 
                 // Revenue & Transaction clickable tiles
-                uiState.dashboardData?.let { data ->
+                if (uiState.dashboardData != null) {
+                    val data = uiState.dashboardData!!
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -206,6 +209,12 @@ fun OperatorDashboardScreen(
                             onClick = { navController.navigate(NavRoutes.TRANSACTION_SUMMARY) }
                         )
                     }
+                } else if (!uiState.isLoading && uiState.errorMessage == null) {
+                    // Dashboard loaded but returned no data — show retry
+                    TilesErrorCard(
+                        message = "Could not load dashboard data.",
+                        onRetry = viewModel::refreshDashboard
+                    )
                 }
 
                 // Printer clickable tile
@@ -216,20 +225,50 @@ fun OperatorDashboardScreen(
                     )
                 }
 
-                // Error Message
+                // Error Message — shown when API call fails
                 uiState.errorMessage?.let { error ->
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer
-                        )
-                    ) {
-                        Text(
-                            text = error,
-                            modifier = Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
+                    TilesErrorCard(
+                        message = error,
+                        onRetry = viewModel::refreshDashboard
+                    )
                 }
+            }
+        }
+    }
+}
+
+// ─── Tiles Error / Retry Card ─────────────────────────────────────────────────
+
+@Composable
+fun TilesErrorCard(message: String, onRetry: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
+        elevation = CardDefaults.cardElevation(2.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(16.dp)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Dashboard unavailable",
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFE53935),
+                    fontSize = 14.sp
+                )
+                Text(
+                    text = message,
+                    color = Color(0xFFE53935).copy(alpha = 0.8f),
+                    fontSize = 12.sp
+                )
+            }
+            TextButton(onClick = onRetry) {
+                Text(text = "Retry", color = ZimGreen, fontWeight = FontWeight.Bold)
             }
         }
     }

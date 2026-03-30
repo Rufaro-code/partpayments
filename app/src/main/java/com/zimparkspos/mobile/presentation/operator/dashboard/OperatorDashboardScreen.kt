@@ -31,6 +31,7 @@ import com.zimparkspos.mobile.domain.model.ShiftData
 import com.zimparkspos.mobile.navigation.MainScaffold
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
+import com.zimparkspos.mobile.ui.theme.ZimBlack
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimYellow
@@ -300,7 +301,7 @@ fun TransactionTile(data: DashboardData, modifier: Modifier = Modifier, onClick:
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Transactions", fontSize = 12.sp, color = Color.Gray)
+                Text(text = "Transactions", fontSize = 12.sp, color = Color.Black)
                 Icon(
                     Icons.Default.ChevronRight,
                     contentDescription = null,
@@ -313,12 +314,12 @@ fun TransactionTile(data: DashboardData, modifier: Modifier = Modifier, onClick:
                 text = data.totalTransactions.toString(),
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
-                color = ZimGreen
+                color = ZimBlack
             )
             Spacer(modifier = Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text = "${data.voids} voids", fontSize = 11.sp, color = Color(0xFFE53935))
-                Text(text = "${data.creditNotes} credits", fontSize = 11.sp, color = ZimYellow)
+                Text(text = "${data.creditNotes} credits", fontSize = 11.sp, color = ZimBlack)
             }
         }
     }

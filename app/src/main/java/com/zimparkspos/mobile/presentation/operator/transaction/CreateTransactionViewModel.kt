@@ -12,7 +12,20 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
+
+// ─── UI-layer model for a single confirmed payment line ───────────────────────
+
+data class PaymentLineEntry(
+    val id: String = UUID.randomUUID().toString(),
+    val currency: String,
+    val paymentType: String,
+    val amountInCurrency: Double,
+    val amountUSD: Double          // always the USD equivalent for balance tracking
+)
+
+// ─── UiState ──────────────────────────────────────────────────────────────────
 
 data class CreateTransactionUiState(
     // Products
@@ -43,24 +56,30 @@ data class CreateTransactionUiState(
     val vehicleColour: String = "",
     val addVehicle: Boolean = false,
 
-    // Payment
-    val paymentBreakdowns: List<PaymentBreakdown> = emptyList(),
-    val selectedCurrency: String = "USD",
-    val selectedPaymentType: String = "CASH",
-    val selectedBankCode: String = "",
-    val paymentAmount: String = "",
+    // Payment — current line being built in the form
+    val currentCurrency: String = "USD",
+    val currentPaymentType: String = "CASH",
+    val currentPaymentAmount: String = "",
+    val selectedCurrencyRate: Double = 1.0,   // exchange rate for currentCurrency
+
+    // Payment — confirmed lines
+    val paymentLines: List<PaymentLineEntry> = emptyList(),
+
+    // Available currencies from API
     val currencies: List<CurrencyResponse> = emptyList(),
-    val selectedCurrencyRate: Double = 1.0,
-    val convertedAmount: Double = 0.0,
+
+    // Entry tickets
     val entryTicketCount: Int = 0,
     val isLoadingEntryTickets: Boolean = false,
 
-    // Navigation
+    // Navigation / async state
     val currentStep: Int = 0,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val successTransaction: TransactionResponse? = null
 )
+
+// ─── ViewModel ────────────────────────────────────────────────────────────────
 
 @HiltViewModel
 class CreateTransactionViewModel @Inject constructor(
@@ -87,19 +106,15 @@ class CreateTransactionViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isLoadingProducts = true)
             val stationId = sessionManager.getStationId() ?: ""
             when (val result = productRepository.getProducts(stationId)) {
-                is ApiResult.Success -> {
-                    _uiState.value = _uiState.value.copy(
-                        products = result.data,
-                        filteredProducts = result.data,
-                        isLoadingProducts = false
-                    )
-                }
-                is ApiResult.Error -> {
-                    _uiState.value = _uiState.value.copy(
-                        isLoadingProducts = false,
-                        errorMessage = result.exception.message
-                    )
-                }
+                is ApiResult.Success -> _uiState.value = _uiState.value.copy(
+                    products = result.data,
+                    filteredProducts = result.data,
+                    isLoadingProducts = false
+                )
+                is ApiResult.Error -> _uiState.value = _uiState.value.copy(
+                    isLoadingProducts = false,
+                    errorMessage = result.exception.message
+                )
                 else -> {}
             }
         }
@@ -122,7 +137,6 @@ class CreateTransactionViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(
             showDurationSheet = true,
             pendingProduct = product,
-            // ← Pre-fill with existing values if already in cart
             pendingIsDaily = existing?.isDaily ?: false,
             pendingQuantity = existing?.quantity ?: 1,
             pendingDays = existing?.numberOfDays ?: 1
@@ -130,10 +144,7 @@ class CreateTransactionViewModel @Inject constructor(
     }
 
     fun onDurationTypeSelected(isDaily: Boolean) {
-        _uiState.value = _uiState.value.copy(
-            pendingIsDaily = isDaily,
-            pendingDays = 1
-        )
+        _uiState.value = _uiState.value.copy(pendingIsDaily = isDaily, pendingDays = 1)
     }
 
     fun onPendingQuantityChange(qty: Int) {
@@ -148,8 +159,6 @@ class CreateTransactionViewModel @Inject constructor(
         val product = _uiState.value.pendingProduct ?: return
         val qty = _uiState.value.pendingQuantity
         val days = if (_uiState.value.pendingIsDaily) _uiState.value.pendingDays else 1
-        val total = product.price * qty * days
-
         val newItem = CartItem(
             productCode = product.id.code,
             description = product.descr,
@@ -158,18 +167,13 @@ class CreateTransactionViewModel @Inject constructor(
             numberOfDays = days,
             isDaily = _uiState.value.pendingIsDaily,
             isEntry = product.entryProduct,
-            totalPrice = total
+            totalPrice = product.price * qty * days
         )
-
-        // Replace if exists, add if new
         val existing = _uiState.value.cartItems.find { it.productCode == product.id.code }
-        val updatedCart = if (existing != null) {
-            _uiState.value.cartItems.map {
-                if (it.productCode == product.id.code) newItem else it
-            }
-        } else {
+        val updatedCart = if (existing != null)
+            _uiState.value.cartItems.map { if (it.productCode == product.id.code) newItem else it }
+        else
             _uiState.value.cartItems + newItem
-        }
 
         _uiState.value = _uiState.value.copy(
             cartItems = updatedCart,
@@ -182,26 +186,17 @@ class CreateTransactionViewModel @Inject constructor(
     }
 
     fun dismissDurationSheet() {
-        _uiState.value = _uiState.value.copy(
-            showDurationSheet = false,
-            pendingProduct = null
-        )
+        _uiState.value = _uiState.value.copy(showDurationSheet = false, pendingProduct = null)
     }
 
     fun addProductDirectly(product: ProductResponse, newQty: Int) {
-        if (newQty <= 0) {
-            removeFromCart(product.id.code)
-            return
-        }
+        if (newQty <= 0) { removeFromCart(product.id.code); return }
         val existing = _uiState.value.cartItems.find { it.productCode == product.id.code }
         val updatedCart = if (existing != null) {
             _uiState.value.cartItems.map {
-                if (it.productCode == product.id.code) {
-                    it.copy(
-                        quantity = newQty,
-                        totalPrice = it.unitPrice * newQty * it.numberOfDays
-                    )
-                } else it
+                if (it.productCode == product.id.code)
+                    it.copy(quantity = newQty, totalPrice = it.unitPrice * newQty * it.numberOfDays)
+                else it
             }
         } else {
             _uiState.value.cartItems + CartItem(
@@ -224,18 +219,12 @@ class CreateTransactionViewModel @Inject constructor(
     }
 
     fun updateCartItemQuantity(productCode: String, qty: Int) {
-        if (qty <= 0) {
-            removeFromCart(productCode)
-            return
-        }
+        if (qty <= 0) { removeFromCart(productCode); return }
         _uiState.value = _uiState.value.copy(
             cartItems = _uiState.value.cartItems.map {
-                if (it.productCode == productCode) {
-                    it.copy(
-                        quantity = qty,
-                        totalPrice = it.unitPrice * qty * it.numberOfDays
-                    )
-                } else it
+                if (it.productCode == productCode)
+                    it.copy(quantity = qty, totalPrice = it.unitPrice * qty * it.numberOfDays)
+                else it
             }
         )
     }
@@ -246,15 +235,10 @@ class CreateTransactionViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoadingCustomers = true)
             when (val result = customerRepository.getCustomers()) {
-                is ApiResult.Success -> {
-                    _uiState.value = _uiState.value.copy(
-                        customers = result.data,
-                        isLoadingCustomers = false
-                    )
-                }
-                else -> {
-                    _uiState.value = _uiState.value.copy(isLoadingCustomers = false)
-                }
+                is ApiResult.Success -> _uiState.value = _uiState.value.copy(
+                    customers = result.data, isLoadingCustomers = false
+                )
+                else -> _uiState.value = _uiState.value.copy(isLoadingCustomers = false)
             }
         }
     }
@@ -265,10 +249,7 @@ class CreateTransactionViewModel @Inject constructor(
 
     // ─── Vehicle ──────────────────────────────────────────────────────────────
 
-    fun onAddVehicleToggle(add: Boolean) {
-        _uiState.value = _uiState.value.copy(addVehicle = add)
-    }
-
+    fun onAddVehicleToggle(add: Boolean) { _uiState.value = _uiState.value.copy(addVehicle = add) }
     fun onVehiclePlateChange(v: String) { _uiState.value = _uiState.value.copy(vehiclePlate = v) }
     fun onVehicleMakeChange(v: String) { _uiState.value = _uiState.value.copy(vehicleMake = v) }
     fun onVehicleModelChange(v: String) { _uiState.value = _uiState.value.copy(vehicleModel = v) }
@@ -279,48 +260,81 @@ class CreateTransactionViewModel @Inject constructor(
     private fun loadCurrencies() {
         viewModelScope.launch {
             when (val result = currencyRepository.getCurrencies()) {
-                is ApiResult.Success -> {
-                    _uiState.value = _uiState.value.copy(currencies = result.data)
-                }
+                is ApiResult.Success -> _uiState.value = _uiState.value.copy(currencies = result.data)
                 else -> {}
             }
         }
     }
 
     fun onCurrencyChange(currency: String) {
-        val rate = _uiState.value.currencies
-            .find { it.code == currency }?.exchangeRate ?: 1.0
-        val converted = if (currency == "USD") cartTotal
-        else cartTotal * rate
-        _uiState.value = _uiState.value.copy(
-            selectedCurrency = currency,
-            selectedCurrencyRate = rate,
-            convertedAmount = converted
-        )
-    }
-    fun onPaymentTypeChange(type: String) {
-        _uiState.value = _uiState.value.copy(selectedPaymentType = type)
+        val rate = _uiState.value.currencies.find { it.code == currency }?.exchangeRate ?: 1.0
+        _uiState.value = _uiState.value.copy(currentCurrency = currency, selectedCurrencyRate = rate)
     }
 
-    fun onBankCodeChange(code: String) {
-        _uiState.value = _uiState.value.copy(selectedBankCode = code)
+    fun onPaymentTypeChange(type: String) {
+        _uiState.value = _uiState.value.copy(currentPaymentType = type)
     }
+
+    fun onBankCodeChange(code: String) { /* reserved for future use */ }
 
     fun onPaymentAmountChange(amount: String) {
-        _uiState.value = _uiState.value.copy(paymentAmount = amount)
+        _uiState.value = _uiState.value.copy(currentPaymentAmount = amount)
     }
 
-    val cartTotal: Double get() = _uiState.value.cartItems.sumOf { it.totalPrice }
+    /**
+     * Validates the current form fields, converts the entered amount to USD,
+     * appends a [PaymentLineEntry] to [paymentLines], and clears the amount field.
+     */
+    fun addPaymentLine() {
+        val state = _uiState.value
+        val amount = state.currentPaymentAmount.toDoubleOrNull()
+        if (amount == null || amount <= 0) {
+            _uiState.value = state.copy(errorMessage = "Please enter a valid amount.")
+            return
+        }
+        val amountUSD = if (state.currentCurrency == "USD") amount
+        else amount / state.selectedCurrencyRate
+
+        val line = PaymentLineEntry(
+            currency = state.currentCurrency,
+            paymentType = state.currentPaymentType,
+            amountInCurrency = amount,
+            amountUSD = amountUSD
+        )
+        _uiState.value = state.copy(
+            paymentLines = state.paymentLines + line,
+            currentPaymentAmount = "",   // clear for next entry
+            errorMessage = null
+        )
+    }
+
+    /** Removes a previously confirmed payment line by its UUID. */
+    fun removePaymentLine(id: String) {
+        _uiState.value = _uiState.value.copy(
+            paymentLines = _uiState.value.paymentLines.filter { it.id != id }
+        )
+    }
+
+    // ─── Derived payment totals ───────────────────────────────────────────────
+
+    val cartTotal: Double
+        get() = _uiState.value.cartItems.sumOf { it.totalPrice }
+
+    val totalPaidUSD: Double
+        get() = _uiState.value.paymentLines.sumOf { it.amountUSD }
+
+    /** Positive = still owed; negative = overpaid (change due). */
+    val remainingUSD: Double
+        get() = cartTotal - totalPaidUSD
+
+    /** True once at least one payment line covers the full cart total. */
+    val isFullyPaid: Boolean
+        get() = _uiState.value.paymentLines.isNotEmpty() && totalPaidUSD >= cartTotal - 0.001
 
     // ─── Navigation ───────────────────────────────────────────────────────────
 
-    fun goToStep(step: Int) {
-        _uiState.value = _uiState.value.copy(currentStep = step)
-    }
-
-    fun clearError() {
-        _uiState.value = _uiState.value.copy(errorMessage = null)
-    }
+    fun goToStep(step: Int) { _uiState.value = _uiState.value.copy(currentStep = step) }
+    fun clearError() { _uiState.value = _uiState.value.copy(errorMessage = null) }
 
     fun resetTransaction() {
         _uiState.value = CreateTransactionUiState()
@@ -329,26 +343,27 @@ class CreateTransactionViewModel @Inject constructor(
     }
 
     // ─── Submit Transaction ───────────────────────────────────────────────────
+
     fun fetchEntryTickets(txRef: String) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoadingEntryTickets = true)
             when (val result = transactionRepository.getEntryTickets(txRef)) {
-                is ApiResult.Success -> {
-                    _uiState.value = _uiState.value.copy(
-                        entryTicketCount = result.data.size,
-                        isLoadingEntryTickets = false
-                    )
-                }
-                else -> {
-                    _uiState.value = _uiState.value.copy(isLoadingEntryTickets = false)
-                }
+                is ApiResult.Success -> _uiState.value = _uiState.value.copy(
+                    entryTicketCount = result.data.size, isLoadingEntryTickets = false
+                )
+                else -> _uiState.value = _uiState.value.copy(isLoadingEntryTickets = false)
             }
         }
     }
+
     fun submitTransaction() {
         val state = _uiState.value
         if (state.cartItems.isEmpty()) {
             _uiState.value = state.copy(errorMessage = "Cart is empty.")
+            return
+        }
+        if (!isFullyPaid) {
+            _uiState.value = state.copy(errorMessage = "Payment does not cover the total amount.")
             return
         }
 
@@ -360,7 +375,6 @@ class CreateTransactionViewModel @Inject constructor(
             val shiftId = sessionManager.getShiftId() ?: ""
             val vatRate = 15.5
             val vatAmount = cartTotal * (vatRate / 100)
-            val firstItem = state.cartItems.first()
 
             val vehicle = if (state.addVehicle && state.vehiclePlate.isNotBlank()) {
                 TransactionVehicle(
@@ -372,19 +386,15 @@ class CreateTransactionViewModel @Inject constructor(
             } else null
 
             val request = CreateTransactionRequest(
-                productCode = firstItem.productCode,
+                productCode = state.cartItems.first().productCode,
                 items = state.cartItems.sumOf { it.quantity * it.numberOfDays },
                 amount = cartTotal,
-                currency = state.selectedCurrency,
+                currency = "USD",                // base currency is always USD
                 customerName = state.selectedCustomer?.name,
                 customerId = state.selectedCustomer?.id,
                 operatorName = fullName,
-                station = TransactionStation(
-                    id = stationId,
-                    name = stationId,
-                    cluster = "HW"
-                ),
-                bankCode = state.selectedBankCode,
+                station = TransactionStation(id = stationId, name = stationId, cluster = "HW"),
+                bankCode = "",
                 vatRate = vatRate,
                 vatAmount = vatAmount,
                 shiftId = shiftId,
@@ -399,15 +409,16 @@ class CreateTransactionViewModel @Inject constructor(
                         totalPrice = it.totalPrice
                     )
                 },
-                breakdown = listOf(
+                // Each payment line becomes its own breakdown entry
+                breakdown = state.paymentLines.map { line ->
                     TransactionBreakdown(
-                        originalCurrency = state.selectedCurrency,
-                        originalAmount = cartTotal,
-                        type = state.selectedPaymentType,
-                        currency = state.selectedCurrency,
-                        amount = cartTotal
+                        originalCurrency = line.currency,
+                        originalAmount = line.amountInCurrency,
+                        type = line.paymentType,
+                        currency = line.currency,
+                        amount = line.amountInCurrency
                     )
-                ),
+                },
                 vehicle = vehicle
             )
 
@@ -417,19 +428,14 @@ class CreateTransactionViewModel @Inject constructor(
                         isLoading = false,
                         successTransaction = result.data
                     )
-                    if (state.cartItems.any { it.isEntry }) {
-                        fetchEntryTickets(result.data.ref)
-                    }
+                    if (state.cartItems.any { it.isEntry }) fetchEntryTickets(result.data.ref)
                 }
-                is ApiResult.Error -> {
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        errorMessage = result.exception.message
-                    )
-                }
+                is ApiResult.Error -> _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    errorMessage = result.exception.message
+                )
                 else -> {}
             }
         }
-
     }
 }

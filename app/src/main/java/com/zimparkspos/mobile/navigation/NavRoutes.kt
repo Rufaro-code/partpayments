@@ -10,8 +10,6 @@ object NavRoutes {
     // Main - Operator
     const val OPERATOR_DASHBOARD = "operator_dashboard"
     const val CREATE_TRANSACTION = "create_transaction"
-    const val TRANSACTION_HISTORY = "transaction_history"
-    const val TRANSACTION_DETAIL = "transaction_detail/{transactionId}"
     const val CASH_UP = "cash_up"
     const val CUSTOMERS = "customers"
     const val CUSTOMER_DETAIL = "customer_detail/{customerId}"
@@ -34,6 +32,8 @@ object NavRoutes {
     const val CREDIT_NOTES = "credit_notes"
     const val CLOSE_SHIFT = "close_shift/{username}"
     const val SHIFT_SUMMARY = "shift_summary/{username}"
+    const val TRANSACTION_HISTORY = "transaction_history"
+    const val TRANSACTION_DETAIL = "transaction_detail/{ref}"
 
 
     // Helpers

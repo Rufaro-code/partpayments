@@ -14,6 +14,8 @@ import com.zimparkspos.mobile.presentation.dashboard.operator.RevenueDetailScree
 import com.zimparkspos.mobile.presentation.dashboard.operator.TransactionSummaryScreen
 import com.zimparkspos.mobile.presentation.operator.shift.CloseShiftScreen
 import com.zimparkspos.mobile.presentation.operator.transaction.CreateTransactionScreen
+import com.zimparkspos.mobile.presentation.operator.transaction.TransactionDetailScreen
+import com.zimparkspos.mobile.presentation.operator.transaction.TransactionHistoryScreen
 import com.zimparkspos.mobile.presentation.shared.creditnote.CreditNoteScreen
 import com.zimparkspos.mobile.presentation.supervisor.dashboard.SupervisorDashboardScreen
 import com.zimparkspos.mobile.presentation.supervisor.settings.SettingsScreen
@@ -109,6 +111,15 @@ fun NavGraph(navController: NavHostController, startDestination: String = NavRou
 
         composable(NavRoutes.SETTINGS) {
             SettingsScreen(navController = navController)
+        }
+
+        // Shared
+        composable(NavRoutes.TRANSACTION_HISTORY) {
+            TransactionHistoryScreen(navController = navController)
+        }
+        composable(NavRoutes.TRANSACTION_DETAIL) { backStackEntry ->
+            val ref = backStackEntry.arguments?.getString("ref") ?: ""
+            TransactionDetailScreen(navController = navController, ref = ref)
         }
     }
 }

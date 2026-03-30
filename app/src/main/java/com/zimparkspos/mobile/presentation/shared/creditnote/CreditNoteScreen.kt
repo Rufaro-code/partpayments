@@ -24,8 +24,10 @@ import com.zimparkspos.mobile.data.remote.dto.CreditNoteResponse
 import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
 import com.zimparkspos.mobile.presentation.shared.viewmodel.CreditNoteUiState
 import com.zimparkspos.mobile.presentation.shared.viewmodel.CreditNoteViewModel
+import com.zimparkspos.mobile.ui.theme.ZimBrown
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import com.zimparkspos.mobile.ui.theme.ZimGreen
+import com.zimparkspos.mobile.ui.theme.ZimRed
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,7 +39,7 @@ fun CreditNoteScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val pendingCreditNotes = uiState.allCreditNotes.count { it.status == "PENDING" }
-    val pendingVoids = uiState.allVoids.count { it.status == "PENDING_VOID" }
+    val pendingVoids = uiState.allVoids.count { it.status == "VOID_PENDING" }
 
     LaunchedEffect(uiState.successMessage) {
         uiState.successMessage?.let {
@@ -367,7 +369,7 @@ fun CreditNoteCard(
                 CreditNoteDetailRow("Credit Note ID", note.id)
                 CreditNoteDetailRow("Reason", note.reason)
                 CreditNoteDetailRow("Note Date", note.noteDate)
-                CreditNoteDetailRow("Notice Date", note.noticeDate)
+                CreditNoteDetailRow("Notice Date", note.noticeDate ?: "N/A")
                 CreditNoteDetailRow("Full Value", "USD ${String.format("%.2f", note.fullValue)}")
                 CreditNoteDetailRow("Deduction", "${note.deductionPercentage}%")
                 CreditNoteDetailRow(
@@ -448,14 +450,14 @@ fun VoidCard(
     var expanded by remember { mutableStateOf(false) }
 
     val statusColor = when (transaction.status) {
-        "PENDING_VOID" -> Color(0xFFFF9800)
-        "VOIDED" -> Color(0xFF4CAF50)
-        "VOID_REJECTED" -> Color(0xFFE53935)
+        "VOID_PENDING" -> ZimBrown
+        "VOIDED" -> ZimRed
+        "VOID_REJECTED" -> ZimRed
         else -> Color.Gray
     }
 
     val statusLabel = when (transaction.status) {
-        "PENDING_VOID" -> "PENDING"
+        "VOID_PENDING" -> "PENDING"
         "VOIDED" -> "VOIDED"
         "VOID_REJECTED" -> "REJECTED"
         else -> transaction.status
@@ -529,7 +531,7 @@ fun VoidCard(
                 transaction.voidReason?.let { CreditNoteDetailRow("Void Reason", it) }
                 transaction.voidRequestedBy?.let { CreditNoteDetailRow("Requested By", it) }
 
-                if (transaction.status == "PENDING_VOID") {
+                if (transaction.status == "VOID_PENDING") {
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),

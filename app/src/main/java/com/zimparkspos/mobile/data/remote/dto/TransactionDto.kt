@@ -103,3 +103,8 @@ data class EntryTransactionResponse(
     val amount: Double,
     val createdAt: String
 )
+
+data class VoidTransactionRequest(
+    val reason: String,
+    val voidedBy: String
+)

@@ -149,12 +149,12 @@ class CreditNoteViewModel @Inject constructor(
     fun loadVoids() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoadingVoids = true)
-            when (val result = transactionRepository.getTransactions(status = "PENDING_VOID")) {
+            when (val result = transactionRepository.getTransactions(status = "VOID_PENDING")) {
                 is ApiResult.Success -> {
                     val sorted = result.data.sortedWith(
                         compareBy {
                             when (it.status) {
-                                "PENDING_VOID" -> 0
+                                "VOID_PENDING" -> 0
                                 "VOIDED" -> 1
                                 "VOID_REJECTED" -> 2
                                 else -> 3

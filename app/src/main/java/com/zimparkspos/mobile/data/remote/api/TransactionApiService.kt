@@ -3,6 +3,7 @@ package com.zimparkspos.mobile.data.remote.api
 import com.zimparkspos.mobile.data.remote.dto.CreateTransactionRequest
 import com.zimparkspos.mobile.data.remote.dto.EntryTransactionResponse
 import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
+import com.zimparkspos.mobile.data.remote.dto.VoidTransactionRequest
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -39,4 +40,15 @@ interface TransactionApiService {
     suspend fun getEntryTickets(
         @Path("txRef") txRef: String
     ): Response<List<EntryTransactionResponse>>
+
+    @GET("transactions/{ref}")
+    suspend fun getTransaction(
+        @Path("ref") ref: String
+    ): Response<TransactionResponse>
+
+    @PATCH("transactions/{ref}/void")
+    suspend fun voidTransaction(
+        @Path("ref") ref: String,
+        @Body request: VoidTransactionRequest
+    ): Response<TransactionResponse>
 }

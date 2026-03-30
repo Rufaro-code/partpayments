@@ -6,6 +6,7 @@ import com.zimparkspos.mobile.data.remote.api.TransactionApiService
 import com.zimparkspos.mobile.data.remote.dto.CreateTransactionRequest
 import com.zimparkspos.mobile.data.remote.dto.EntryTransactionResponse
 import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
+import com.zimparkspos.mobile.data.remote.dto.VoidTransactionRequest
 import javax.inject.Inject
 
 class TransactionRepository @Inject constructor(
@@ -38,5 +39,15 @@ class TransactionRepository @Inject constructor(
 
     suspend fun getEntryTickets(txRef: String): ApiResult<List<EntryTransactionResponse>> {
         return errorHandler.safeApiCall { api.getEntryTickets(txRef) }
+    }
+
+    suspend fun getTransaction(ref: String): ApiResult<TransactionResponse> {
+        return errorHandler.safeApiCall { api.getTransaction(ref) }
+    }
+
+    suspend fun voidTransaction(ref: String, reason: String, voidedBy: String): ApiResult<TransactionResponse> {
+        return errorHandler.safeApiCall {
+            api.voidTransaction(ref, VoidTransactionRequest(reason, voidedBy))
+        }
     }
 }

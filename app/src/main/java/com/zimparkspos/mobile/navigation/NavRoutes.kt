@@ -16,6 +16,11 @@ object NavRoutes {
     const val CUSTOMERS = "customers"
     const val CUSTOMER_DETAIL = "customer_detail/{customerId}"
 
+    // Operator Dashboard Detail Pages
+    const val REVENUE_DETAIL = "revenue_detail"
+    const val TRANSACTION_SUMMARY = "transaction_summary"
+    const val PRINTER_STATUS = "printer_status"
+
     // Supervisor & Admin
     const val SUPERVISOR_DASHBOARD = "supervisor_dashboard"
     const val SHIFT_MANAGEMENT = "shift_management"

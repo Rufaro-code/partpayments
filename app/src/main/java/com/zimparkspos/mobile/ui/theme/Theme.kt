@@ -18,6 +18,7 @@ val ZimGreenLight = Color(0xFF4CAF50)   // Light green
 val ZimYellow = Color(0xFFF3E71B)         // Yellow
 val ZimBrown = Color(0xFF9D8C1B)        // Olive
 val ZimBackground = Color(0xFFF5F5F5)
+val ZimBlack = Color(0xFF000000)
 
 val ZimRed = Color(0xFFE53935)
 

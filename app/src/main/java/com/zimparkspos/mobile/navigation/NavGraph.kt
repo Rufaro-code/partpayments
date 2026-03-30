@@ -9,6 +9,9 @@ import com.zimparkspos.mobile.presentation.auth.forgot.OtpVerificationScreen
 import com.zimparkspos.mobile.presentation.auth.forgot.ResetPasswordScreen
 import com.zimparkspos.mobile.presentation.auth.login.LoginScreen
 import com.zimparkspos.mobile.presentation.dashboard.operator.OperatorDashboardScreen
+import com.zimparkspos.mobile.presentation.dashboard.operator.PrinterStatusScreen
+import com.zimparkspos.mobile.presentation.dashboard.operator.RevenueDetailScreen
+import com.zimparkspos.mobile.presentation.dashboard.operator.TransactionSummaryScreen
 import com.zimparkspos.mobile.presentation.operator.shift.CloseShiftScreen
 import com.zimparkspos.mobile.presentation.operator.transaction.CreateTransactionScreen
 import com.zimparkspos.mobile.presentation.shared.creditnote.CreditNoteScreen
@@ -63,6 +66,19 @@ fun NavGraph(navController: NavHostController, startDestination: String = NavRou
 
         composable(NavRoutes.CUSTOMERS) {
             // Coming soon
+        }
+
+        // Operator Dashboard Detail Pages
+        composable(NavRoutes.REVENUE_DETAIL) {
+            RevenueDetailScreen(navController = navController)
+        }
+
+        composable(NavRoutes.TRANSACTION_SUMMARY) {
+            TransactionSummaryScreen(navController = navController)
+        }
+
+        composable(NavRoutes.PRINTER_STATUS) {
+            PrinterStatusScreen(navController = navController)
         }
 
         // Supervisor & Admin

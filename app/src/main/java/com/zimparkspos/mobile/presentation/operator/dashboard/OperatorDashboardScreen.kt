@@ -3,6 +3,7 @@ package com.zimparkspos.mobile.presentation.dashboard.operator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -30,8 +31,6 @@ import com.zimparkspos.mobile.domain.model.ShiftData
 import com.zimparkspos.mobile.navigation.MainScaffold
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
-import com.zimparkspos.mobile.ui.theme.ZimBlack
-import com.zimparkspos.mobile.ui.theme.ZimBrown
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimYellow
@@ -190,7 +189,9 @@ fun OperatorDashboardScreen(
                 // Revenue & Transaction clickable tiles
                 uiState.dashboardData?.let { data ->
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         RevenueTile(
@@ -249,6 +250,7 @@ fun RevenueTile(data: DashboardData, modifier: Modifier = Modifier, onClick: () 
                 .background(ZimGreen)
                 .padding(16.dp)
                 .fillMaxWidth()
+                .fillMaxHeight()
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -291,6 +293,7 @@ fun TransactionTile(data: DashboardData, modifier: Modifier = Modifier, onClick:
             modifier = Modifier
                 .padding(16.dp)
                 .fillMaxWidth()
+                .fillMaxHeight()
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -310,12 +313,12 @@ fun TransactionTile(data: DashboardData, modifier: Modifier = Modifier, onClick:
                 text = data.totalTransactions.toString(),
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
-                color = ZimBlack
+                color = ZimGreen
             )
             Spacer(modifier = Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text = "${data.voids} voids", fontSize = 11.sp, color = Color(0xFFE53935))
-                Text(text = "${data.creditNotes} credits", fontSize = 11.sp, color = ZimBlack)
+                Text(text = "${data.creditNotes} credits", fontSize = 11.sp, color = ZimYellow)
             }
         }
     }

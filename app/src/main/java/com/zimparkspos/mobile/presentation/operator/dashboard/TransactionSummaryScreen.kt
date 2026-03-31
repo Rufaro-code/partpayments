@@ -18,8 +18,9 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
-import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimBrown
+import com.zimparkspos.mobile.ui.theme.ZimGreen
+import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,7 +79,7 @@ fun TransactionSummaryScreen(
                     TxCountTile(
                         label = "Voids",
                         count = data?.voids ?: 0,
-                        color = Color(0xFFE53935),
+                        color = ZimRed,
                         modifier = Modifier.weight(1f)
                     )
                     TxCountTile(

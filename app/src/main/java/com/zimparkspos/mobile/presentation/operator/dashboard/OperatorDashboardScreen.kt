@@ -34,6 +34,7 @@ import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
 import com.zimparkspos.mobile.ui.theme.ZimBlack
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
+import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 @Composable
@@ -98,7 +99,7 @@ fun OperatorDashboardScreen(
                         .height(50.dp),
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFE53935)
+                        containerColor = ZimRed
                     )
                 ) {
                     Icon(
@@ -156,7 +157,7 @@ fun OperatorDashboardScreen(
                 if (!uiState.isShiftOpen) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
+                        colors = CardDefaults.cardColors(containerColor = ZimRed.copy(alpha = 0.08f)),
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Row(
@@ -167,12 +168,12 @@ fun OperatorDashboardScreen(
                             Icon(
                                 Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = Color(0xFFE53935),
+                                tint = ZimRed,
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
                                 text = "No active shift. Transactions are disabled.",
-                                color = Color(0xFFE53935),
+                                color = ZimRed,
                                 fontSize = 13.sp
                             )
                         }
@@ -210,7 +211,6 @@ fun OperatorDashboardScreen(
                         )
                     }
                 } else if (!uiState.isLoading && uiState.errorMessage == null) {
-                    // Dashboard loaded but returned no data — show retry
                     TilesErrorCard(
                         message = "Could not load dashboard data.",
                         onRetry = viewModel::refreshDashboard
@@ -244,7 +244,7 @@ fun TilesErrorCard(message: String, onRetry: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
+        colors = CardDefaults.cardColors(containerColor = ZimRed.copy(alpha = 0.08f)),
         elevation = CardDefaults.cardElevation(2.dp)
     ) {
         Row(
@@ -258,12 +258,12 @@ fun TilesErrorCard(message: String, onRetry: () -> Unit) {
                 Text(
                     text = "Dashboard unavailable",
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFE53935),
+                    color = ZimRed,
                     fontSize = 14.sp
                 )
                 Text(
                     text = message,
-                    color = Color(0xFFE53935).copy(alpha = 0.8f),
+                    color = ZimRed.copy(alpha = 0.8f),
                     fontSize = 12.sp
                 )
             }
@@ -340,7 +340,7 @@ fun TransactionTile(data: DashboardData, modifier: Modifier = Modifier, onClick:
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Transactions", fontSize = 12.sp, color = Color.Black)
+                Text(text = "Transactions", fontSize = 12.sp, color = ZimBlack)
                 Icon(
                     Icons.Default.ChevronRight,
                     contentDescription = null,
@@ -357,7 +357,7 @@ fun TransactionTile(data: DashboardData, modifier: Modifier = Modifier, onClick:
             )
             Spacer(modifier = Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = "${data.voids} voids", fontSize = 11.sp, color = Color(0xFFE53935))
+                Text(text = "${data.voids} voids", fontSize = 11.sp, color = ZimRed)
                 Text(text = "${data.creditNotes} credits", fontSize = 11.sp, color = ZimBlack)
             }
         }
@@ -369,7 +369,7 @@ fun TransactionTile(data: DashboardData, modifier: Modifier = Modifier, onClick:
 @Composable
 fun PrinterTile(printer: PrinterData, onClick: () -> Unit) {
     val isOnline = printer.status == "ONLINE"
-    val statusColor = if (isOnline) Color(0xFF4CAF50) else Color(0xFFE53935)
+    val statusColor = if (isOnline) ZimGreenLight else ZimRed
 
     Card(
         modifier = Modifier
@@ -458,8 +458,7 @@ fun RealShiftDetailsCard(
                 Box(
                     modifier = Modifier
                         .background(
-                            color = if (shift.status == "Open") Color(0xFF4CAF50)
-                            else Color(0xFFE53935),
+                            color = if (shift.status == "Open") ZimGreenLight else ZimRed,
                             shape = RoundedCornerShape(20.dp)
                         )
                         .padding(horizontal = 12.dp, vertical = 4.dp)
@@ -490,7 +489,7 @@ fun RealShiftDetailsCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFE53935)
+                        containerColor = ZimRed
                     )
                 ) {
                     Text(text = "Close Shift", color = Color.White, fontWeight = FontWeight.Bold)

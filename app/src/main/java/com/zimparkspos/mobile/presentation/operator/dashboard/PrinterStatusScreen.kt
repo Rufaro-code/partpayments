@@ -19,6 +19,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
 import com.zimparkspos.mobile.ui.theme.ZimGreen
+import com.zimparkspos.mobile.ui.theme.ZimGreenLight
+import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,7 +67,7 @@ fun PrinterStatusScreen(
             ) {
                 if (printer != null) {
                     val isOnline = printer.status == "ONLINE"
-                    val statusColor = if (isOnline) Color(0xFF4CAF50) else Color(0xFFE53935)
+                    val statusColor = if (isOnline) ZimGreenLight else ZimRed
 
                     // Status Hero
                     Card(
@@ -148,6 +150,7 @@ fun PrinterStatusScreen(
                         }
                     }
                 } else {
+                    // No printer configured — no named color match for orange tones, kept as-is
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),

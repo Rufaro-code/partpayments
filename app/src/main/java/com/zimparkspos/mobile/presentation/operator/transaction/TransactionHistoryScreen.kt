@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,11 +34,23 @@ fun TransactionHistoryScreen(
     viewModel: TransactionHistoryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isSupervisor = uiState.role == "SUPERVISOR" || uiState.role == "ADMIN"
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Transaction History", fontWeight = FontWeight.Bold, color = ZimYellow) },
+                title = {
+                    Column {
+                        Text("Transaction History", fontWeight = FontWeight.Bold, color = ZimYellow)
+                        if (uiState.scopeLabel.isNotBlank()) {
+                            Text(
+                                text = uiState.scopeLabel,
+                                fontSize = 11.sp,
+                                color = White.copy(alpha = 0.75f)
+                            )
+                        }
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = ZimYellow)
@@ -81,7 +94,7 @@ fun TransactionHistoryScreen(
             Text(
                 text = "${uiState.filteredTransactions.size} transaction(s)",
                 fontSize = 13.sp,
-                color = Color.Gray
+                color = Color.Black
             )
 
             when {
@@ -92,15 +105,36 @@ fun TransactionHistoryScreen(
                 }
                 uiState.errorMessage != null -> {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                        colors = CardDefaults.cardColors(containerColor = ZimRed.copy(alpha = 0.08f)),
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text(text = uiState.errorMessage!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp))
+                        Row(
+                            modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = uiState.errorMessage!!,
+                                color = ZimRed,
+                                modifier = Modifier.weight(1f),
+                                fontSize = 13.sp
+                            )
+                            TextButton(onClick = viewModel::loadTransactions) {
+                                Text("Retry", color = ZimGreen, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
                 uiState.filteredTransactions.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("No transactions found", color = Color.Gray)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("No transactions found", color = Color.Gray, fontSize = 15.sp)
+                            Text(
+                                text = if (isSupervisor) "No transactions recorded today." else "No transactions in this shift.",
+                                color = Color.Gray,
+                                fontSize = 13.sp
+                            )
+                        }
                     }
                 }
                 else -> {
@@ -108,6 +142,7 @@ fun TransactionHistoryScreen(
                         items(uiState.filteredTransactions) { tx ->
                             TransactionHistoryCard(
                                 transaction = tx,
+                                showOperator = isSupervisor,
                                 onClick = { navController.navigate(NavRoutes.transactionDetail(tx.ref)) }
                             )
                         }
@@ -119,30 +154,47 @@ fun TransactionHistoryScreen(
 }
 
 @Composable
-fun TransactionHistoryCard(transaction: TransactionResponse, onClick: () -> Unit) {
+fun TransactionHistoryCard(
+    transaction: TransactionResponse,
+    showOperator: Boolean = false,
+    onClick: () -> Unit
+) {
     val statusColor = when (transaction.status) {
-        "PAID" -> ZimGreenLight
-        "VOID_PENDING" -> ZimBrown
-        "VOIDED" -> ZimRed
+        "PAID"          -> ZimGreenLight
+        "VOID_PENDING"  -> ZimBrown
+        "VOIDED"        -> ZimRed
         "VOID_REJECTED" -> ZimRed
-        else -> Color.Gray
+        "CN_PENDING"    -> ZimBrown
+        else            -> Color.Gray
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() },
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(3.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = transaction.ref, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(text = transaction.customerName ?: "Walk-in", color = Color.Gray, fontSize = 13.sp)
-                Text(text = "${transaction.txDate} • ${transaction.txTime}", color = Color.Gray, fontSize = 12.sp)
-                Text(text = transaction.operatorName, color = Color.Gray, fontSize = 12.sp)
+                Text(text = "${transaction.txDate} · ${transaction.txTime}", color = Color.Gray, fontSize = 12.sp)
+                // Supervisor sees operator name; operator sees shift
+                if (showOperator) {
+                    Text(
+                        text = transaction.operatorName,
+                        color = ZimGreen,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
@@ -157,7 +209,12 @@ fun TransactionHistoryCard(transaction: TransactionResponse, onClick: () -> Unit
                         .background(statusColor, RoundedCornerShape(20.dp))
                         .padding(horizontal = 10.dp, vertical = 3.dp)
                 ) {
-                    Text(text = transaction.status, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = transaction.status,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

@@ -6,17 +6,19 @@ import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.core.utils.ApiResult
 import com.zimparkspos.mobile.data.repository.DashboardRepository
 import com.zimparkspos.mobile.data.repository.ShiftRepository
+import com.zimparkspos.mobile.data.repository.TransactionRepository
 import com.zimparkspos.mobile.domain.model.ActiveOperatorData
 import com.zimparkspos.mobile.domain.model.DashboardData
-import com.zimparkspos.mobile.domain.model.PendingCreditNoteData
 import com.zimparkspos.mobile.domain.model.PrinterData
 import com.zimparkspos.mobile.domain.model.ShiftData
 import com.zimparkspos.mobile.domain.model.ShiftResult
-import com.zimparkspos.mobile.domain.model.ShiftSummaryData
 import com.zimparkspos.mobile.domain.model.SupervisorDashboardData
 import com.zimparkspos.mobile.domain.usecase.LogoutUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +45,7 @@ class DashboardViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val repository: DashboardRepository,
     private val shiftRepository: ShiftRepository,
+    private val transactionRepository: TransactionRepository,
     private val logoutUseCase: LogoutUseCase
 ) : ViewModel() {
 
@@ -65,7 +68,6 @@ class DashboardViewModel @Inject constructor(
                 stationId = sessionManager.getStationId() ?: "",
                 username = username
             )
-            // Fetch shift after loading user info
             fetchShift(username)
         }
     }
@@ -80,14 +82,11 @@ class DashboardViewModel @Inject constructor(
                 )
             }
             is ShiftResult.Error -> {
-                _uiState.value = _uiState.value.copy(
-                    isShiftOpen = false
-                )
+                _uiState.value = _uiState.value.copy(isShiftOpen = false)
             }
             else -> {}
         }
     }
-
 
     // Polling every 15 seconds
     private fun startPolling() {
@@ -96,166 +95,147 @@ class DashboardViewModel @Inject constructor(
                 fetchDashboard()
                 val username = _uiState.value.username
                 if (username.isNotBlank()) fetchShift(username)
-                delay(15_000L) // 15 seconds
+                delay(15_000L)
             }
         }
     }
-
-//    private suspend fun fetchDashboard() {
-//        _uiState.value = _uiState.value.copy(isLoading = true)
-//
-//        // Fetch dashboard summary
-//        when (val result = repository.getDashboardSummary()) {
-//            is ApiResult.Success -> {
-//                _uiState.value = _uiState.value.copy(
-//                    dashboardData = result.data,
-//                    isLoading = false,
-//                    errorMessage = null
-//                )
-//            }
-//            is ApiResult.Error -> {
-//                _uiState.value = _uiState.value.copy(
-//                    isLoading = false,
-//                    errorMessage = result.exception.message
-//                )
-//            }
-//            else -> {}
-//        }
-//
-//        // Fetch printer status
-//        when (val result = repository.getPrinterStatus()) {
-//            is ApiResult.Success -> {
-//                _uiState.value = _uiState.value.copy(printerData = result.data)
-//            }
-//            else -> {}
-//        }
-//    }
 
     private suspend fun fetchDashboard() {
         _uiState.value = _uiState.value.copy(isLoading = true)
         val role = sessionManager.getRole() ?: ""
 
-        delay(1000L) // Simulate network
-
         if (role.uppercase() == "OPERATOR") {
-            // Operator dummy data
-            _uiState.value = _uiState.value.copy(
-                isLoading = false,
-                dashboardData = DashboardData(
-                    fullName = "John Moyo",
-                    shiftNumber = "SH-2026-001",
-                    shiftType = "MORNING",
-                    startTime = "2026-03-18 08:00 AM",
-                    status = "OPEN",
-                    totalRevenue = 4750.00,
-                    revenueByCurrency = mapOf(
-                        "USD" to 2500.00,
-                        "ZAR" to 800.00,
-                        "ZWG" to 650.00,
-                        "GBP" to 500.00,
-                        "EUR" to 300.00,
-                        "PUL" to 0.00
-                    ),
-                    revenueByPaymentType = mapOf(
-                        "Cash" to 1800.00,
-                        "Card" to 1500.00,
-                        "Mobile" to 900.00,
-                        "Bank Transfer" to 350.00,
-                        "Coupon" to 200.00,
-                        "Other" to 0.00
-                    ),
-                    totalTransactions = 42,
-                    unitsPerTransaction = 2.5,
-                    voids = 3,
-                    creditNotes = 2
-                ),
-                printerData = PrinterData(
-                    status = "ONLINE",
-                    address = "192.168.1.105",
-                    lastPrintTime = "2026-03-18 10:45 AM"
-                )
-            )
-        } else {
-            // Supervisor/Admin dummy data
-            _uiState.value = _uiState.value.copy(
-                isLoading = false,
-                supervisorData = SupervisorDashboardData(
-                    stationName = "Hwange Main Gate",
-                    totalRevenue = 12500.00,
-                    totalTransactions = 128,
-                    activeOperators = listOf(
-                        ActiveOperatorData(
-                            fullName = "John Moyo",
-                            shiftNumber = "SH-2026-001",
-                            shiftType = "MORNING",
-                            startTime = "08:00 AM",
-                            totalRevenue = 4750.00,
-                            totalTransactions = 42
-                        ),
-                        ActiveOperatorData(
-                            fullName = "Sarah Dube",
-                            shiftNumber = "SH-2026-002",
-                            shiftType = "MORNING",
-                            startTime = "08:00 AM",
-                            totalRevenue = 3800.00,
-                            totalTransactions = 38
-                        ),
-                        ActiveOperatorData(
-                            fullName = "Peter Ncube",
-                            shiftNumber = "SH-2026-003",
-                            shiftType = "AFTERNOON",
-                            startTime = "02:00 PM",
-                            totalRevenue = 3950.00,
-                            totalTransactions = 48
-                        )
-                    ),
-                    pendingCreditNotes = listOf(
-                        PendingCreditNoteData(
-                            creditNoteNumber = "CN-2026-011",
-                            clientName = "Alice Banda",
-                            amount = 150.00,
-                            reason = "Personal Illness",
-                            requestedBy = "John Moyo",
-                            date = "2026-03-18"
-                        ),
-                        PendingCreditNoteData(
-                            creditNoteNumber = "CN-2026-012",
-                            clientName = "Bob Zimba",
-                            amount = 300.00,
-                            reason = "National Disaster",
-                            requestedBy = "Sarah Dube",
-                            date = "2026-03-18"
-                        )
-                    ),
-                    shifts = listOf(
-                        ShiftSummaryData(
-                            shiftNumber = "SH-2026-001",
-                            operatorName = "John Moyo",
-                            shiftType = "MORNING",
-                            startTime = "08:00 AM",
-                            endTime = null,
-                            status = "OPEN",
-                            totalRevenue = 4750.00
-                        ),
-                        ShiftSummaryData(
-                            shiftNumber = "SH-2026-002",
-                            operatorName = "Sarah Dube",
-                            shiftType = "MORNING",
-                            startTime = "08:00 AM",
-                            endTime = null,
-                            status = "OPEN",
-                            totalRevenue = 3800.00
-                        ),
-                        ShiftSummaryData(
-                            shiftNumber = "SH-2026-000",
-                            operatorName = "Mike Sibanda",
-                            shiftType = "MORNING",
-                            startTime = "08:00 AM",
-                            endTime = "02:00 PM",
-                            status = "CLOSED",
-                            totalRevenue = 5200.00
+
+            // ── GET /api/dashboard/operator ────────────────────────────────
+            // Returns: shiftId, status, startTime, totalRevenue, totalVoids,
+            //          totalCreditNotes, revenueByCurrency
+            when (val result = repository.getOperatorDashboard()) {
+                is ApiResult.Success -> {
+                    val data = result.data
+                    val shiftUuid = sessionManager.getShiftId()
+
+                    // ── Payment type + transaction count from transactions ──
+                    // - Count: PAID + VOID_PENDING (VOIDED excluded — supervisor approved)
+                    // - Payment type: PAID transactions only, aggregated from breakdown[] ==
+                    // @RS note - this implementation is going to be improved after backend is done
+
+
+                    var totalTransactions = 0
+                    var revenueByPaymentType = emptyMap<String, Double>()
+
+                    if (!shiftUuid.isNullOrBlank()) {
+                        when (val txResult = transactionRepository.getTransactions(shiftId = shiftUuid)) {
+                            is ApiResult.Success -> {
+                                val transactions = txResult.data
+                                totalTransactions = transactions.count {
+                                    it.status == "PAID" || it.status == "VOID_PENDING"
+                                }
+                                revenueByPaymentType = transactions
+                                    .filter { it.status == "PAID" }
+                                    .flatMap { it.breakdown }
+                                    .groupBy { it.type }
+                                    .mapValues { (_, entries) -> entries.sumOf { it.amount } }
+                            }
+                            else -> { /* Non-fatal */ }
+                        }
+                    }
+
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        errorMessage = null,
+                        dashboardData = data.copy(
+                            totalTransactions = totalTransactions,
+                            revenueByPaymentType = revenueByPaymentType
                         )
                     )
+                }
+                is ApiResult.Error -> {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        errorMessage = result.exception.message
+                    )
+                }
+                else -> {}
+            }
+
+            // ── GET /api/printer/status ────────────────────────────────────
+            when (val result = repository.getPrinterStatus()) {
+                is ApiResult.Success -> _uiState.value = _uiState.value.copy(printerData = result.data)
+                else -> {}
+            }
+
+        } else {
+            // ── Supervisor/Admin ───────────────────────────────────────────
+
+            // ── Step 1: GET /api/dashboard/supervisor ──────────────────────
+            // Station-level totals: stationId, stationName, totalOpenShifts,
+            // totalRevenueFromOpenShifts, revenueByCurrency,
+            // pendingCreditNotes (count), pendingVoids (count)
+            val stationResult = repository.getSupervisorDashboard()
+            if (stationResult !is ApiResult.Success) {
+                val errorMsg = (stationResult as? ApiResult.Error)?.exception?.message
+                    ?: "Could not load supervisor dashboard."
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    errorMessage = errorMsg
+                )
+                return
+            }
+            val stationData = stationResult.data
+
+            // ── Step 2: GET /api/shifts/active ─────────────────────────────
+            // Returns list of {username, id, status, startTime} for open shifts.
+            // Note: operator field = username (not full name)
+            val activeShifts = shiftRepository.getActiveShifts()
+
+            // ── Step 3: GET /api/shifts/summary/{username} per operator ────
+            // Fetched in parallel for all active shifts.
+            // Returns: totalTxns, totalBaseAmount, byCurrency, voids, operator
+            val summaries = if (activeShifts.isNotEmpty()) {
+                coroutineScope {
+                    activeShifts.map { shift ->
+                        async { shiftRepository.getShiftSummary(shift.username) }
+                    }.awaitAll()
+                }
+            } else emptyList()
+
+            // ── Step 4: GET /api/users?stationId={id} ─────────────────────
+            // Maps username → fullName so operator rows show real names
+            val stationId = stationData.stationId
+            val operators = shiftRepository.getOperators(stationId)
+            val usernameToFullName = operators.associate { it.username to it.fullName }
+
+            // ── Step 5: Build active operator list ─────────────────────────
+            val activeOperators = activeShifts.zip(summaries).mapNotNull { (shift, result) ->
+                if (result is ShiftResult.CloseSuccess) {
+                    val s = result.shift
+                    ActiveOperatorData(
+                        fullName = usernameToFullName[shift.username] ?: shift.username,
+                        shiftNumber = s.id,
+                        shiftType = s.status,   // shiftType not in Shift entity — using status
+                        startTime = shift.startTime,
+                        totalRevenue = s.totalBaseAmount,
+                        totalTransactions = s.totalTxns
+                    )
+                } else null
+            }
+
+            // ── Step 6: Total transactions = sum across all active operators
+            val totalTransactions = activeOperators.sumOf { it.totalTransactions }
+
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                errorMessage = null,
+                supervisorData = SupervisorDashboardData(
+                    stationId = stationData.stationId,
+                    stationName = stationData.stationName,
+                    totalOpenShifts = stationData.totalOpenShifts,
+                    totalRevenue = stationData.totalRevenue,
+                    totalTransactions = totalTransactions,
+                    revenueByCurrency = stationData.revenueByCurrency,
+                    pendingCreditNotes = stationData.pendingCreditNotes,
+                    pendingVoids = stationData.pendingVoids,
+                    activeOperators = activeOperators
                 )
             )
         }
@@ -282,6 +262,6 @@ class DashboardViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
-        stopPolling() // Stop polling when screen is destroyed
+        stopPolling()
     }
 }

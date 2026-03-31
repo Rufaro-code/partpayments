@@ -357,8 +357,8 @@ fun TransactionTile(data: DashboardData, modifier: Modifier = Modifier, onClick:
             )
             Spacer(modifier = Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = "${data.voids} voids", fontSize = 11.sp, color = ZimRed)
-                Text(text = "${data.creditNotes} credits", fontSize = 11.sp, color = ZimBlack)
+                Text(text = "${data.totalVoids} voids", fontSize = 11.sp, color = ZimRed)
+                Text(text = "${data.totalCreditNotes} credits", fontSize = 11.sp, color = ZimBlack)
             }
         }
     }

@@ -78,40 +78,19 @@ fun TransactionSummaryScreen(
                     )
                     TxCountTile(
                         label = "Voids",
-                        count = data?.voids ?: 0,
+                        count = data?.totalVoids?.toInt() ?: 0,
                         color = ZimRed,
                         modifier = Modifier.weight(1f)
                     )
                     TxCountTile(
                         label = "Credits",
-                        count = data?.creditNotes ?: 0,
+                        count = data?.totalCreditNotes?.toInt() ?: 0,
                         color = ZimBrown,
                         modifier = Modifier.weight(1f)
                     )
                 }
 
-                // Averages card
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    elevation = CardDefaults.cardElevation(2.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "Averages",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = ZimGreen
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        HorizontalDivider()
-                        Spacer(modifier = Modifier.height(12.dp))
-                        ShiftDetailRow(
-                            label = "Units per Transaction",
-                            value = String.format("%.1f", data?.unitsPerTransaction ?: 0.0)
-                        )
-                    }
-                }
+
 
                 // Error Message
                 uiState.errorMessage?.let { error ->

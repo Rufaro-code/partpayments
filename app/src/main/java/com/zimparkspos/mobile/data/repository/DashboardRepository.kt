@@ -1,14 +1,11 @@
 package com.zimparkspos.mobile.data.repository
 
+import com.zimparkspos.mobile.core.utils.ApiException
 import com.zimparkspos.mobile.core.utils.ApiResult
 import com.zimparkspos.mobile.core.utils.NetworkErrorHandler
-import com.zimparkspos.mobile.core.utils.ApiException
 import com.zimparkspos.mobile.data.remote.api.DashboardApiService
-import com.zimparkspos.mobile.domain.model.ActiveOperatorData
 import com.zimparkspos.mobile.domain.model.DashboardData
-import com.zimparkspos.mobile.domain.model.PendingCreditNoteData
 import com.zimparkspos.mobile.domain.model.PrinterData
-import com.zimparkspos.mobile.domain.model.ShiftSummaryData
 import com.zimparkspos.mobile.domain.model.SupervisorDashboardData
 import javax.inject.Inject
 
@@ -16,38 +13,25 @@ class DashboardRepository @Inject constructor(
     private val api: DashboardApiService,
     private val errorHandler: NetworkErrorHandler
 ) {
-    suspend fun getDashboardSummary(): ApiResult<DashboardData> {
-        return when (val result = errorHandler.safeApiCall { api.getDashboardSummary() }) {
+
+    // GET /api/dashboard/operator
+    // Returns: shiftId, status, startTime, totalRevenue, totalVoids,
+    //          totalCreditNotes, revenueByCurrency == to add more
+    suspend fun getOperatorDashboard(): ApiResult<DashboardData> {
+        return when (val result = errorHandler.safeApiCall { api.getOperatorDashboard() }) {
             is ApiResult.Success -> {
                 val d = result.data
                 ApiResult.Success(
                     DashboardData(
-                        fullName = d.fullName,
-                        shiftNumber = d.shiftNumber,
-                        shiftType = d.shiftType,
-                        startTime = d.startTime,
+                        shiftId = d.shiftId,
                         status = d.status,
+                        startTime = d.startTime,
                         totalRevenue = d.totalRevenue,
-                        revenueByCurrency = mapOf(
-                            "USD" to d.revenueByCurrency.USD,
-                            "ZAR" to d.revenueByCurrency.ZAR,
-                            "ZWG" to d.revenueByCurrency.ZWG,
-                            "GBP" to d.revenueByCurrency.GBP,
-                            "EUR" to d.revenueByCurrency.EUR,
-                            "PUL" to d.revenueByCurrency.PUL
-                        ),
-                        revenueByPaymentType = mapOf(
-                            "Cash" to d.revenueByPaymentType.CASH,
-                            "Card" to d.revenueByPaymentType.CARD,
-                            "Mobile" to d.revenueByPaymentType.MOBILE,
-                            "Bank Transfer" to d.revenueByPaymentType.BANK_TRANSFER,
-                            "Coupon" to d.revenueByPaymentType.COUPON,
-                            "Other" to d.revenueByPaymentType.OTHER
-                        ),
-                        totalTransactions = d.totalTransactions,
-                        unitsPerTransaction = d.unitsPerTransaction,
-                        voids = d.voids,
-                        creditNotes = d.creditNotes
+                        totalVoids = d.totalVoids,
+                        totalCreditNotes = d.totalCreditNotes,
+                        revenueByCurrency = d.revenueByCurrency
+                        // totalTransactions and revenueByPaymentType are derived
+                        // in the ViewModel from GET /api/transactions
                     )
                 )
             }
@@ -56,6 +40,32 @@ class DashboardRepository @Inject constructor(
         }
     }
 
+    // GET /api/dashboard/supervisor
+    // Returns: stationId, stationName, totalOpenShifts, totalRevenueFromOpenShifts,
+    //          revenueByCurrency, pendingCreditNotes (count), pendingVoids (count)
+    suspend fun getSupervisorDashboard(): ApiResult<SupervisorDashboardData> {
+        return when (val result = errorHandler.safeApiCall { api.getSupervisorDashboard() }) {
+            is ApiResult.Success -> {
+                val d = result.data
+                ApiResult.Success(
+                    SupervisorDashboardData(
+                        stationId = d.stationId,
+                        stationName = d.stationName,
+                        totalOpenShifts = d.totalOpenShifts,
+                        totalRevenue = d.totalRevenueFromOpenShifts,
+                        totalTransactions = 0, // computed in ViewModel from active operator summaries
+                        revenueByCurrency = d.revenueByCurrency,
+                        pendingCreditNotes = d.pendingCreditNotes,
+                        pendingVoids = d.pendingVoids
+                    )
+                )
+            }
+            is ApiResult.Error -> ApiResult.Error(result.exception)
+            else -> ApiResult.Error(ApiException.UnknownException())
+        }
+    }
+
+    // GET /api/printer/status
     suspend fun getPrinterStatus(): ApiResult<PrinterData> {
         return when (val result = errorHandler.safeApiCall { api.getPrinterStatus() }) {
             is ApiResult.Success -> {
@@ -65,56 +75,6 @@ class DashboardRepository @Inject constructor(
                         status = p.status,
                         address = p.address,
                         lastPrintTime = p.lastPrintTime
-                    )
-                )
-            }
-            is ApiResult.Error -> ApiResult.Error(result.exception)
-            else -> ApiResult.Error(ApiException.UnknownException())
-        }
-    }
-
-    suspend fun getSupervisorDashboard(): ApiResult<SupervisorDashboardData> {
-        return when (val result = errorHandler.safeApiCall {
-            api.getSupervisorDashboard()
-        }) {
-            is ApiResult.Success -> {
-                val d = result.data
-                ApiResult.Success(
-                    SupervisorDashboardData(
-                        stationName = d.stationName,
-                        totalRevenue = d.totalRevenue,
-                        totalTransactions = d.totalTransactions,
-                        activeOperators = d.activeOperators.map {
-                            ActiveOperatorData(
-                                fullName = it.fullName,
-                                shiftNumber = it.shiftNumber,
-                                shiftType = it.shiftType,
-                                startTime = it.startTime,
-                                totalRevenue = it.totalRevenue,
-                                totalTransactions = it.totalTransactions
-                            )
-                        },
-                        pendingCreditNotes = d.pendingCreditNotes.map {
-                            PendingCreditNoteData(
-                                creditNoteNumber = it.creditNoteNumber,
-                                clientName = it.clientName,
-                                amount = it.amount,
-                                reason = it.reason,
-                                requestedBy = it.requestedBy,
-                                date = it.date
-                            )
-                        },
-                        shifts = d.shifts.map {
-                            ShiftSummaryData(
-                                shiftNumber = it.shiftNumber,
-                                operatorName = it.operatorName,
-                                shiftType = it.shiftType,
-                                startTime = it.startTime,
-                                endTime = it.endTime,
-                                status = it.status,
-                                totalRevenue = it.totalRevenue
-                            )
-                        }
                     )
                 )
             }

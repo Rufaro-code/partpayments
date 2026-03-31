@@ -32,7 +32,6 @@ val supervisorDrawerItems = listOf(
     DrawerNavItem(NavRoutes.SHIFT_MANAGEMENT, "Shift Management", Icons.Default.Schedule),
     DrawerNavItem(NavRoutes.PRODUCTS, "Products", Icons.Default.LocalActivity),
     DrawerNavItem(NavRoutes.CUSTOMERS, "Customers", Icons.Default.Group),
-    DrawerNavItem(NavRoutes.TRANSACTION_HISTORY, "Transaction History", Icons.Default.History),
     DrawerNavItem(NavRoutes.SETTINGS, "Settings", Icons.Default.Settings),
     DrawerNavItem("logout", "Logout", Icons.Default.ExitToApp, isLogout = true)
 )

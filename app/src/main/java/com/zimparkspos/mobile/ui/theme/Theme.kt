@@ -19,8 +19,9 @@ val ZimYellow = Color(0xFFF3E71B)         // Yellow
 val ZimBrown = Color(0xFF9D8C1B)        // Olive
 val ZimBackground = Color(0xFFF5F5F5)
 val ZimBlack = Color(0xFF000000)
-
+val ZimOrange = Color(0xFFE65100)
 val ZimRed = Color(0xFFE53935)
+val ZimOrangeLight = Color(0xFFFF9800)
 
 private val DarkColorScheme = darkColorScheme(
     primary = Purple80,

@@ -21,8 +21,11 @@ import androidx.navigation.NavController
 import com.zimparkspos.mobile.domain.model.CloseShiftData
 import com.zimparkspos.mobile.presentation.shared.viewmodel.ShiftViewModel
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftInfoRow
+import com.zimparkspos.mobile.ui.theme.ZimBackground
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import com.zimparkspos.mobile.ui.theme.ZimGreen
+import com.zimparkspos.mobile.ui.theme.ZimOrange
+import com.zimparkspos.mobile.ui.theme.ZimOrangeLight
 import com.zimparkspos.mobile.ui.theme.ZimRed
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,7 +130,7 @@ fun CloseShiftScreen(
                         // Warning
                         Card(
                             colors = CardDefaults.cardColors(
-                                containerColor = Color(0xFFFFF3E0)
+                                containerColor = ZimBackground
                             ),
                             shape = RoundedCornerShape(8.dp)
                         ) {
@@ -139,13 +142,13 @@ fun CloseShiftScreen(
                                 Icon(
                                     Icons.Default.Warning,
                                     contentDescription = null,
-                                    tint = Color(0xFFFF9800),
+                                    tint = ZimOrangeLight,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
                                     text = "Make sure you have completed cash up before closing.",
                                     fontSize = 13.sp,
-                                    color = Color(0xFFE65100)
+                                    color = ZimOrange
                                 )
                             }
                         }

@@ -11,8 +11,8 @@ object NavRoutes {
     const val OPERATOR_DASHBOARD = "operator_dashboard"
     const val CREATE_TRANSACTION = "create_transaction"
     const val CASH_UP = "cash_up"
-    const val CUSTOMERS = "customers"
-    const val CUSTOMER_DETAIL = "customer_detail/{customerId}"
+    const val ACCOUNTS = "accounts"
+    const val ACCOUNT_DETAIL = "account_detail/{name}/{customerId}"
 
     // Operator Dashboard Detail Pages
     const val REVENUE_DETAIL = "revenue_detail"
@@ -38,7 +38,7 @@ object NavRoutes {
 
     // Helpers
     fun transactionDetail(id: String) = "transaction_detail/$id"
-    fun customerDetail(id: String) = "customer_detail/$id"
+    fun accountDetail(name: String, customerId: String) = "account_detail/$name/$customerId"
     fun otpVerification(phoneNumber: String) = "otp_verification/$phoneNumber"
     fun resetPassword(phoneNumber: String, otp: String) = "reset_password/$phoneNumber/$otp"
     fun closeShift(username: String) = "close_shift/$username"

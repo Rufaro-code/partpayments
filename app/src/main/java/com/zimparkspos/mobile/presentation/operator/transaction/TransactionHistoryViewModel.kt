@@ -19,8 +19,8 @@ data class TransactionHistoryUiState(
     val allTransactions: List<TransactionResponse> = emptyList(),
     val filteredTransactions: List<TransactionResponse> = emptyList(),
     val searchQuery: String = "",
-    val role: String = "",           // "OPERATOR" or "SUPERVISOR"
-    val scopeLabel: String = "",     // e.g. "Active Shift · SHF-1654" or "Today · 27 Mar 2026"
+    val role: String = "",
+    val scopeLabel: String = "",
     val isLoading: Boolean = false,
     val errorMessage: String? = null
 )

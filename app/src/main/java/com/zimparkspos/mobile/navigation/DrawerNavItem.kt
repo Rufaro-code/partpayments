@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalActivity
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Money
+import androidx.compose.material.icons.filled.NoteAlt
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
@@ -23,7 +24,8 @@ data class DrawerNavItem(
 
 val operatorDrawerItems = listOf(
     DrawerNavItem(NavRoutes.OPERATOR_DASHBOARD, "Dashboard", Icons.Default.Home),
-    DrawerNavItem(NavRoutes.CASH_UP, "Cash Up", Icons.Default.Money),
+    DrawerNavItem(NavRoutes.ACCOUNTS, "Accounts", Icons.Default.Group),
+//    DrawerNavItem(NavRoutes.CREDIT_NOTES, "Approvals", Icons.Default.NoteAlt),
     DrawerNavItem("logout", "Logout", Icons.Default.ExitToApp, isLogout = true)
 )
 
@@ -31,7 +33,6 @@ val supervisorDrawerItems = listOf(
     DrawerNavItem(NavRoutes.SUPERVISOR_DASHBOARD, "Dashboard", Icons.Default.Home),
     DrawerNavItem(NavRoutes.SHIFT_MANAGEMENT, "Shift Management", Icons.Default.Schedule),
     DrawerNavItem(NavRoutes.PRODUCTS, "Products", Icons.Default.LocalActivity),
-    DrawerNavItem(NavRoutes.CUSTOMERS, "Customers", Icons.Default.Group),
     DrawerNavItem(NavRoutes.SETTINGS, "Settings", Icons.Default.Settings),
     DrawerNavItem("logout", "Logout", Icons.Default.ExitToApp, isLogout = true)
 )

@@ -10,7 +10,7 @@ class CustomerRepository @Inject constructor(
     private val api: CustomerApiService,
     private val errorHandler: NetworkErrorHandler
 ) {
-    suspend fun getCustomers(): ApiResult<List<CustomerResponse>> {
-        return errorHandler.safeApiCall { api.getCustomers() }
+    suspend fun getCustomers(name: String? = null): ApiResult<List<CustomerResponse>> {
+        return errorHandler.safeApiCall { api.getCustomers(name) }
     }
 }

@@ -12,6 +12,8 @@ import com.zimparkspos.mobile.presentation.dashboard.operator.OperatorDashboardS
 import com.zimparkspos.mobile.presentation.dashboard.operator.PrinterStatusScreen
 import com.zimparkspos.mobile.presentation.dashboard.operator.RevenueDetailScreen
 import com.zimparkspos.mobile.presentation.dashboard.operator.TransactionSummaryScreen
+import com.zimparkspos.mobile.presentation.operator.accounts.AccountDetailScreen
+import com.zimparkspos.mobile.presentation.operator.accounts.AccountsScreen
 import com.zimparkspos.mobile.presentation.operator.shift.CloseShiftScreen
 import com.zimparkspos.mobile.presentation.operator.transaction.CreateTransactionScreen
 import com.zimparkspos.mobile.presentation.operator.transaction.TransactionDetailScreen
@@ -71,8 +73,14 @@ fun NavGraph(navController: NavHostController, startDestination: String = NavRou
             CloseShiftScreen(navController = navController, username = username)
         }
 
-        composable(NavRoutes.CUSTOMERS) {
-            // Coming soon
+        composable(NavRoutes.ACCOUNTS) {
+            AccountsScreen(navController = navController)
+        }
+
+        composable(NavRoutes.ACCOUNT_DETAIL) {backStackEntry ->
+            val name = backStackEntry.arguments?.getString("name") ?: ""
+            val customerId = backStackEntry.arguments?.getString("customerId") ?: ""
+            AccountDetailScreen(navController = navController, name = name, customerId = customerId)
         }
 
         // Operator Dashboard Detail Pages

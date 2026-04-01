@@ -24,11 +24,11 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
-import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.ui.theme.ZimBrown
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimRed
+import com.zimparkspos.mobile.ui.theme.ZimRedLight
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -145,8 +145,9 @@ fun TransactionDetailContent(
 ) {
     val statusColor = when (transaction.status) {
         "PAID" -> ZimGreenLight
-        "VOID_PENDING" -> ZimBrown
+        "VOID_PENDING" -> ZimRedLight
         "VOIDED" -> ZimRed
+        "VOID_REJECTED" -> ZimRed
         else -> Color.Gray
     }
     val isPaid = transaction.status == "PAID"
@@ -206,12 +207,12 @@ fun TransactionDetailContent(
                 transaction.receipt?.let { TxDetailRow("Receipt No.", it.receiptNumber) }
                 TxDetailRow("VAT Rate", "${transaction.vatRate}%")
                 TxDetailRow("VAT Amount", "${transaction.currency} ${String.format("%.2f", transaction.vatAmount)}")
-                if (transaction.status == "VOIDED" || transaction.status == "VOID_PENDING") {
+                if (transaction.status == "VOIDED" || transaction.status == "VOID_PENDING" || transaction.status == "VOID_REJECTED") {
                     Spacer(modifier = Modifier.height(8.dp))
                     HorizontalDivider()
                     Spacer(modifier = Modifier.height(8.dp))
-                    transaction.voidReason?.let { TxDetailRow("Void Reason", it) }
                     transaction.voidRequestedBy?.let { TxDetailRow("Requested By", it) }
+                    transaction.voidReason?.let { TxDetailRow("Void Reason", it) }
                     transaction.voidedBy?.let { TxDetailRow("Voided By", it) }
                 }
             }

@@ -33,9 +33,11 @@ import com.zimparkspos.mobile.core.utils.generateQrCode
 import com.zimparkspos.mobile.data.remote.dto.CurrencyResponse
 import com.zimparkspos.mobile.data.remote.dto.ProductResponse
 import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
+import com.zimparkspos.mobile.data.remote.dto.VatResponse
 import com.zimparkspos.mobile.domain.model.CartItem
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
+import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,6 +68,7 @@ fun CreateTransactionScreen(
             entryTicketCount = uiState.entryTicketCount,
             isLoadingEntryTickets = uiState.isLoadingEntryTickets,
             paymentLines = uiState.paymentLines,
+            vatRate = uiState.vatRate!!,
             onDone = {
                 viewModel.resetTransaction()
                 navController.popBackStack()
@@ -361,6 +364,7 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(4.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(text = "Bill To", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ZimGreen)
+                Text(text = "Walk-in - tap to select a customer", fontSize = 14.sp, color = Color.Gray)
                 Spacer(modifier = Modifier.height(8.dp))
                 ExposedDropdownMenuBox(expanded = showCustomerDropdown, onExpandedChange = { showCustomerDropdown = it }) {
                     OutlinedTextField(value = uiState.selectedCustomer?.name ?: "", onValueChange = {}, readOnly = true, label = { Text("Select Customer") }, leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showCustomerDropdown) }, modifier = Modifier.fillMaxWidth().menuAnchor(), shape = RoundedCornerShape(8.dp))
@@ -419,13 +423,13 @@ fun CartItemRow(item: CartItem, onRemove: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(text = "USD ${String.format("%.2f", item.totalPrice)}", fontWeight = FontWeight.Bold, color = ZimGreen, fontSize = 14.sp)
             IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFE53935), modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Cancel, contentDescription = null, tint = Color(0xFFE53935), modifier = Modifier.size(16.dp))
             }
         }
     }
 }
 
-// ─── Step 3: Payment (multi-currency) ────────────────────────────────────────
+// ─── Step 3: Payment ──────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -443,11 +447,17 @@ fun PaymentStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionV
         )
     }
 
-    val enteredAmount = uiState.currentPaymentAmount.toDoubleOrNull() ?: 0.0
-    val enteredAmountUSD = if (uiState.currentCurrency == "USD") enteredAmount
-    else enteredAmount / uiState.selectedCurrencyRate
-    val remainingUSD = viewModel.remainingUSD
-    val changeUSD = -remainingUSD  // positive when overpaid
+    val isUSD = uiState.currentCurrency == "USD"
+    val rate  = uiState.selectedCurrencyRate
+    // All amounts displayed in the chosen transaction currency
+    val totalDueDisplay    = if (isUSD) viewModel.cartTotal         else viewModel.cartTotal      * rate
+    val totalPaidDisplay   = if (isUSD) viewModel.totalPaidUSD      else viewModel.totalPaidUSD   * rate
+    val remainingDisplay   = if (isUSD) viewModel.remainingUSD      else viewModel.remainingUSD   * rate
+    val changeDisplay      = (-viewModel.remainingUSD).coerceAtLeast(0.0).let { if (isUSD) it else it * rate }
+
+    val enteredAmount    = uiState.currentPaymentAmount.toDoubleOrNull() ?: 0.0
+    val enteredAmountUSD = if (isUSD) enteredAmount else enteredAmount / rate
+    val hasPaid          = uiState.paymentLines.isNotEmpty()
 
     Column(
         modifier = Modifier
@@ -456,7 +466,8 @@ fun PaymentStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionV
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // ── Total Due ──────────────────────────────────────────────────────────
+
+        // ── Total Due card ─────────────────────────────────────────────────────
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
@@ -469,24 +480,20 @@ fun PaymentStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionV
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Total Due", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                    Text("Amount Due", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
                     Text(
-                        "USD ${String.format("%.2f", viewModel.cartTotal)}",
+                        "${uiState.currentCurrency} ${String.format("%.2f", totalDueDisplay)}",
                         color = ZimYellow,
                         fontWeight = FontWeight.Bold,
                         fontSize = 28.sp
                     )
                 }
-                if (uiState.paymentLines.isNotEmpty()) {
+                if (hasPaid && viewModel.remainingUSD > 0.001) {
                     Column(horizontalAlignment = Alignment.End) {
+                        Text("Due", color = ZimRed.copy(alpha = 0.8f), fontSize = 12.sp)
                         Text(
-                            if (remainingUSD > 0.001) "Remaining" else "✓ Covered",
-                            color = Color.White.copy(alpha = 0.8f),
-                            fontSize = 12.sp
-                        )
-                        Text(
-                            if (remainingUSD > 0.001) "USD ${String.format("%.2f", remainingUSD)}" else "USD 0.00",
-                            color = if (remainingUSD <= 0.001) ZimYellow else Color.White,
+                            "${uiState.currentCurrency} ${String.format("%.2f", remainingDisplay)}",
+                            color = ZimRed,
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp
                         )
@@ -495,8 +502,8 @@ fun PaymentStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionV
             }
         }
 
-        // ── Confirmed Payment Lines ────────────────────────────────────────────
-        if (uiState.paymentLines.isNotEmpty()) {
+        // ── Confirmed payment lines ────────────────────────────────────────────
+        if (hasPaid) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
@@ -512,36 +519,20 @@ fun PaymentStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionV
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "${line.paymentType.replace("_", " ")} · ${line.currency}",
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp
-                                )
-                                if (line.currency != "USD") {
-                                    Text(
-                                        "≈ USD ${String.format("%.2f", line.amountUSD)}",
-                                        fontSize = 12.sp,
-                                        color = Color.Gray
-                                    )
-                                }
-                            }
                             Text(
-                                "${line.currency} ${String.format("%.2f", line.amountInCurrency)}",
+                                line.paymentType.replace("_", " "),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                "${uiState.currentCurrency} ${String.format("%.2f", line.amountInCurrency)}",
                                 fontWeight = FontWeight.Bold,
                                 color = ZimGreen,
                                 fontSize = 14.sp
                             )
-                            IconButton(
-                                onClick = { viewModel.removePaymentLine(line.id) },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = "Remove",
-                                    tint = Color(0xFFE53935),
-                                    modifier = Modifier.size(16.dp)
-                                )
+                            IconButton(onClick = { viewModel.removePaymentLine(line.id) }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Default.Cancel, contentDescription = "Remove", tint = ZimRed, modifier = Modifier.size(16.dp))
                             }
                         }
                         if (index < uiState.paymentLines.lastIndex)
@@ -550,9 +541,9 @@ fun PaymentStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionV
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Total Paid (USD)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Total Paid", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text(
-                            "USD ${String.format("%.2f", viewModel.totalPaidUSD)}",
+                            "${uiState.currentCurrency} ${String.format("%.2f", totalPaidDisplay)}",
                             fontWeight = FontWeight.Bold,
                             color = ZimGreen,
                             fontSize = 14.sp
@@ -561,11 +552,12 @@ fun PaymentStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionV
                 }
             }
 
-            // Change due banner
-            if (changeUSD > 0.001) {
+            // Change due
+            if (changeDisplay > 0.001) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = ZimGreenLight.copy(alpha = 0.08f)),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, ZimGreenLight.copy(alpha = 0.3f))
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -574,7 +566,7 @@ fun PaymentStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionV
                     ) {
                         Text("Change Due", fontWeight = FontWeight.Bold, color = ZimGreenLight, fontSize = 15.sp)
                         Text(
-                            "USD ${String.format("%.2f", changeUSD)}",
+                            "${uiState.currentCurrency} ${String.format("%.2f", changeDisplay)}",
                             fontWeight = FontWeight.Bold,
                             color = ZimGreenLight,
                             fontSize = 18.sp
@@ -584,147 +576,115 @@ fun PaymentStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionV
             }
         }
 
-        // ── Add Payment Line Form ──────────────────────────────────────────────
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            elevation = CardDefaults.cardElevation(4.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        // ── Add payment line form ──────────────────────────────────────────────
+        if (!viewModel.isFullyPaid) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                elevation = CardDefaults.cardElevation(4.dp)
             ) {
-                Text(
-                    text = if (uiState.paymentLines.isEmpty()) "Payment Details" else "Add Another Payment",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    color = ZimGreen
-                )
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = if (!hasPaid) "Payment Details" else "Add Another Payment",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = ZimGreen
+                    )
 
-                // Currency + Payment Type side by side
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ExposedDropdownMenuBox(
-                        expanded = showCurrencyDropdown,
-                        onExpandedChange = { showCurrencyDropdown = it },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        OutlinedTextField(
-                            value = uiState.currentCurrency,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Currency") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showCurrencyDropdown) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(),
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        ExposedDropdownMenu(
-                            expanded = showCurrencyDropdown,
-                            onDismissRequest = { showCurrencyDropdown = false }
+                    // Currency + Payment Type side by side (currency locks after first payment)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ExposedDropdownMenuBox(expanded = showPaymentTypeDropdown, onExpandedChange = { showPaymentTypeDropdown = it }, modifier = Modifier.weight(1f)) {
+                            OutlinedTextField(
+                                value = uiState.currentPaymentType.replace("_", " "),
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Payment Type") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showPaymentTypeDropdown) },
+                                modifier = Modifier.fillMaxWidth().menuAnchor(),
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            ExposedDropdownMenu(expanded = showPaymentTypeDropdown, onDismissRequest = { showPaymentTypeDropdown = false }) {
+                                paymentTypes.forEach { type ->
+                                    DropdownMenuItem(text = { Text(type.replace("_", " ")) }, onClick = { viewModel.onPaymentTypeChange(type); showPaymentTypeDropdown = false })
+                                }
+                            }
+                        }
+
+                        ExposedDropdownMenuBox(
+                            expanded = showCurrencyDropdown && !hasPaid,
+                            onExpandedChange = { if (!hasPaid) showCurrencyDropdown = it },
+                            modifier = Modifier.weight(1f)
                         ) {
-                            displayCurrencies.forEach { currency ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(currency.code, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                            if (currency.code != "USD")
-                                                Text("1 USD = ${String.format("%.2f", currency.exchangeRate)} ${currency.code}", fontSize = 11.sp, color = Color.Gray)
-                                        }
-                                    },
-                                    onClick = { viewModel.onCurrencyChange(currency.code); showCurrencyDropdown = false }
-                                )
+                            OutlinedTextField(
+                                value = uiState.currentCurrency,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Currency") },
+                                trailingIcon = {
+                                    if (hasPaid)
+                                        Icon(Icons.Default.Lock, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(16.dp))
+                                    else
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = showCurrencyDropdown)
+                                },
+                                enabled = !hasPaid,
+                                modifier = Modifier.fillMaxWidth().menuAnchor(),
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            if (!hasPaid) {
+                                ExposedDropdownMenu(expanded = showCurrencyDropdown, onDismissRequest = { showCurrencyDropdown = false }) {
+                                    displayCurrencies.forEach { currency ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(currency.code, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                                }
+                                            },
+                                            onClick = { viewModel.onCurrencyChange(currency.code); showCurrencyDropdown = false }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
 
-                    ExposedDropdownMenuBox(
-                        expanded = showPaymentTypeDropdown,
-                        onExpandedChange = { showPaymentTypeDropdown = it },
-                        modifier = Modifier.weight(1f)
+                    // Amount
+                    OutlinedTextField(
+                        value = uiState.currentPaymentAmount,
+                        onValueChange = viewModel::onPaymentAmountChange,
+                        label = { Text("Amount (${uiState.currentCurrency})") },
+                        leadingIcon = { Icon(Icons.Default.AttachMoney, contentDescription = null) },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+
+                    Button(
+                        onClick = viewModel::addPaymentLine,
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        enabled = enteredAmount > 0,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ZimGreenLight)
                     ) {
-                        OutlinedTextField(
-                            value = uiState.currentPaymentType.replace("_", " "),
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Type") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showPaymentTypeDropdown) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(),
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        ExposedDropdownMenu(
-                            expanded = showPaymentTypeDropdown,
-                            onDismissRequest = { showPaymentTypeDropdown = false }
-                        ) {
-                            paymentTypes.forEach { type ->
-                                DropdownMenuItem(
-                                    text = { Text(type.replace("_", " ")) },
-                                    onClick = { viewModel.onPaymentTypeChange(type); showPaymentTypeDropdown = false }
-                                )
-                            }
-                        }
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Add Payment", fontWeight = FontWeight.Bold)
                     }
-                }
-
-                // Amount field with live USD conversion hint
-                OutlinedTextField(
-                    value = uiState.currentPaymentAmount,
-                    onValueChange = viewModel::onPaymentAmountChange,
-                    label = { Text("Amount (${uiState.currentCurrency})") },
-                    leadingIcon = { Icon(Icons.Default.AttachMoney, contentDescription = null) },
-                    supportingText = if (uiState.currentCurrency != "USD" && enteredAmount > 0) {
-                        { Text("≈ USD ${String.format("%.2f", enteredAmountUSD)}", color = ZimGreenLight) }
-                    } else null,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(8.dp)
-                )
-
-                // Quick-fill remaining shortcut
-                if (remainingUSD > 0.001) {
-                    val fillAmount = if (uiState.currentCurrency == "USD") remainingUSD
-                    else remainingUSD * uiState.selectedCurrencyRate
-                    TextButton(
-                        onClick = { viewModel.onPaymentAmountChange(String.format("%.2f", fillAmount)) },
-                        modifier = Modifier.align(Alignment.End)
-                    ) {
-                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            "Fill remaining: ${uiState.currentCurrency} ${String.format("%.2f", fillAmount)}",
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-
-                Button(
-                    onClick = viewModel::addPaymentLine,
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    enabled = enteredAmount > 0,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ZimGreenLight)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Add Payment", fontWeight = FontWeight.Bold)
                 }
             }
         }
 
-        // Error message
+        // Error
         uiState.errorMessage?.let { error ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                shape = RoundedCornerShape(8.dp)
-            ) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), shape = RoundedCornerShape(8.dp)) {
                 Text(text = error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp))
             }
         }
 
         Spacer(Modifier.height(4.dp))
 
-        // Submit button — only enabled when cart is fully covered
         Button(
             onClick = viewModel::submitTransaction,
             modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -753,6 +713,7 @@ fun TransactionSuccessScreen(
     entryTicketCount: Int,
     isLoadingEntryTickets: Boolean,
     paymentLines: List<PaymentLineEntry>,
+    vatRate: VatResponse,
     onDone: () -> Unit,
     onNewTransaction: () -> Unit,
     onPrint: () -> Unit,
@@ -775,6 +736,7 @@ fun TransactionSuccessScreen(
         ReceiptCard(
             transaction = transaction,
             paymentLines = paymentLines,
+            vatRate = vatRate,
             onPrint = onPrint
         )
 
@@ -813,47 +775,66 @@ fun TransactionSuccessScreen(
 fun ReceiptCard(
     transaction: TransactionResponse,
     paymentLines: List<PaymentLineEntry>,
+    vatRate: VatResponse,
     onPrint: () -> Unit
 ) {
-    val totalPaidUSD = paymentLines.sumOf { it.amountUSD }
-    val changeUSD = (totalPaidUSD - transaction.amount).coerceAtLeast(0.0)
+    // ── Derive display currency & exchange rate from payment lines ─────────────
+    val currency = paymentLines.firstOrNull()?.currency ?: "USD"
+    val isUSD    = currency == "USD"
+    val rate     = paymentLines.firstOrNull()
+        ?.takeIf { it.amountUSD > 0 }
+        ?.let { it.amountInCurrency / it.amountUSD } ?: 1.0
+
+    // Helper: convert a USD amount to the display currency string
+    fun fmt(usdAmount: Double) =
+        "$currency ${String.format("%.2f", if (isUSD) usdAmount else usdAmount * rate)}"
+
+    // Compute totals from items — transaction.amount from the server can be unreliable
+    val vatValue = if (currency == "ZWG") vatRate.zwgRate else vatRate.otherRate
+    val totalUSD      = transaction.itemsList.sumOf { it.totalPrice }
+    val vatUSD        = totalUSD * vatValue.toDouble() / (100 + vatValue.toDouble())
+    val subTotalUSD   = totalUSD - vatUSD
+
+    val totalPaidDisplay = paymentLines.sumOf { it.amountInCurrency }
+    val totalDisplay     = if (isUSD) totalUSD else totalUSD * rate
+    val changeDisplay    = (totalPaidDisplay - totalDisplay).coerceAtLeast(0.0)
+
     val qrContent = "https://fdms.zimra.co.zw/Receipt/Result?DeviceId=0000012896&ReceiptDate=11%2F11%2F2024%2000%3A00%3A00&ReceiptGlobalNo=0000112439&ReceiptQrData=A6FF-E04B-F842-547B"
     val qrBitmap: Bitmap = remember(qrContent) { generateQrCode(qrContent) }
 
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(4.dp)) {
         Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            AsyncImage(
-                model = "https://www.zimparks.org.zw/media/2020/04/ZimParks_Logo.png",
-                contentDescription = "ZimParks Logo",
-                modifier = Modifier.size(80.dp)
-            )
+
+            // ── Header ─────────────────────────────────────────────────────────
+            AsyncImage(model = "https://www.zimparks.org.zw/media/2020/04/ZimParks_Logo.png", contentDescription = "ZimParks Logo", modifier = Modifier.size(80.dp))
             Text(text = "Zimbabwe National Parks", fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
             Text(text = "Official Receipt", fontSize = 14.sp, textAlign = TextAlign.Center)
-            Text(text = "VAT 15.5% Inclusive", fontSize = 12.sp, color = Color.Gray, textAlign = TextAlign.Center)
+            Text(text = "VAT ${vatValue}% Inclusive", fontSize = 12.sp, color = Color.Gray, textAlign = TextAlign.Center)
 
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()
             Spacer(Modifier.height(8.dp))
 
-            ReceiptDetailRow("Ref :", transaction.ref)
+            // ── Transaction meta ───────────────────────────────────────────────
+            ReceiptDetailRow("Ref :",      transaction.ref)
             ReceiptDetailRow("Operator :", transaction.operatorName)
-            ReceiptDetailRow("Shift :", transaction.shiftId)
-            ReceiptDetailRow("Date :", transaction.txDate)
-            ReceiptDetailRow("Time :", transaction.txTime)
+            ReceiptDetailRow("Shift :",    transaction.shiftId)
+            ReceiptDetailRow("Date :",     transaction.txDate)
+            ReceiptDetailRow("Time :",     transaction.txTime)
             ReceiptDetailRow("Customer :", transaction.customerName ?: "Walk-in")
 
             Spacer(Modifier.height(8.dp))
             DashedDivider()
             Spacer(Modifier.height(8.dp))
 
-            // Items
+            // ── Items ──────────────────────────────────────────────────────────
             transaction.itemsList.forEach { item ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(text = item.descr, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text(text = "${item.quantity}x USD ${String.format("%.2f", item.unitPrice)}", fontSize = 12.sp, color = Color.Gray)
+                        Text(text = "${item.quantity}x ${fmt(item.unitPrice)}", fontSize = 12.sp, color = Color.Gray)
                     }
-                    Text(text = "USD ${String.format("%.2f", item.totalPrice)}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(text = fmt(item.totalPrice), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(4.dp))
             }
@@ -862,9 +843,10 @@ fun ReceiptCard(
             DashedDivider()
             Spacer(Modifier.height(8.dp))
 
+            // ── Totals ─────────────────────────────────────────────────────────
             val subTotal = transaction.amount - transaction.vatAmount
-            ReceiptDetailRow("Sub Total", "USD ${String.format("%.2f", subTotal)}")
-            ReceiptDetailRow("VAT (15.5% Inc)", "USD ${String.format("%.2f", transaction.vatAmount)}")
+            ReceiptDetailRow("Sub Total",        fmt(subTotalUSD))
+            ReceiptDetailRow("VAT (${vatValue}% Inc)",  fmt(vatUSD))
 
             Spacer(Modifier.height(4.dp))
             HorizontalDivider()
@@ -872,62 +854,28 @@ fun ReceiptCard(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("TOTAL", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text("USD ${String.format("%.2f", transaction.amount)}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(fmt(totalUSD), fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
 
-            Spacer(Modifier.height(8.dp))
-            DashedDivider()
-            Spacer(Modifier.height(8.dp))
-
-            // ── Payment Breakdown ──────────────────────────────────────────────
-            Text(
-                text = if (paymentLines.size > 1) "Payment Breakdown" else "Payment",
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                color = Color.Gray,
-                modifier = Modifier.fillMaxWidth()
-            )
             Spacer(Modifier.height(4.dp))
+
+            // ── Payment breakdown ──────────────────────────────────────────────
             paymentLines.forEach { line ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            "${line.paymentType.replace("_", " ")} · ${line.currency}",
-                            fontSize = 12.sp,
-                            color = Color.Gray
-                        )
-                        if (line.currency != "USD") {
-                            Text(
-                                "≈ USD ${String.format("%.2f", line.amountUSD)}",
-                                fontSize = 10.sp,
-                                color = Color.LightGray
-                            )
-                        }
-                    }
-                    Text(
-                        "${line.currency} ${String.format("%.2f", line.amountInCurrency)}",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp
-                    )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(line.paymentType.replace("_", " "), fontSize = 12.sp, color = Color.Gray)
+                    Text("$currency ${String.format("%.2f", line.amountInCurrency)}", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(2.dp))
             }
-
-            Spacer(Modifier.height(4.dp))
-            HorizontalDivider()
-            Spacer(Modifier.height(4.dp))
-
-            ReceiptDetailRow("TOTAL PAID", "USD ${String.format("%.2f", totalPaidUSD)}")
-            ReceiptDetailRow("CHANGE", "USD ${String.format("%.2f", changeUSD)}")
+            ReceiptDetailRow("PAID",   "$currency ${String.format("%.2f", totalPaidDisplay)}")
+            if (changeDisplay > 0.001)
+                ReceiptDetailRow("CHANGE", "$currency ${String.format("%.2f", changeDisplay)}")
 
             Spacer(Modifier.height(4.dp))
             DashedDivider()
             Spacer(Modifier.height(8.dp))
 
+            // ── QR & footer ────────────────────────────────────────────────────
             Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "QR Code", modifier = Modifier.size(140.dp))
             Spacer(Modifier.height(4.dp))
             Text(text = "Verify receipt manually at", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)

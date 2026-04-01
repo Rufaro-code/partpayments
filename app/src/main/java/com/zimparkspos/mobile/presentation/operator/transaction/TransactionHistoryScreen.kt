@@ -91,11 +91,12 @@ fun TransactionHistoryScreen(
             )
 
             // Count
-            Text(
-                text = "${uiState.filteredTransactions.size} transaction(s)",
-                fontSize = 13.sp,
-                color = Color.Black
-            )
+            if (uiState.filteredTransactions.isNotEmpty()) {
+                Text(
+                    text = "${uiState.filteredTransactions.size} transaction(s)",
+                    fontSize = 13.sp,
+                    color = Color.Black)
+            }
 
             when {
                 uiState.isLoading -> {
@@ -127,14 +128,7 @@ fun TransactionHistoryScreen(
                 }
                 uiState.filteredTransactions.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("No transactions found", color = Color.Gray, fontSize = 15.sp)
-                            Text(
-                                text = if (isSupervisor) "No transactions recorded today." else "No transactions in this shift.",
-                                color = Color.Gray,
-                                fontSize = 13.sp
-                            )
-                        }
+                        Text("No transactions in this shift", color = Color.Gray, fontSize = 15.sp)
                     }
                 }
                 else -> {

@@ -7,7 +7,6 @@ import com.zimparkspos.mobile.core.utils.ApiResult
 import com.zimparkspos.mobile.data.remote.dto.*
 import com.zimparkspos.mobile.data.repository.*
 import com.zimparkspos.mobile.domain.model.CartItem
-import com.zimparkspos.mobile.domain.model.PaymentBreakdown
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,11 +55,15 @@ data class CreateTransactionUiState(
     val vehicleColour: String = "",
     val addVehicle: Boolean = false,
 
+    // VAT
+    val vatRate: VatResponse? = null,
+    val isLoadingVat: Boolean = false,
+
     // Payment — current line being built in the form
     val currentCurrency: String = "USD",
     val currentPaymentType: String = "CASH",
     val currentPaymentAmount: String = "",
-    val selectedCurrencyRate: Double = 1.0,   // exchange rate for currentCurrency
+    val selectedCurrencyRate: Double = 1.0,
 
     // Payment — confirmed lines
     val paymentLines: List<PaymentLineEntry> = emptyList(),
@@ -85,6 +88,7 @@ data class CreateTransactionUiState(
 class CreateTransactionViewModel @Inject constructor(
     private val productRepository: ProductRepository,
     private val customerRepository: CustomerRepository,
+    private val vatRepository: VatRepository,
     private val transactionRepository: TransactionRepository,
     private val currencyRepository: CurrencyRepository,
     private val sessionManager: SessionManager
@@ -96,6 +100,7 @@ class CreateTransactionViewModel @Inject constructor(
     init {
         loadProducts()
         loadCustomers()
+        loadVat()
         loadCurrencies()
     }
 
@@ -254,6 +259,20 @@ class CreateTransactionViewModel @Inject constructor(
     fun onVehicleMakeChange(v: String) { _uiState.value = _uiState.value.copy(vehicleMake = v) }
     fun onVehicleModelChange(v: String) { _uiState.value = _uiState.value.copy(vehicleModel = v) }
     fun onVehicleColourChange(v: String) { _uiState.value = _uiState.value.copy(vehicleColour = v) }
+
+    // ─── VAT ────────────────────────────────────────────────────────────
+
+    private fun loadVat() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoadingVat = true)
+            when (val result = vatRepository.getVat()) {
+                is ApiResult.Success -> _uiState.value = _uiState.value.copy(
+                    vatRate = result.data, isLoadingVat = false
+                )
+                else -> _uiState.value = _uiState.value.copy(isLoadingVat = false)
+            }
+        }
+    }
 
     // ─── Payment ──────────────────────────────────────────────────────────────
 

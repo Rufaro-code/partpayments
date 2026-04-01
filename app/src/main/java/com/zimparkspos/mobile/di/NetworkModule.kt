@@ -11,6 +11,7 @@ import com.zimparkspos.mobile.data.remote.api.ProductApiService
 import com.zimparkspos.mobile.data.remote.api.ShiftApiService
 import com.zimparkspos.mobile.data.remote.api.TransactionApiService
 import com.zimparkspos.mobile.data.remote.api.UserApiService
+import com.zimparkspos.mobile.data.remote.api.VatApiService
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -119,5 +120,11 @@ object NetworkModule {
     @Singleton
     fun provideCurrencyApiService(retrofit: Retrofit): CurrencyApiService {
         return retrofit.create(CurrencyApiService::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideVatApiService(retrofit: Retrofit): VatApiService {
+        return retrofit.create(VatApiService::class.java)
     }
 }

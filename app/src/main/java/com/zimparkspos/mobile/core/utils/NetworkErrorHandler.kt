@@ -26,9 +26,18 @@ class NetworkErrorHandler @Inject constructor() {
                         ApiResult.Error(ApiException.UnknownException())
                     }
                 }
-                response.code() == 401 -> ApiResult.Error(ApiException.UnauthorizedException())
+
+                response.code() == 401 -> {
+                    val errorBody = response.errorBody()?.string()
+                    val errorMessage = try {
+                        Gson().fromJson(errorBody, ErrorBody::class.java).message
+                            .takeIf { it.isNotBlank() } ?: "Invalid username or password."
+                    } catch (e: Exception) {
+                        "Invalid username or password."
+                    }
+                    ApiResult.Error(ApiException.ServerException(errorMessage))
+                }
                 else -> {
-                    // ✅ Extracts only the message field from ALL error responses
                     val errorBody = response.errorBody()?.string()
                     val errorMessage = try {
                         Gson().fromJson(errorBody, ErrorBody::class.java).message

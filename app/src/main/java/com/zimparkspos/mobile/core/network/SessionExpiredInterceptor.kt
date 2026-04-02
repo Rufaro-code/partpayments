@@ -11,9 +11,12 @@ class SessionExpiredInterceptor @Inject constructor() : Interceptor {
     var onSessionExpired: (() -> Unit)? = null
 
     override fun intercept(chain: Interceptor.Chain): Response {
-        val response = chain.proceed(chain.request())
+        val request = chain.request()
+        val response = chain.proceed(request)
 
-        if (response.code == 401) {
+        val isLoginRequest = request.url.encodedPath.contains("/auth/login", ignoreCase = true)
+
+        if (response.code == 401 && !isLoginRequest) {
             onSessionExpired?.invoke()
         }
 

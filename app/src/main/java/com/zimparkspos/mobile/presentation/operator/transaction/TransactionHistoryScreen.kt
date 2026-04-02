@@ -25,6 +25,7 @@ import com.zimparkspos.mobile.ui.theme.ZimBrown
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimRed
+import com.zimparkspos.mobile.ui.theme.ZimRedLight
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -155,7 +156,7 @@ fun TransactionHistoryCard(
 ) {
     val statusColor = when (transaction.status) {
         "PAID"          -> ZimGreenLight
-        "VOID_PENDING"  -> ZimBrown
+        "VOID_PENDING"  -> ZimRedLight
         "VOIDED"        -> ZimRed
         "VOID_REJECTED" -> ZimRed
         "CN_PENDING"    -> ZimBrown
@@ -180,7 +181,6 @@ fun TransactionHistoryCard(
                 Text(text = transaction.ref, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(text = transaction.customerName ?: "Walk-in", color = Color.Gray, fontSize = 13.sp)
                 Text(text = "${transaction.txDate} · ${transaction.txTime}", color = Color.Gray, fontSize = 12.sp)
-                // Supervisor sees operator name; operator sees shift
                 if (showOperator) {
                     Text(
                         text = transaction.operatorName,
@@ -190,26 +190,37 @@ fun TransactionHistoryCard(
                     )
                 }
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = "${transaction.currency} ${String.format("%.2f", transaction.amount)}",
-                    fontWeight = FontWeight.Bold,
-                    color = ZimGreen,
-                    fontSize = 15.sp
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Box(
-                    modifier = Modifier
-                        .background(statusColor, RoundedCornerShape(20.dp))
-                        .padding(horizontal = 10.dp, vertical = 3.dp)
-                ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = transaction.status,
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
+                        text = "${transaction.currency} ${String.format("%.2f", transaction.amount)}",
+                        fontWeight = FontWeight.Bold,
+                        color = ZimGreen,
+                        fontSize = 15.sp
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .background(statusColor.copy(0.2f), RoundedCornerShape(20.dp))
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = transaction.status,
+                            color = statusColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = Color.Gray,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }

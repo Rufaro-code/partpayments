@@ -133,7 +133,6 @@ fun AccountsScreen(
 @Composable
 fun CustomerCard(
     customer: CustomerResponse,
-    showOperator: Boolean = false,
     onClick: () -> Unit
 ) {
     Card(
@@ -154,19 +153,28 @@ fun CustomerCard(
                 Text(text = customer.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(text = "${customer.phone} · ${customer.type}", color = Color.Gray, fontSize = 12.sp)
             }
-            Column(horizontalAlignment = Alignment.End) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Box(
                     modifier = Modifier
-                        .background(Color.Gray, RoundedCornerShape(20.dp))
+                        .background(Color.Gray.copy(0.2f), RoundedCornerShape(20.dp))
                         .padding(horizontal = 10.dp, vertical = 3.dp)
                 ) {
                     Text(
                         text = customer.nationality,
-                        color = Color.White,
+                        color = Color.DarkGray,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = Color.Gray,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }

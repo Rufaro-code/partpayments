@@ -204,14 +204,14 @@ fun CustomerDetailContent(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Box(
                                     modifier = Modifier
-                                        .background(statusColor, RoundedCornerShape(20.dp))
+                                        .background(statusColor.copy(0.2f), RoundedCornerShape(20.dp))
                                         .padding(horizontal = 10.dp, vertical = 3.dp)
                                 ) {
                                     Text(
                                         text = transaction.status,
-                                        color = Color.White,
+                                        color = statusColor,
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.ExtraBold
                                     )
                                 }
                             }

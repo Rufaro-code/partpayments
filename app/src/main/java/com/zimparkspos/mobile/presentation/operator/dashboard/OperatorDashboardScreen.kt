@@ -3,15 +3,12 @@ package com.zimparkspos.mobile.presentation.dashboard.operator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ExitToApp
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -26,15 +24,14 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.domain.model.DashboardData
-import com.zimparkspos.mobile.domain.model.PrinterData
 import com.zimparkspos.mobile.domain.model.ShiftData
 import com.zimparkspos.mobile.navigation.MainScaffold
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
-import com.zimparkspos.mobile.ui.theme.ZimBlack
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimRed
+import com.zimparkspos.mobile.ui.theme.ZimRedLight
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 @Composable
@@ -51,6 +48,7 @@ fun OperatorDashboardScreen(
         }
     }
 
+    // ── Full-screen loader ─────────────────────────────────────────────────────
     if (uiState.isLoading && uiState.shiftData == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = ZimGreen)
@@ -58,15 +56,12 @@ fun OperatorDashboardScreen(
         return@OperatorDashboardScreen
     }
 
+    // ── No active shift screen ─────────────────────────────────────────────────
     if (!uiState.isShiftOpen) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(ZimGreen, ZimGreenLight)
-                    )
-                )
+                .background(Brush.verticalGradient(listOf(ZimGreen, ZimGreenLight)))
                 .padding(24.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -74,52 +69,29 @@ fun OperatorDashboardScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text(text = "🔒", fontSize = 64.sp)
-
+                Text("🔒", fontSize = 64.sp)
+                Text("No Active Shift", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text(
-                    text = "No Active Shift",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    "You don't have an active shift.\nPlease contact your supervisor to open one.",
+                    fontSize = 14.sp, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center
                 )
-
-                Text(
-                    text = "You don't have an active shift.\nPlease contact your supervisor to open one.",
-                    fontSize = 14.sp,
-                    color = Color.White.copy(alpha = 0.8f),
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
+                Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = viewModel::logout,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = ZimRed
-                    )
+                    colors = ButtonDefaults.buttonColors(containerColor = ZimRed)
                 ) {
-                    Icon(
-                        Icons.Default.ExitToApp,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Logout",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Icon(Icons.Default.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Logout", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
         return@OperatorDashboardScreen
     }
 
-    // Active shift — show full dashboard with navigation
+    // ── Active shift — full dashboard ──────────────────────────────────────────
     MainScaffold(
         navController = navController,
         title = "Dashboard",
@@ -141,83 +113,83 @@ fun OperatorDashboardScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Refresh button
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = "Live Dashboard", fontSize = 14.sp, color = Color.Gray)
-                    IconButton(onClick = viewModel::refreshDashboard) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = ZimGreen)
-                    }
-                }
 
-                // Shift Status Banner — shown when shift is closed
-                if (!uiState.isShiftOpen) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = ZimRed.copy(alpha = 0.08f)),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.Warning,
-                                contentDescription = null,
-                                tint = ZimRed,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = "No active shift. Transactions are disabled.",
-                                color = ZimRed,
-                                fontSize = 13.sp
-                            )
-                        }
-                    }
-                }
+                // ── Header greeting ────────────────────────────────────────────
+                DashboardHeader(
+                    fullName = uiState.fullName,
+                    stationId = uiState.stationId,
+                    onRefresh = viewModel::refreshDashboard,
+                    isRefreshing = uiState.isLoading
+                )
 
-                // Shift Details from API
+                // ── Shift summary banner ───────────────────────────────────────
                 uiState.shiftData?.let { shift ->
-                    RealShiftDetailsCard(
+                    ShiftBannerCard(
                         shift = shift,
-                        onCloseShift = {
-                            navController.navigate(NavRoutes.closeShift(uiState.username))
-                        }
+                        onCloseShift = { navController.navigate(NavRoutes.closeShift(uiState.username)) }
                     )
                 }
 
-                // Revenue & Transaction clickable tiles
-                if (uiState.dashboardData != null) {
-                    val data = uiState.dashboardData!!
+                // ── Revenue + Transactions tiles (2-col) ───────────────────────
+                uiState.dashboardData?.let { data ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Max),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        RevenueTile(
-                            data = data,
+                        StatTile(
                             modifier = Modifier.weight(1f),
+                            icon = Icons.Default.AttachMoney,
+                            label = "Revenue",
+                            value = "USD ${String.format("%.2f", data.totalRevenue)}",
+                            tileColor = ZimGreen,
+                            textColor = ZimYellow,
                             onClick = { navController.navigate(NavRoutes.REVENUE_DETAIL) }
                         )
-                        TransactionTile(
-                            data = data,
+                        StatTile(
                             modifier = Modifier.weight(1f),
-                            onClick = { navController.navigate(NavRoutes.TRANSACTION_SUMMARY) }
+                            icon = Icons.Default.Receipt,
+                            label = "Transactions",
+                            value = data.totalTransactions.toString(),
+                            tileColor = Color(0xFF1565C0),
+                            textColor = Color.White,
+                            onClick = { navController.navigate(NavRoutes.TRANSACTION_HISTORY) }
                         )
                     }
-                } else if (!uiState.isLoading && uiState.errorMessage == null) {
-                    TilesErrorCard(
-                        message = "Could not load dashboard data.",
-                        onRetry = viewModel::refreshDashboard
-                    )
+
+                    // ── Voids + Credit Notes tiles (2-col) ────────────────────
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        StatTile(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Default.Cancel,
+                            label = "Voids",
+                            value = data.totalVoids.toString(),
+                            tileColor = ZimRed,
+                            textColor = Color.White,
+                            onClick = {}
+                        )
+                        StatTile(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Default.ConfirmationNumber,
+                            label = "Credit Notes",
+                            value = data.totalCreditNotes.toString(),
+                            tileColor = ZimRedLight,
+                            textColor = Color.White,
+                            onClick = {}
+                        )
+                    }
+                } ?: run {
+                    if (!uiState.isLoading) {
+                        TilesErrorCard(
+                            message = uiState.errorMessage ?: "Could not load dashboard data.",
+                            onRetry = viewModel::refreshDashboard
+                        )
+                    }
                 }
 
-                // Printer clickable tile
+                // ── Printer tile ──────────────────────────────────────────────
                 uiState.printerData?.let { printer ->
                     PrinterTile(
                         printer = printer,
@@ -225,289 +197,266 @@ fun OperatorDashboardScreen(
                     )
                 }
 
-                // Error Message — shown when API call fails
+                // ── Error banner ───────────────────────────────────────────────
                 uiState.errorMessage?.let { error ->
-                    TilesErrorCard(
-                        message = error,
-                        onRetry = viewModel::refreshDashboard
-                    )
+                    if (uiState.dashboardData != null) {
+                        TilesErrorCard(message = error, onRetry = viewModel::refreshDashboard)
+                    }
                 }
             }
         }
     }
 }
 
-// ─── Tiles Error / Retry Card ─────────────────────────────────────────────────
+// ─── Header ───────────────────────────────────────────────────────────────────
+
+@Composable
+private fun DashboardHeader(
+    fullName: String,
+    stationId: String,
+    onRefresh: () -> Unit,
+    isRefreshing: Boolean
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(ZimGreen),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = fullName.firstOrNull()?.uppercase() ?: "O",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp
+                )
+            }
+            Column {
+                Text(text = "Hello, ${fullName.substringBefore(" ")}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(text = "Station: $stationId", fontSize = 12.sp, color = Color.Gray)
+            }
+        }
+        IconButton(
+            onClick = onRefresh,
+            enabled = !isRefreshing
+        ) {
+            if (isRefreshing) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = ZimGreen)
+            } else {
+                Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = ZimGreen)
+            }
+        }
+    }
+}
+
+// ─── Shift Banner Card ────────────────────────────────────────────────────────
+
+@Composable
+private fun ShiftBannerCard(shift: ShiftData, onCloseShift: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = ZimGreen.copy(alpha = 0.06f)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, ZimGreen.copy(alpha = 0.25f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(if (shift.status == "Open") ZimGreen else ZimRed)
+                    )
+                    Text(
+                        text = shift.id,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = ZimGreen
+                    )
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                if (shift.status == "Open") ZimGreen.copy(alpha = 0.12f) else ZimRed.copy(alpha = 0.12f),
+                                RoundedCornerShape(20.dp)
+                            )
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = shift.status.uppercase(),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (shift.status == "Open") ZimGreen else ZimRed
+                        )
+                    }
+                }
+                Text(text = "${shift.type} · Started ${shift.startTime}", fontSize = 12.sp, color = Color.Gray)
+            }
+            if (shift.status == "Open") {
+                OutlinedButton(
+                    onClick = onCloseShift,
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimRed),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ZimRed)
+                ) {
+                    Text("Close Shift", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+// ─── Stat Tile ────────────────────────────────────────────────────────────────
+
+@Composable
+private fun StatTile(
+    modifier: Modifier = Modifier,
+    icon: ImageVector,
+    label: String,
+    value: String,
+    tileColor: Color,
+    textColor: Color,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = tileColor),
+        elevation = CardDefaults.cardElevation(4.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
+            }
+            Text(text = value, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = textColor)
+            Text(text = label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.75f))
+        }
+    }
+}
+
+// ─── Printer Tile ─────────────────────────────────────────────────────────────
+
+@Composable
+private fun PrinterTile(printer: com.zimparkspos.mobile.domain.model.PrinterData, onClick: () -> Unit) {
+    val isOnline = printer.status == "ONLINE"
+    val statusColor = if (isOnline) ZimGreen else ZimRed
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(4.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(statusColor.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Print, contentDescription = null, tint = statusColor, modifier = Modifier.size(22.dp))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(text = "Printer", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        text = if (isOnline) printer.address else "Not connected",
+                        fontSize = 12.sp,
+                        color = Color.Gray
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(
+                    modifier = Modifier
+                        .background(statusColor.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(statusColor))
+                        Text(
+                            text = if (isOnline) "ONLINE" else "OFFLINE",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = statusColor
+                        )
+                    }
+                }
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+// ─── Error Card ───────────────────────────────────────────────────────────────
 
 @Composable
 fun TilesErrorCard(message: String, onRetry: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = ZimRed.copy(alpha = 0.08f)),
-        elevation = CardDefaults.cardElevation(2.dp)
+        colors = CardDefaults.cardColors(containerColor = ZimRed.copy(alpha = 0.08f))
     ) {
         Row(
-            modifier = Modifier
-                .padding(16.dp)
-                .fillMaxWidth(),
+            modifier = Modifier.padding(16.dp).fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Dashboard unavailable",
-                    fontWeight = FontWeight.SemiBold,
-                    color = ZimRed,
-                    fontSize = 14.sp
-                )
-                Text(
-                    text = message,
-                    color = ZimRed.copy(alpha = 0.8f),
-                    fontSize = 12.sp
-                )
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Warning, contentDescription = null, tint = ZimRed, modifier = Modifier.size(18.dp))
+                Column {
+                    Text("Dashboard unavailable", fontWeight = FontWeight.SemiBold, color = ZimRed, fontSize = 13.sp)
+                    Text(message, color = ZimRed.copy(alpha = 0.75f), fontSize = 12.sp)
+                }
             }
             TextButton(onClick = onRetry) {
-                Text(text = "Retry", color = ZimGreen, fontWeight = FontWeight.Bold)
+                Text("Retry", color = ZimGreen, fontWeight = FontWeight.Bold)
             }
         }
-    }
-}
-
-// ─── Clickable Revenue Tile ───────────────────────────────────────────────────
-
-@Composable
-fun RevenueTile(data: DashboardData, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Card(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(4.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .background(ZimGreen)
-                .padding(16.dp)
-                .fillMaxWidth()
-                .fillMaxHeight()
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(text = "Revenue", fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
-                Icon(
-                    Icons.Default.ChevronRight,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.6f),
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "USD ${String.format("%.2f", data.totalRevenue)}",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = ZimYellow
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(text = "Tap to view breakdown", fontSize = 11.sp, color = Color.White.copy(alpha = 0.6f))
-        }
-    }
-}
-
-// ─── Clickable Transaction Tile ───────────────────────────────────────────────
-
-@Composable
-fun TransactionTile(data: DashboardData, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Card(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(4.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .padding(16.dp)
-                .fillMaxWidth()
-                .fillMaxHeight()
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(text = "Transactions", fontSize = 12.sp, color = ZimBlack)
-                Icon(
-                    Icons.Default.ChevronRight,
-                    contentDescription = null,
-                    tint = Color.Gray,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = data.totalTransactions.toString(),
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = ZimBlack
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = "${data.totalVoids} voids", fontSize = 11.sp, color = ZimRed)
-                Text(text = "${data.totalCreditNotes} credits", fontSize = 11.sp, color = ZimBlack)
-            }
-        }
-    }
-}
-
-// ─── Clickable Printer Tile ───────────────────────────────────────────────────
-
-@Composable
-fun PrinterTile(printer: PrinterData, onClick: () -> Unit) {
-    val isOnline = printer.status == "ONLINE"
-    val statusColor = if (isOnline) ZimGreenLight else ZimRed
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(4.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(16.dp)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .background(statusColor, shape = RoundedCornerShape(50))
-                )
-                Column {
-                    Text(text = "Printer", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ZimGreen)
-                    Text(
-                        text = if (isOnline) "Connected · ${printer.address}" else "Offline",
-                        fontSize = 12.sp,
-                        color = Color.Gray
-                    )
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .background(statusColor.copy(alpha = 0.1f), RoundedCornerShape(20.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = if (isOnline) "ONLINE" else "OFFLINE",
-                        color = statusColor,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Icon(
-                    Icons.Default.ChevronRight,
-                    contentDescription = null,
-                    tint = Color.Gray,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-    }
-}
-
-// ─── Real Shift Details Card (from API) ──────────────────────────────────────
-
-@Composable
-fun RealShiftDetailsCard(
-    shift: ShiftData,
-    onCloseShift: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(4.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Shift Details",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = ZimGreen
-                )
-                Box(
-                    modifier = Modifier
-                        .background(
-                            color = if (shift.status == "Open") ZimGreenLight else ZimRed,
-                            shape = RoundedCornerShape(20.dp)
-                        )
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = shift.status.uppercase(),
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider()
-            Spacer(modifier = Modifier.height(12.dp))
-
-            ShiftDetailRow("Shift Number", shift.id)
-            ShiftDetailRow("Type", shift.type)
-            ShiftDetailRow("Start Time", shift.startTime)
-            shift.endTime?.let { ShiftDetailRow("End Time", it) }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            if (shift.status == "Open") {
-                Button(
-                    onClick = onCloseShift,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = ZimRed
-                    )
-                ) {
-                    Text(text = "Close Shift", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun ShiftDetailRow(label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(text = label, color = Color.Gray, fontSize = 14.sp)
-        Text(text = value, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
     }
 }

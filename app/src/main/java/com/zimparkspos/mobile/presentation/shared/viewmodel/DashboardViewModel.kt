@@ -34,7 +34,7 @@ data class DashboardUiState(
     val isShiftOpen: Boolean = false,
     val dashboardData: DashboardData? = null,
     val supervisorData: SupervisorDashboardData? = null,
-    val printerData: PrinterData? = null,
+    val printerData: PrinterData? = PrinterData("ONLINE", "192.162.0.1", "12.30 pm"),
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val navigateTo: String? = null

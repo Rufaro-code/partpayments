@@ -33,6 +33,11 @@ fun AccountsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    val navBackStackEntry = navController.currentBackStackEntry
+    LaunchedEffect(navBackStackEntry) {
+        viewModel.loadCustomers()
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -51,6 +56,11 @@ fun AccountsScreen(
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = ZimYellow)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = viewModel::loadCustomers) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = ZimYellow)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = ZimGreen)

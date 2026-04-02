@@ -37,6 +37,11 @@ fun TransactionHistoryScreen(
     val uiState by viewModel.uiState.collectAsState()
     val isSupervisor = uiState.role == "SUPERVISOR" || uiState.role == "ADMIN"
 
+    val navBackStackEntry = navController.currentBackStackEntry
+    LaunchedEffect(navBackStackEntry) {
+        viewModel.loadTransactions()
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(

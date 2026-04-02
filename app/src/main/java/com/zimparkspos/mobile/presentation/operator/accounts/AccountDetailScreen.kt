@@ -23,7 +23,9 @@ import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
 import com.zimparkspos.mobile.ui.theme.ZimBrown
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
+import com.zimparkspos.mobile.ui.theme.ZimPurple
 import com.zimparkspos.mobile.ui.theme.ZimRed
+import com.zimparkspos.mobile.ui.theme.ZimRedLight
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -172,10 +174,10 @@ fun CustomerDetailContent(
                     transactions.forEach { transaction ->
                         val statusColor = when (transaction.status) {
                             "PAID" -> ZimGreenLight
-                            "VOID_PENDING" -> ZimBrown
+                            "VOID_PENDING" -> ZimRedLight
                             "VOIDED" -> ZimRed
                             "VOID_REJECTED" -> ZimRed
-                            "CN_PENDING" -> ZimBrown
+                            "CN_PENDING" -> ZimPurple
                             else -> Color.Gray
                         }
                         Row(

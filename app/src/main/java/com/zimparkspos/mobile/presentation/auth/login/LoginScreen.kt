@@ -30,6 +30,7 @@ import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimBrown
 import coil.compose.AsyncImage
 import com.zimparkspos.mobile.navigation.NavRoutes
+import com.zimparkspos.mobile.ui.theme.ZimRedLight
 
 @Composable
 fun LoginScreen(
@@ -197,7 +198,7 @@ fun LoginScreen(
                     ) {
                         Text(
                             text = "Forgot Password?",
-                            color = ZimYellow,
+                            color = ZimGreenLight,
                             fontWeight = FontWeight.SemiBold
                         )
                     }

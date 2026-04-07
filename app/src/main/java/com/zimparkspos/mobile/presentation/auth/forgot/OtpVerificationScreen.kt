@@ -198,7 +198,7 @@ fun OtpVerificationScreen(
                     ) {
                         Text(
                             text = "Didn't receive code? Resend",
-                            color = ZimYellow,
+                            color = ZimGreenLight,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -211,13 +211,13 @@ fun OtpVerificationScreen(
                         Icon(
                             Icons.Default.ArrowBack,
                             contentDescription = null,
-                            tint = ZimYellow,
+                            tint = ZimGreenLight,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "Back",
-                            color = ZimYellow,
+                            color = ZimGreenLight,
                             fontWeight = FontWeight.SemiBold
                         )
                     }

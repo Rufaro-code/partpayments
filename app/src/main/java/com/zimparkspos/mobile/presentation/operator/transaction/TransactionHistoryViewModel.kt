@@ -100,6 +100,8 @@ class TransactionHistoryViewModel @Inject constructor(
         }
     }
 
+
+
     fun onSearch(query: String) {
         _uiState.value = _uiState.value.copy(searchQuery = query)
         val filtered = if (query.isBlank()) {

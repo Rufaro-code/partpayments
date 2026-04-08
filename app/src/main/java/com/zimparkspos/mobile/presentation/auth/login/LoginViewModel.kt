@@ -2,6 +2,7 @@ package com.zimparkspos.mobile.presentation.auth.login
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.zimparkspos.mobile.data.remote.dto.LoginRequest
 import com.zimparkspos.mobile.data.repository.AuthRepository
 import com.zimparkspos.mobile.domain.model.AuthResult
 import com.zimparkspos.mobile.navigation.NavRoutes
@@ -47,7 +48,7 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, errorMessage = null)
 
-            when (val result = repository.login(state.username.trim(), state.password)) {
+            when (val result = repository.login(LoginRequest(state.username.trim(), state.password))) {
                 is AuthResult.Success -> {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,

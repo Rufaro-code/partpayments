@@ -1,8 +1,11 @@
 package com.zimparkspos.mobile.data.remote.dto
 
+import com.zimparkspos.mobile.BuildConfig
+
 data class LoginRequest(
     val username: String,
-    val password: String
+    val password: String,
+    val deviceSerial: String? = BuildConfig.DEVICE_SERIAL_NUMBER
 )
 
 data class LoginResponse(

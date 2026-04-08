@@ -28,6 +28,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "BASE_URL", "\"${localProperties["BASE_URL"]}\"")
+        buildConfigField("String", "DEVICE_SERIAL_NUMBER", "\"${localProperties["DEVICE_SERIAL_NUMBER"]}\"")
     }
 
     buildTypes {

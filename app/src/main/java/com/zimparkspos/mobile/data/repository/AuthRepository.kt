@@ -14,9 +14,9 @@ class AuthRepository @Inject constructor(
     private val sessionManager: SessionManager,
     private val errorHandler: NetworkErrorHandler
 ) {
-    suspend fun login(username: String, password: String): AuthResult {
+    suspend fun login(request: LoginRequest): AuthResult {
         return when (val result = errorHandler.safeApiCall {
-            api.login(LoginRequest(username, password))
+            api.login(request)
         }) {
             is ApiResult.Success -> {
                 val body = result.data

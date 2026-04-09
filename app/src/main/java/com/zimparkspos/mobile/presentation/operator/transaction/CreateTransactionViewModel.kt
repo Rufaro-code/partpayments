@@ -19,9 +19,10 @@ import javax.inject.Inject
 data class PaymentLineEntry(
     val id: String = UUID.randomUUID().toString(),
     val currency: String,
+    val bankCode: String,
     val paymentType: String,
     val amountInCurrency: Double,
-    val amountUSD: Double          // always the USD equivalent for balance tracking
+    val amountUSD: Double
 )
 
 // ─── UiState ──────────────────────────────────────────────────────────────────
@@ -55,11 +56,15 @@ data class CreateTransactionUiState(
     val vehicleColour: String = "",
     val addVehicle: Boolean = false,
 
+    // Banks
+    val stationBanks: List<StationBank> = emptyList(),
+
     // VAT
     val vatRate: VatResponse? = null,
     val isLoadingVat: Boolean = false,
 
     // Payment — current line being built in the form
+    val currentStationBank: String = "",
     val currentCurrency: String = "USD",
     val currentPaymentType: String = "CASH",
     val currentPaymentAmount: String = "",
@@ -255,12 +260,12 @@ class CreateTransactionViewModel @Inject constructor(
     // ─── Vehicle ──────────────────────────────────────────────────────────────
 
     fun onAddVehicleToggle(add: Boolean) { _uiState.value = _uiState.value.copy(addVehicle = add) }
-    fun onVehiclePlateChange(v: String) { _uiState.value = _uiState.value.copy(vehiclePlate = v) }
-    fun onVehicleMakeChange(v: String) { _uiState.value = _uiState.value.copy(vehicleMake = v) }
-    fun onVehicleModelChange(v: String) { _uiState.value = _uiState.value.copy(vehicleModel = v) }
+    fun onVehiclePlateChange(v: String)  { _uiState.value = _uiState.value.copy(vehiclePlate = v) }
+    fun onVehicleMakeChange(v: String)   { _uiState.value = _uiState.value.copy(vehicleMake = v) }
+    fun onVehicleModelChange(v: String)  { _uiState.value = _uiState.value.copy(vehicleModel = v) }
     fun onVehicleColourChange(v: String) { _uiState.value = _uiState.value.copy(vehicleColour = v) }
 
-    // ─── VAT ────────────────────────────────────────────────────────────
+    // ─── VAT ──────────────────────────────────────────────────────────────────
 
     private fun loadVat() {
         viewModelScope.launch {
@@ -278,11 +283,19 @@ class CreateTransactionViewModel @Inject constructor(
 
     private fun loadCurrencies() {
         viewModelScope.launch {
+            val stationBanks = sessionManager.getStationBanks()
             when (val result = currencyRepository.getCurrencies()) {
-                is ApiResult.Success -> _uiState.value = _uiState.value.copy(currencies = result.data)
+                is ApiResult.Success -> _uiState.value = _uiState.value.copy(
+                    currencies = result.data,
+                    stationBanks = stationBanks
+                )
                 else -> {}
             }
         }
+    }
+
+    fun onStationBankChange(bank: StationBank) {
+        _uiState.value = _uiState.value.copy(currentStationBank = bank.code)
     }
 
     fun onCurrencyChange(currency: String) {
@@ -291,24 +304,28 @@ class CreateTransactionViewModel @Inject constructor(
     }
 
     fun onPaymentTypeChange(type: String) {
-        _uiState.value = _uiState.value.copy(currentPaymentType = type)
+        // Clear bank selection when switching to a type that doesn't need one
+        val requiresBank = type in listOf("CARD", "BANK_TRANSFER")
+        _uiState.value = _uiState.value.copy(
+            currentPaymentType = type,
+            currentStationBank = if (requiresBank) _uiState.value.currentStationBank else ""
+        )
     }
-
-    fun onBankCodeChange(code: String) { /* reserved for future use */ }
 
     fun onPaymentAmountChange(amount: String) {
         _uiState.value = _uiState.value.copy(currentPaymentAmount = amount)
     }
 
-    /**
-     * Validates the current form fields, converts the entered amount to USD,
-     * appends a [PaymentLineEntry] to [paymentLines], and clears the amount field.
-     */
     fun addPaymentLine() {
         val state = _uiState.value
         val amount = state.currentPaymentAmount.toDoubleOrNull()
         if (amount == null || amount <= 0) {
             _uiState.value = state.copy(errorMessage = "Please enter a valid amount.")
+            return
+        }
+        val requiresBank = state.currentPaymentType in listOf("CARD", "BANK_TRANSFER")
+        if (requiresBank && state.currentStationBank.isBlank()) {
+            _uiState.value = state.copy(errorMessage = "Please select a bank for this payment type.")
             return
         }
         val amountUSD = if (state.currentCurrency == "USD") amount
@@ -317,17 +334,18 @@ class CreateTransactionViewModel @Inject constructor(
         val line = PaymentLineEntry(
             currency = state.currentCurrency,
             paymentType = state.currentPaymentType,
+            bankCode = state.currentStationBank,
             amountInCurrency = amount,
             amountUSD = amountUSD
         )
         _uiState.value = state.copy(
             paymentLines = state.paymentLines + line,
-            currentPaymentAmount = "",   // clear for next entry
+            currentPaymentAmount = "",
+            currentStationBank = "",
             errorMessage = null
         )
     }
 
-    /** Removes a previously confirmed payment line by its UUID. */
     fun removePaymentLine(id: String) {
         _uiState.value = _uiState.value.copy(
             paymentLines = _uiState.value.paymentLines.filter { it.id != id }
@@ -342,18 +360,16 @@ class CreateTransactionViewModel @Inject constructor(
     val totalPaidUSD: Double
         get() = _uiState.value.paymentLines.sumOf { it.amountUSD }
 
-    /** Positive = still owed; negative = overpaid (change due). */
     val remainingUSD: Double
         get() = cartTotal - totalPaidUSD
 
-    /** True once at least one payment line covers the full cart total. */
     val isFullyPaid: Boolean
         get() = _uiState.value.paymentLines.isNotEmpty() && totalPaidUSD >= cartTotal - 0.001
 
     // ─── Navigation ───────────────────────────────────────────────────────────
 
     fun goToStep(step: Int) { _uiState.value = _uiState.value.copy(currentStep = step) }
-    fun clearError() { _uiState.value = _uiState.value.copy(errorMessage = null) }
+    fun clearError()        { _uiState.value = _uiState.value.copy(errorMessage = null) }
 
     fun resetTransaction() {
         _uiState.value = CreateTransactionUiState()
@@ -389,53 +405,61 @@ class CreateTransactionViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, errorMessage = null)
 
-            val stationId = sessionManager.getStationId() ?: ""
-            val fullName = sessionManager.getFullName() ?: ""
-            val shiftId = sessionManager.getShiftId() ?: ""
-            val vatRate = 15.5
-            val vatAmount = cartTotal * (vatRate / 100)
+            val stationId       = sessionManager.getStationId() ?: ""
+            val fullName        = sessionManager.getFullName() ?: ""
+            val shiftId         = sessionManager.getShiftId() ?: ""
+            val virtualDeviceId = sessionManager.getVirtualDeviceId() ?: "DEVICE-001"
+
+            val paymentCurrency = state.paymentLines.firstOrNull()?.currency ?: "USD"
+            val vatRateValue = state.vatRate?.let {
+                if (paymentCurrency == "ZWG") it.zwgRate.toDouble()
+                else it.otherRate
+            } ?: 15.5
+
+            // Inclusive VAT back-calculation
+            val vatAmount = cartTotal * vatRateValue / (100 + vatRateValue)
 
             val vehicle = if (state.addVehicle && state.vehiclePlate.isNotBlank()) {
                 TransactionVehicle(
-                    plate = state.vehiclePlate,
-                    make = state.vehicleMake,
-                    model = state.vehicleModel,
+                    plate  = state.vehiclePlate,
+                    make   = state.vehicleMake,
+                    model  = state.vehicleModel,
                     colour = state.vehicleColour
                 )
             } else null
 
             val request = CreateTransactionRequest(
                 productCode = state.cartItems.first().productCode,
-                items = state.cartItems.sumOf { it.quantity * it.numberOfDays },
-                amount = cartTotal,
-                currency = "USD",                // base currency is always USD
+                items       = state.cartItems.sumOf { it.quantity * it.numberOfDays },
+                amount      = cartTotal,
+                currency    = "USD",
                 customerName = state.selectedCustomer?.name,
-                customerId = state.selectedCustomer?.id,
+                customerId   = state.selectedCustomer?.id,
                 operatorName = fullName,
                 station = TransactionStation(id = stationId, name = stationId, cluster = "HW"),
-                bankCode = "",
-                vatRate = vatRate,
-                vatAmount = vatAmount,
-                shiftId = shiftId,
-                virtualDeviceId = "DEVICE-001",
-                hasEntry = true,
+                bankCode        = state.paymentLines.firstOrNull { it.bankCode.isNotBlank() }?.bankCode ?: "",
+                vatRate         = vatRateValue,
+                vatAmount       = vatAmount,
+                shiftId         = shiftId,
+                virtualDeviceId = virtualDeviceId,
+                hasEntry        = true,
                 itemsList = state.cartItems.map {
                     TransactionItem(
                         productCode = it.productCode,
-                        descr = it.description,
-                        quantity = it.quantity * it.numberOfDays,
-                        unitPrice = it.unitPrice,
-                        totalPrice = it.totalPrice
+                        descr       = it.description,
+                        quantity    = it.quantity * it.numberOfDays,
+                        unitPrice   = it.unitPrice,
+                        totalPrice  = it.totalPrice
                     )
                 },
-                // Each payment line becomes its own breakdown entry
                 breakdown = state.paymentLines.map { line ->
                     TransactionBreakdown(
                         originalCurrency = line.currency,
-                        originalAmount = line.amountInCurrency,
-                        type = line.paymentType,
-                        currency = line.currency,
-                        amount = line.amountInCurrency
+                        originalAmount   = line.amountInCurrency,
+                        type             = line.paymentType,
+                        currency         = line.currency,
+                        amount           = line.amountInCurrency,
+                        bankCode         = line.bankCode
                     )
                 },
                 vehicle = vehicle

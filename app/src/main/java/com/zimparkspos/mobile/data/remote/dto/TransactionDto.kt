@@ -71,7 +71,8 @@ data class TransactionBreakdown(
     val originalAmount: Double,
     val type: String,
     val currency: String,
-    val amount: Double
+    val amount: Double,
+    val bankCode: String
 )
 
 data class TransactionVehicle(

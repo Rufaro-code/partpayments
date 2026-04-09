@@ -77,7 +77,7 @@ fun RevenueDetailScreen(
                     ) {
                         Column {
                             Text(
-                                text = "Total Revenue (Shift)",
+                                text = "Total Revenue",
                                 color = Color.White.copy(alpha = 0.8f),
                                 fontSize = 13.sp
                             )

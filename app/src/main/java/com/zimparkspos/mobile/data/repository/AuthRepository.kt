@@ -26,7 +26,8 @@ class AuthRepository @Inject constructor(
                     username = body.username,
                     role = body.role,
                     fullName = body.fullName,
-                    stationId = body.stationId
+                    stationId = body.stationId,
+                    stationBanks = body.stationBanks
                 )
                 AuthResult.Success(role = body.role)
             }

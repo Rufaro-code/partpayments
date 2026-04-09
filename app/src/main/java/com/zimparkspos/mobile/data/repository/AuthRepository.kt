@@ -1,7 +1,6 @@
 package com.zimparkspos.mobile.data.repository
 
 import com.zimparkspos.mobile.core.session.SessionManager
-import com.zimparkspos.mobile.core.utils.ApiException
 import com.zimparkspos.mobile.core.utils.ApiResult
 import com.zimparkspos.mobile.core.utils.NetworkErrorHandler
 import com.zimparkspos.mobile.data.remote.api.AuthApiService
@@ -15,24 +14,22 @@ class AuthRepository @Inject constructor(
     private val errorHandler: NetworkErrorHandler
 ) {
     suspend fun login(request: LoginRequest): AuthResult {
-        return when (val result = errorHandler.safeApiCall {
-            api.login(request)
-        }) {
+        return when (val result = errorHandler.safeApiCall { api.login(request) }) {
             is ApiResult.Success -> {
                 val body = result.data
                 sessionManager.saveSession(
-                    token = body.token,
-                    refreshToken = body.refreshToken,
-                    username = body.username,
-                    role = body.role,
-                    fullName = body.fullName,
-                    stationId = body.stationId,
-                    stationBanks = body.stationBanks
+                    token        = body.token,
+                    refreshToken = body.refreshToken ?: "",
+                    username     = body.username,
+                    role         = body.role,
+                    fullName     = body.fullName,
+                    stationId    = body.stationId    ?: "",
+                    stationBanks = body.stationBanks ?: emptyList()
                 )
                 AuthResult.Success(role = body.role)
             }
             is ApiResult.Error -> AuthResult.Error(result.exception.message ?: "Login failed.")
-            else -> AuthResult.Error("Something went wrong.")
+            else               -> AuthResult.Error("Something went wrong.")
         }
     }
 
@@ -41,8 +38,8 @@ class AuthRepository @Inject constructor(
             api.forgotPassword(ForgotPasswordRequest(phoneNumber))
         }) {
             is ApiResult.Success -> AuthResult.Success(role = "")
-            is ApiResult.Error -> AuthResult.Error(result.exception.message ?: "Request failed.")
-            else -> AuthResult.Error("Something went wrong.")
+            is ApiResult.Error   -> AuthResult.Error(result.exception.message ?: "Request failed.")
+            else                 -> AuthResult.Error("Something went wrong.")
         }
     }
 
@@ -51,8 +48,8 @@ class AuthRepository @Inject constructor(
             api.verifyOtp(VerifyOtpRequest(phoneNumber, otp))
         }) {
             is ApiResult.Success -> AuthResult.Success(role = "")
-            is ApiResult.Error -> AuthResult.Error(result.exception.message ?: "OTP verification failed.")
-            else -> AuthResult.Error("Something went wrong.")
+            is ApiResult.Error   -> AuthResult.Error(result.exception.message ?: "OTP verification failed.")
+            else                 -> AuthResult.Error("Something went wrong.")
         }
     }
 
@@ -61,8 +58,8 @@ class AuthRepository @Inject constructor(
             api.resetPassword(ResetPasswordRequest(phoneNumber, otp, newPassword))
         }) {
             is ApiResult.Success -> AuthResult.Success(role = "")
-            is ApiResult.Error -> AuthResult.Error(result.exception.message ?: "Password reset failed.")
-            else -> AuthResult.Error("Something went wrong.")
+            is ApiResult.Error   -> AuthResult.Error(result.exception.message ?: "Password reset failed.")
+            else                 -> AuthResult.Error("Something went wrong.")
         }
     }
 }

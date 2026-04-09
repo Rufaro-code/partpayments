@@ -13,7 +13,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.core.utils.AppSnackbarHost
-import com.zimparkspos.mobile.ui.theme.ZimYellow
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import kotlinx.coroutines.launch
 
@@ -25,7 +24,12 @@ fun MainScaffold(
     fullName: String,
     role: String,
     stationId: String,
-    isShiftOpen: Boolean = true,
+    isShiftOpen: Boolean    = true,
+    // Fiscal device info forwarded from DashboardViewModel
+    fiscalStatus: String    = "",
+    deviceId: Long          = 0L,
+    deviceSerial: String    = "",
+    isFiscalLinked: Boolean = false,
     onLogout: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     content: @Composable () -> Unit
@@ -35,12 +39,12 @@ fun MainScaffold(
 
     val drawerItems = when (role.uppercase()) {
         "OPERATOR" -> operatorDrawerItems
-        else -> supervisorDrawerItems  // SUPERVISOR & ADMIN
+        else       -> supervisorDrawerItems
     }
 
     val bottomNavItems = when (role.uppercase()) {
         "OPERATOR" -> operatorBottomNavItems
-        else -> supervisorBottomNavItems
+        else       -> supervisorBottomNavItems
     }
 
     val hasFloatingCenter = role.uppercase() == "OPERATOR"
@@ -49,15 +53,17 @@ fun MainScaffold(
         drawerState = drawerState,
         drawerContent = {
             AppDrawerContent(
-                navController = navController,
-                fullName = fullName,
-                role = role,
-                stationId = stationId,
-                items = drawerItems,
-                onLogout = onLogout,
-                onCloseDrawer = {
-                    scope.launch { drawerState.close() }
-                }
+                navController  = navController,
+                fullName       = fullName,
+                role           = role,
+                stationId      = stationId,
+                items          = drawerItems,
+                onLogout       = onLogout,
+                onCloseDrawer  = { scope.launch { drawerState.close() } },
+                fiscalStatus   = fiscalStatus,
+                deviceId       = deviceId,
+                deviceSerial   = deviceSerial,
+                isFiscalLinked = isFiscalLinked
             )
         }
     ) {
@@ -65,46 +71,27 @@ fun MainScaffold(
             topBar = {
                 TopAppBar(
                     title = {
-                        Text(
-                            text = title,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = ZimGreen
-                        )
+                        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     },
                     navigationIcon = {
-                        IconButton(onClick = {
-                            scope.launch { drawerState.open() }
-                        }) {
-                            Icon(
-                                imageVector = Icons.Default.Menu,
-                                contentDescription = "Menu",
-                                tint = Color.White
-                            )
+                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                            Icon(Icons.Default.Menu, "Menu", tint = Color.White)
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = ZimGreen
-                    )
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = ZimGreen)
                 )
             },
             bottomBar = {
                 AppBottomNavBar(
-                    navController = navController,
-                    items = bottomNavItems,
+                    navController     = navController,
+                    items             = bottomNavItems,
                     hasFloatingCenter = hasFloatingCenter,
-                    isShiftOpen = isShiftOpen
+                    isShiftOpen       = isShiftOpen
                 )
             },
-            snackbarHost = {
-                AppSnackbarHost(snackbarHostState = snackbarHostState) // ← Add this
-            }
+            snackbarHost = { AppSnackbarHost(snackbarHostState = snackbarHostState) }
         ) { padding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-            ) {
+            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
                 content()
             }
         }

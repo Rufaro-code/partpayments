@@ -2,6 +2,7 @@ package com.zimparkspos.mobile.navigation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.zimparkspos.mobile.core.device.DevicePreferences
 import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.domain.usecase.LogoutUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -11,15 +12,21 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class DashboardUiState(
-    val fullName: String = "",
-    val role: String = "",
-    val stationId: String = "",
+    val fullName: String    = "",
+    val role: String        = "",
+    val stationId: String   = "",
+    // Fiscal device info shown in drawer
+    val fiscalStatus: String   = "",   // e.g. "OPEN", "CLOSED"
+    val deviceId: Long         = 0L,
+    val deviceSerial: String   = "",
+    val isFiscalLinked: Boolean = false,
     val navigateTo: String? = null
 )
 
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val sessionManager: SessionManager,
+    private val devicePreferences: DevicePreferences,
     private val logoutUseCase: LogoutUseCase
 ) : ViewModel() {
 
@@ -33,10 +40,21 @@ class DashboardViewModel @Inject constructor(
     private fun loadUserInfo() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
-                fullName = sessionManager.getFullName() ?: "",
-                role = sessionManager.getRole() ?: "",
+                fullName  = sessionManager.getFullName() ?: "",
+                role      = sessionManager.getRole() ?: "",
                 stationId = sessionManager.getStationId() ?: ""
             )
+        }
+        // Observe device config flow for live fiscal updates
+        viewModelScope.launch {
+            devicePreferences.deviceConfigFlow.collect { config ->
+                _uiState.value = _uiState.value.copy(
+                    fiscalStatus   = config.fiscalDayStatus,
+                    deviceId       = config.deviceId,
+                    deviceSerial   = config.deviceSerial,
+                    isFiscalLinked = config.isLinked
+                )
+            }
         }
     }
 

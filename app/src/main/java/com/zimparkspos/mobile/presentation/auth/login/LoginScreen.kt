@@ -1,6 +1,8 @@
 package com.zimparkspos.mobile.presentation.auth.login
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,13 +26,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
-import com.zimparkspos.mobile.ui.theme.ZimYellow
-import com.zimparkspos.mobile.ui.theme.ZimGreen
-import com.zimparkspos.mobile.ui.theme.ZimGreenLight
-import com.zimparkspos.mobile.ui.theme.ZimBrown
 import coil.compose.AsyncImage
 import com.zimparkspos.mobile.navigation.NavRoutes
-import com.zimparkspos.mobile.ui.theme.ZimRedLight
+import com.zimparkspos.mobile.presentation.device.DeviceSettingsDialog
+import com.zimparkspos.mobile.ui.theme.ZimGreen
+import com.zimparkspos.mobile.ui.theme.ZimGreenLight
+import kotlinx.coroutines.delay
+
+private const val TAPS_TO_OPEN_SETTINGS = 5
+private const val TAP_RESET_DELAY_MS    = 2_000L
 
 @Composable
 fun LoginScreen(
@@ -38,18 +42,41 @@ fun LoginScreen(
     viewModel: LoginViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var passwordVisible by remember { mutableStateOf(false) }
+    var passwordVisible       by remember { mutableStateOf(false) }
+    var tapCount              by remember { mutableStateOf(0) }
+    var showDeviceSettings    by remember { mutableStateOf(false) }
 
-    // Handle navigation after login
+    // Reset tap counter after 2 s of inactivity
+    LaunchedEffect(tapCount) {
+        if (tapCount in 1 until TAPS_TO_OPEN_SETTINGS) {
+            delay(TAP_RESET_DELAY_MS)
+            tapCount = 0
+        }
+    }
+
+    // Navigate after successful login
     LaunchedEffect(uiState.navigateTo) {
         uiState.navigateTo?.let { destination ->
             navController.navigate(destination) {
-                popUpTo("login") { inclusive = true } // Can't go back to login
+                popUpTo(NavRoutes.LOGIN) { inclusive = true }
             }
             viewModel.onNavigationHandled()
         }
     }
 
+    // ── Device settings dialog (5-tap) ────────────────────────────────────────
+    if (showDeviceSettings) {
+        DeviceSettingsDialog(
+            onDismiss        = { showDeviceSettings = false; tapCount = 0 },
+            onRegisterDevice = {
+                showDeviceSettings = false
+                tapCount = 0
+                navController.navigate(NavRoutes.LINK_FISCAL_DEVICE)
+            }
+        )
+    }
+
+    // ── Main UI ───────────────────────────────────────────────────────────────
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -67,73 +94,77 @@ fun LoginScreen(
             verticalArrangement = Arrangement.Center
         ) {
 
-            // Logo / App Title
+            // Logo — tap 5 times to open Device Settings
             AsyncImage(
                 model = "https://www.zimparks.org.zw/media/2020/04/ZimParks_Logo.png",
                 contentDescription = "ZimParks Logo",
                 modifier = Modifier
                     .size(120.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication        = null   // no ripple so it's subtle
+                    ) {
+                        tapCount++
+                        if (tapCount >= TAPS_TO_OPEN_SETTINGS) {
+                            tapCount = 0
+                            showDeviceSettings = true
+                        }
+                    }
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Text(
-                text = "ZimParks",
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
+            Text("ZimParks",    fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Point of Sale", fontSize = 16.sp, color = Color.White.copy(alpha = 0.8f))
 
-            Text(
-                text = "Point of Sale",
-                fontSize = 16.sp,
-                color = Color.White.copy(alpha = 0.8f)
-            )
+            // Subtle tap-count hint (only shows on taps 2-4 so it's not obvious)
+//            if (tapCount in 2 until TAPS_TO_OPEN_SETTINGS) {
+//                Text(
+//                    text = "${TAPS_TO_OPEN_SETTINGS - tapCount} more taps for device settings",
+//                    fontSize = 10.sp,
+//                    color = Color.White.copy(alpha = 0.4f)
+//                )
+//            }
 
             Spacer(modifier = Modifier.height(40.dp))
 
-            // Card
+            // ── Login card ───────────────────────────────────────────────
             Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                modifier  = Modifier.fillMaxWidth(),
+                shape     = RoundedCornerShape(16.dp),
+                colors    = CardDefaults.cardColors(containerColor = Color.White),
                 elevation = CardDefaults.cardElevation(8.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(24.dp),
+                    modifier  = Modifier.padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-
                     Text(
-                        text = "Sign In",
-                        fontSize = 22.sp,
+                        text       = "Sign In",
+                        fontSize   = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        color = ZimGreen
+                        color      = ZimGreen
                     )
 
-                    // Username Field
+                    // Username
                     OutlinedTextField(
-                        value = uiState.username,
+                        value         = uiState.username,
                         onValueChange = viewModel::onUsernameChange,
-                        label = { Text("Username") },
-                        leadingIcon = {
-                            Icon(Icons.Default.Person, contentDescription = null)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(8.dp),
-                        isError = uiState.errorMessage != null
+                        label         = { Text("Username") },
+                        leadingIcon   = { Icon(Icons.Default.Person, null) },
+                        modifier      = Modifier.fillMaxWidth(),
+                        singleLine    = true,
+                        shape         = RoundedCornerShape(8.dp),
+                        isError       = uiState.errorMessage != null
                     )
 
-                    // Password Field
+                    // Password
                     OutlinedTextField(
-                        value = uiState.password,
+                        value         = uiState.password,
                         onValueChange = viewModel::onPasswordChange,
-                        label = { Text("Password") },
-                        leadingIcon = {
-                            Icon(Icons.Default.Lock, contentDescription = null)
-                        },
-                        trailingIcon = {
+                        label         = { Text("Password") },
+                        leadingIcon   = { Icon(Icons.Default.Lock, null) },
+                        trailingIcon  = {
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                 Icon(
                                     if (passwordVisible) Icons.Default.VisibilityOff
@@ -142,63 +173,53 @@ fun LoginScreen(
                                 )
                             }
                         },
-                        visualTransformation = if (passwordVisible)
-                            VisualTransformation.None
-                        else
-                            PasswordVisualTransformation(),
+                        visualTransformation = if (passwordVisible) VisualTransformation.None
+                                               else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(8.dp),
-                        isError = uiState.errorMessage != null
+                        modifier      = Modifier.fillMaxWidth(),
+                        singleLine    = true,
+                        shape         = RoundedCornerShape(8.dp),
+                        isError       = uiState.errorMessage != null
                     )
 
-                    // Error Message
+                    // Error message
                     uiState.errorMessage?.let { error ->
                         Text(
-                            text = error,
-                            color = MaterialTheme.colorScheme.error,
-                            fontSize = 13.sp,
+                            text      = error,
+                            color     = MaterialTheme.colorScheme.error,
+                            fontSize  = 13.sp,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier  = Modifier.fillMaxWidth()
                         )
                     }
 
-                    // Login Button
+                    // Login button
                     Button(
-                        onClick = viewModel::login,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        enabled = !uiState.isLoading,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ZimGreen
-                        )
+                        onClick   = viewModel::login,
+                        modifier  = Modifier.fillMaxWidth().height(50.dp),
+                        enabled   = !uiState.isLoading,
+                        shape     = RoundedCornerShape(8.dp),
+                        colors    = ButtonDefaults.buttonColors(containerColor = ZimGreen)
                     ) {
                         if (uiState.isLoading) {
                             CircularProgressIndicator(
-                                color = Color.White,
-                                modifier = Modifier.size(24.dp),
+                                color       = Color.White,
+                                modifier    = Modifier.size(24.dp),
                                 strokeWidth = 2.dp
                             )
                         } else {
-                            Text(
-                                text = "Login",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Text("Login", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
                     }
 
-                    // Forgot Password
+                    // Forgot password
                     TextButton(
-                        onClick = { navController.navigate(NavRoutes.FORGOT_PASSWORD) },
+                        onClick  = { navController.navigate(NavRoutes.FORGOT_PASSWORD) },
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     ) {
                         Text(
-                            text = "Forgot Password?",
-                            color = ZimGreenLight,
+                            text       = "Forgot Password?",
+                            color      = ZimGreenLight,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -208,9 +229,9 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "Zimbabwe Parks and Wildlife Management Authority",
-                fontSize = 12.sp,
-                color = Color.White.copy(alpha = 0.7f),
+                text      = "Zimbabwe Parks and Wildlife Management Authority",
+                fontSize  = 12.sp,
+                color     = Color.White.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center
             )
         }

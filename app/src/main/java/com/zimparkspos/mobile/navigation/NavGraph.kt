@@ -12,6 +12,8 @@ import com.zimparkspos.mobile.presentation.dashboard.operator.OperatorDashboardS
 import com.zimparkspos.mobile.presentation.dashboard.operator.PrinterStatusScreen
 import com.zimparkspos.mobile.presentation.dashboard.operator.RevenueDetailScreen
 import com.zimparkspos.mobile.presentation.dashboard.operator.TransactionSummaryScreen
+import com.zimparkspos.mobile.presentation.device.LinkFiscalDeviceScreen
+import com.zimparkspos.mobile.presentation.fiscal.FiscalDetailsScreen
 import com.zimparkspos.mobile.presentation.operator.accounts.AccountDetailScreen
 import com.zimparkspos.mobile.presentation.operator.accounts.AccountsScreen
 import com.zimparkspos.mobile.presentation.operator.shift.CloseShiftScreen
@@ -26,102 +28,108 @@ import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftManagementScree
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftSummaryScreen
 
 @Composable
-fun NavGraph(navController: NavHostController, startDestination: String = NavRoutes.LOGIN) {
-    NavHost(
-        navController = navController,
-        startDestination = startDestination
-    ) {
+fun NavGraph(
+    navController: NavHostController,
+    startDestination: String = NavRoutes.LOGIN
+) {
+    NavHost(navController = navController, startDestination = startDestination) {
+
+        // ── Auth ─────────────────────────────────────────────────────────────
         composable(NavRoutes.LOGIN) {
             LoginScreen(navController = navController)
         }
-
         composable(NavRoutes.FORGOT_PASSWORD) {
             ForgotPasswordScreen(navController = navController)
         }
-
         composable(NavRoutes.OTP_VERIFICATION) { backStackEntry ->
-            val phoneNumber = backStackEntry.arguments?.getString("phoneNumber") ?: ""
-            OtpVerificationScreen(navController = navController, phoneNumber = phoneNumber)
+            OtpVerificationScreen(
+                navController = navController,
+                phoneNumber   = backStackEntry.arguments?.getString("phoneNumber") ?: ""
+            )
         }
-
         composable(NavRoutes.RESET_PASSWORD) { backStackEntry ->
-            val phoneNumber = backStackEntry.arguments?.getString("phoneNumber") ?: ""
-            val otp = backStackEntry.arguments?.getString("otp") ?: ""
-            ResetPasswordScreen(navController = navController, phoneNumber = phoneNumber, otp = otp)
+            ResetPasswordScreen(
+                navController = navController,
+                phoneNumber   = backStackEntry.arguments?.getString("phoneNumber") ?: "",
+                otp           = backStackEntry.arguments?.getString("otp") ?: ""
+            )
         }
 
-        // Operator
+        // ── Device setup ──────────────────────────────────────────────────────
+        // Reached via the "Register / Reconfigure Device" button in DeviceSettingsDialog.
+        // No auth required — must be accessible before login.
+        composable(NavRoutes.LINK_FISCAL_DEVICE) {
+            LinkFiscalDeviceScreen(navController = navController)
+        }
+
+        composable(NavRoutes.FISCAL_DETAILS) {
+            FiscalDetailsScreen(navController = navController)
+        }
+
+        // ── Operator ──────────────────────────────────────────────────────────
         composable(NavRoutes.OPERATOR_DASHBOARD) {
             OperatorDashboardScreen(navController = navController)
         }
-
         composable(NavRoutes.CREATE_TRANSACTION) {
             CreateTransactionScreen(navController = navController)
         }
-
         composable(NavRoutes.TRANSACTION_HISTORY) {
             TransactionHistoryScreen(navController = navController)
         }
-
         composable(NavRoutes.TRANSACTION_DETAIL) { backStackEntry ->
-            val ref = backStackEntry.arguments?.getString("ref") ?: ""
-            TransactionDetailScreen(navController = navController, ref = ref)
+            TransactionDetailScreen(
+                navController = navController,
+                ref           = backStackEntry.arguments?.getString("ref") ?: ""
+            )
         }
-
         composable(NavRoutes.CLOSE_SHIFT) { backStackEntry ->
-            val username = backStackEntry.arguments?.getString("username") ?: ""
-            CloseShiftScreen(navController = navController, username = username)
+            CloseShiftScreen(
+                navController = navController,
+                username      = backStackEntry.arguments?.getString("username") ?: ""
+            )
         }
-
         composable(NavRoutes.ACCOUNTS) {
             AccountsScreen(navController = navController)
         }
-
-        composable(NavRoutes.ACCOUNT_DETAIL) {backStackEntry ->
-            val name = backStackEntry.arguments?.getString("name") ?: ""
-            val customerId = backStackEntry.arguments?.getString("customerId") ?: ""
-            AccountDetailScreen(navController = navController, name = name, customerId = customerId)
+        composable(NavRoutes.ACCOUNT_DETAIL) { backStackEntry ->
+            AccountDetailScreen(
+                navController = navController,
+                name          = backStackEntry.arguments?.getString("name") ?: "",
+                customerId    = backStackEntry.arguments?.getString("customerId") ?: ""
+            )
         }
-
-        // Operator Dashboard Detail Pages
         composable(NavRoutes.REVENUE_DETAIL) {
             RevenueDetailScreen(navController = navController)
         }
-
         composable(NavRoutes.TRANSACTION_SUMMARY) {
             TransactionSummaryScreen(navController = navController)
         }
-
         composable(NavRoutes.PRINTER_STATUS) {
             PrinterStatusScreen(navController = navController)
         }
 
-        // Supervisor & Admin
+        // ── Supervisor & Admin ────────────────────────────────────────────────
         composable(NavRoutes.SUPERVISOR_DASHBOARD) {
             SupervisorDashboardScreen(navController = navController)
         }
-
         composable(NavRoutes.SHIFT_MANAGEMENT) {
             ShiftManagementScreen(navController = navController)
         }
-
         composable(NavRoutes.CREDIT_NOTES) {
             CreditNoteScreen(navController = navController)
         }
-
         composable(NavRoutes.OPEN_SHIFT) {
             OpenShiftScreen(navController = navController)
         }
-
         composable(NavRoutes.REPORTS) {
             // Coming soon
         }
-
         composable(NavRoutes.SHIFT_SUMMARY) { backStackEntry ->
-            val username = backStackEntry.arguments?.getString("username") ?: ""
-            ShiftSummaryScreen(navController = navController, username = username)
+            ShiftSummaryScreen(
+                navController = navController,
+                username      = backStackEntry.arguments?.getString("username") ?: ""
+            )
         }
-
         composable(NavRoutes.SETTINGS) {
             SettingsScreen(navController = navController)
         }

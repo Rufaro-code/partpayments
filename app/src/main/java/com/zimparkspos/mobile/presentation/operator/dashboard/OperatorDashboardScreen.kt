@@ -98,6 +98,10 @@ fun OperatorDashboardScreen(
         role = uiState.role,
         stationId = uiState.stationId,
         isShiftOpen = uiState.isShiftOpen,
+        fiscalStatus   = uiState.fiscalStatus,
+        deviceId       = uiState.deviceId,
+        deviceSerial   = uiState.deviceSerial,
+        isFiscalLinked = uiState.isFiscalLinked,
         onLogout = viewModel::logout
     ) {
         if (uiState.isLoading && uiState.dashboardData == null) {

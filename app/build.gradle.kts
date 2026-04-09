@@ -29,7 +29,9 @@ android {
 
         buildConfigField("String", "BASE_URL", "\"${localProperties["BASE_URL"]}\"")
         buildConfigField("String", "DEVICE_SERIAL_NUMBER", "\"${localProperties["DEVICE_SERIAL_NUMBER"]}\"")
-    }
+
+        buildConfigField("String", "BACKEND_URL", "\"${localProperties.getProperty("BACKEND_URL", "http://10.0.2.2:8080/api")}\"")
+        buildConfigField("String", "FISCAL_URL",  "\"${localProperties.getProperty("FISCAL_URL",  "http://10.0.2.2:8087/api")}\"")    }
 
     buildTypes {
         release {

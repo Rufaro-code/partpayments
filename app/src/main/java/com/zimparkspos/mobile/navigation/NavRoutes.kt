@@ -2,39 +2,42 @@ package com.zimparkspos.mobile.navigation
 
 object NavRoutes {
     // Auth
-    const val LOGIN = "login"
-    const val FORGOT_PASSWORD = "forgot_password"
+    const val LOGIN            = "login"
+    const val FORGOT_PASSWORD  = "forgot_password"
     const val OTP_VERIFICATION = "otp_verification/{phoneNumber}"
-    const val RESET_PASSWORD = "reset_password/{phoneNumber}/{otp}"
+    const val RESET_PASSWORD   = "reset_password/{phoneNumber}/{otp}"
 
-    // Main - Operator
+    // Device setup (accessed via 5-tap on login logo)
+    const val LINK_FISCAL_DEVICE = "link_fiscal_device"
+    const val FISCAL_DETAILS     = "fiscal_details"
+
+    // Operator
     const val OPERATOR_DASHBOARD = "operator_dashboard"
     const val CREATE_TRANSACTION = "create_transaction"
-    const val CASH_UP = "cash_up"
-    const val ACCOUNTS = "accounts"
-    const val ACCOUNT_DETAIL = "account_detail/{name}/{customerId}"
+    const val CASH_UP            = "cash_up"
+    const val ACCOUNTS           = "accounts"
+    const val ACCOUNT_DETAIL     = "account_detail/{name}/{customerId}"
 
     // Operator Dashboard Detail Pages
-    const val REVENUE_DETAIL = "revenue_detail"
+    const val REVENUE_DETAIL     = "revenue_detail"
     const val TRANSACTION_SUMMARY = "transaction_summary"
-    const val PRINTER_STATUS = "printer_status"
+    const val PRINTER_STATUS     = "printer_status"
 
     // Supervisor & Admin
     const val SUPERVISOR_DASHBOARD = "supervisor_dashboard"
-    const val SHIFT_MANAGEMENT = "shift_management"
-    const val OPEN_SHIFT= "open_shift"
-    const val REPORTS = "reports"
-    const val PRODUCTS = "products"
-    const val SETTINGS = "settings"
-    const val USER_PERMISSIONS = "user_permissions/{operatorId}"
+    const val SHIFT_MANAGEMENT     = "shift_management"
+    const val OPEN_SHIFT           = "open_shift"
+    const val REPORTS              = "reports"
+    const val PRODUCTS             = "products"
+    const val SETTINGS             = "settings"
+    const val USER_PERMISSIONS     = "user_permissions/{operatorId}"
 
     // Shared
-    const val CREDIT_NOTES = "credit_notes"
-    const val CLOSE_SHIFT = "close_shift/{username}"
-    const val SHIFT_SUMMARY = "shift_summary/{username}"
+    const val CREDIT_NOTES       = "credit_notes"
+    const val CLOSE_SHIFT        = "close_shift/{username}"
+    const val SHIFT_SUMMARY      = "shift_summary/{username}"
     const val TRANSACTION_HISTORY = "transaction_history"
-    const val TRANSACTION_DETAIL = "transaction_detail/{ref}"
-
+    const val TRANSACTION_DETAIL  = "transaction_detail/{ref}"
 
     // Helpers
     fun transactionDetail(id: String) = "transaction_detail/$id"
@@ -45,12 +48,9 @@ object NavRoutes {
     fun shiftSummary(username: String) = "shift_summary/$username"
     fun userPermissions(operatorId: String) = "user_permissions/$operatorId"
 
-    // Role-based start destination
-    fun startDestinationForRole(role: String): String {
-        return when (role.uppercase()) {
-            "OPERATOR" -> OPERATOR_DASHBOARD
-            "SUPERVISOR", "ADMIN" -> SUPERVISOR_DASHBOARD
-            else -> LOGIN
-        }
+    fun startDestinationForRole(role: String): String = when (role.uppercase()) {
+        "OPERATOR"              -> OPERATOR_DASHBOARD
+        "SUPERVISOR", "ADMIN"   -> SUPERVISOR_DASHBOARD
+        else                    -> LOGIN
     }
 }

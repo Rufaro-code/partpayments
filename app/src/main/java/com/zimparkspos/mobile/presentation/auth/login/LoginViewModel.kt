@@ -50,13 +50,19 @@ class LoginViewModel @Inject constructor(
 
             // Read the phone IMEI/serial that was saved during device registration.
             // This is what the backend uses to look up the linked fiscal device.
-            val phoneSerial = devicePreferences.getPhoneSerial()
+            val isFiscalizationEnabled = devicePreferences.deviceConfigFlow
+                .let { devicePreferences.isFiscalizationEnabled() }
+            val phoneSerial = if (isFiscalizationEnabled) {
+                devicePreferences.getPhoneSerial()
+            } else {
+                null  // fiscalization disabled — skip device check
+            }
 
             val result = repository.login(
                 LoginRequest(
                     username     = state.username.trim(),
                     password     = state.password,
-                    deviceSerial = phoneSerial  // null for SUPERVISOR/ADMIN — backend ignores it
+                    deviceSerial = phoneSerial
                 )
             )
 

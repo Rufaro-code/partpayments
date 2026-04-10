@@ -103,6 +103,9 @@ class DevicePreferences @Inject constructor(
         }
     }
 
+    suspend fun isFiscalizationEnabled(): Boolean =
+        context.deviceDataStore.data.first()[KEY_FISCALIZATION_ENABLED] ?: true
+
     suspend fun saveFiscalizationEnabled(enabled: Boolean) {
         context.deviceDataStore.edit { prefs ->
             prefs[KEY_FISCALIZATION_ENABLED] = enabled

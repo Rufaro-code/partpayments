@@ -37,13 +37,13 @@ fun AppDrawerContent(
     val currentRoute = navBackStackEntry?.destination?.route
 
     val fiscalStatusDisplay = when (fiscalStatus.uppercase()) {
-        "OPEN", "OPENED" -> "Opened"
-        "CLOSED"         -> "Closed"
+        "OPEN", "OPENED", "FISCALDAYOPENED", "FISCALDAYOPEN" -> "Opened"
+        "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEDFAILED" -> "Closed"
         else             -> if (isFiscalLinked) "Unknown" else "Not Linked"
     }
     val fiscalStatusColor = when (fiscalStatus.uppercase()) {
-        "OPEN", "OPENED" -> ZimStatusOpen
-        "CLOSED"         -> ZimStatusClosed
+        "OPEN", "OPENED", "FISCALDAYOPENED", "FISCALDAYOPEN" -> ZimStatusOpen
+        "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEDFAILED" -> ZimStatusClosed
         else             -> ZimTextSecondary
     }
 

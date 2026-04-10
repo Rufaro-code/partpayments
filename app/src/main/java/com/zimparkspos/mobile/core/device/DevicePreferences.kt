@@ -32,7 +32,9 @@ class DevicePreferences @Inject constructor(
         val KEY_FISCAL_DAY_STATUS = stringPreferencesKey("fiscal_day_status")
         val KEY_FISCALIZATION_ENABLED = booleanPreferencesKey("fiscalization_enabled")
 
-
+        // Derived from BASE_URL already in local.properties — no extra buildConfigField needed.
+        // BACKEND_URL = BASE_URL as-is (e.g. http://10.0.2.2:8080/api)
+        // FISCAL_URL  = same host, port 8087 instead of 8080
         val DEFAULT_BACKEND_URL: String get() = BuildConfig.BASE_URL
         val DEFAULT_FISCAL_URL: String  get() = BuildConfig.BASE_URL.replace(":8080", ":8087")
     }
@@ -145,9 +147,9 @@ data class DeviceConfig(
 ) {
     val isLinked: Boolean get() = deviceSerial.isNotBlank()
     val fiscalStatusDisplay: String get() = when (fiscalDayStatus.uppercase()) {
-        "OPEN", "OPENED" -> "Opened"
-        "CLOSED"         -> "Closed"
+        "OPEN", "OPENED", "FISCALDAYOPENED", "FISCALDAYOPEN" -> "Opened"
+        "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEDFAILED" -> "Closed"
         else             -> if (isLinked) "Unknown" else "Not Linked"
     }
-    val isFiscalOpen: Boolean get() = fiscalDayStatus.uppercase() in listOf("OPEN", "OPENED")
+    val isFiscalOpen: Boolean get() = fiscalDayStatus.uppercase() in listOf("OPEN", "OPENED", "FISCALDAYOPENED", "FISCALDAYOPEN")
 }

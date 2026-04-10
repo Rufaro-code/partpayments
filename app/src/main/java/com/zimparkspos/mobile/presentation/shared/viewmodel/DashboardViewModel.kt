@@ -101,7 +101,6 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-
     private fun resolveFiscalDevice() {
         viewModelScope.launch {
             // STEP 1
@@ -111,10 +110,11 @@ class DashboardViewModel @Inject constructor(
             // STEP 2
             runCatching { fiscalizationApi.getLinkedDeviceByPhoneSerial(phoneSerial) }
                 .onSuccess { device ->
+                    // STEP 3 — persist resolved values
                     devicePreferences.saveLinkedDevice(
                         deviceSerial  = device.deviceSerialNo,
                         deviceId      = device.deviceID,
-                        stationId     = "",
+                        stationId     = "",   // FDMS doesn't return station — FiscalDetailsVM fetches it
                         stationName   = "",
                         certValidTill = device.certValidTill ?: "",
                         registeredAt  = device.linkedAt ?: ""
@@ -148,7 +148,8 @@ class DashboardViewModel @Inject constructor(
                 fetchDashboard()
                 val username = _uiState.value.username
                 if (username.isNotBlank()) fetchShift(username)
-                resolveFiscalDevice()   // keeps status current every 15s
+                // Fiscal status not polled — fetched once on startup via observeFiscalDevice()
+                // Avoids hitting FDMS every 15s unnecessarily
                 delay(15_000L)
             }
         }

@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.domain.model.CloseShiftData
+import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.presentation.shared.viewmodel.ShiftViewModel
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftInfoRow
 import com.zimparkspos.mobile.ui.theme.ZimBackground
@@ -88,8 +89,13 @@ fun CloseShiftScreen(
                 ShiftClosedCard(
                     shift = uiState.closedShift!!,
                     onDone = {
-                        viewModel.reset()
-                        navController.popBackStack()
+                        if ( uiState.role == "OPERATOR") {
+                            viewModel.logout()
+                            navController.navigate(NavRoutes.LOGIN)
+                        } else {
+                            viewModel.reset()
+                            navController.popBackStack()
+                        }
                     }
                 )
             } else {

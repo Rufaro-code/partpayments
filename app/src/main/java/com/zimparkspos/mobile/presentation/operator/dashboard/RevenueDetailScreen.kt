@@ -1,4 +1,4 @@
-package com.zimparkspos.mobile.presentation.dashboard.operator
+package com.zimparkspos.mobile.presentation.operator.dashboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*

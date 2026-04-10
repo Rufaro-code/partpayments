@@ -8,6 +8,7 @@ import com.zimparkspos.mobile.data.repository.ShiftRepository
 import com.zimparkspos.mobile.domain.model.CloseShiftData
 import com.zimparkspos.mobile.domain.model.ShiftData
 import com.zimparkspos.mobile.domain.model.ShiftResult
+import com.zimparkspos.mobile.domain.usecase.LogoutUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +17,7 @@ import javax.inject.Inject
 
 data class ShiftUiState(
     val username: String = "",
+    val role: String = "",
     val selectedOperator: OperatorResponse? = null,
     val operators: List<OperatorResponse> = emptyList(),
     val isDropdownExpanded: Boolean = false,
@@ -31,7 +33,8 @@ data class ShiftUiState(
 @HiltViewModel
 class ShiftViewModel @Inject constructor(
     private val repository: ShiftRepository,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val logoutUseCase: LogoutUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ShiftUiState())
     val uiState: StateFlow<ShiftUiState> = _uiState
@@ -44,7 +47,8 @@ class ShiftViewModel @Inject constructor(
     private fun loadUsername() {
         viewModelScope.launch {
             val username = sessionManager.getUsername() ?: ""
-            _uiState.value = _uiState.value.copy(username = username)
+            val role = sessionManager.getUsername() ?: ""
+            _uiState.value = _uiState.value.copy(username = username, role = role)
         }
     }
 
@@ -151,5 +155,12 @@ class ShiftViewModel @Inject constructor(
 
     fun reset() {
         _uiState.value = ShiftUiState()
+    }
+
+    fun logout() {
+        viewModelScope.launch {
+            logoutUseCase()
+            _uiState.value = _uiState.value.copy(navigateTo = "login")
+        }
     }
 }

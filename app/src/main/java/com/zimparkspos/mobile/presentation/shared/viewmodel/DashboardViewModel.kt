@@ -3,10 +3,9 @@ package com.zimparkspos.mobile.presentation.shared.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.device.DevicePreferences
-import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
-import com.zimparkspos.mobile.data.remote.dto.FiscalDayStatusRequest
 import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.core.utils.ApiResult
+import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
 import com.zimparkspos.mobile.data.repository.DashboardRepository
 import com.zimparkspos.mobile.data.repository.ShiftRepository
 import com.zimparkspos.mobile.data.repository.TransactionRepository
@@ -41,7 +40,7 @@ data class DashboardUiState(
     val isLoading: Boolean    = false,
     val errorMessage: String? = null,
     val navigateTo: String?   = null,
-    // Fiscal device info for drawer widget
+    // Fiscal drawer widget
     val fiscalStatus: String    = "",
     val deviceId: Long          = 0L,
     val deviceSerial: String    = "",
@@ -67,7 +66,8 @@ class DashboardViewModel @Inject constructor(
     init {
         loadUserInfo()
         startPolling()
-        observeFiscalDevice()   // ← added
+        observeDevicePrefs()
+        resolveFiscalDevice()
     }
 
     private fun loadUserInfo() {
@@ -83,9 +83,12 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    /** Observes DevicePreferences, backfills missing device data, and fetches live fiscal status. */
-    private fun observeFiscalDevice() {
-        // 1. Stream local prefs into UI state
+    /**
+     * Streams DataStore into UI state.
+     * Whenever resolveFiscalDevice() writes to DataStore,
+     * the drawer widget updates automatically.
+     */
+    private fun observeDevicePrefs() {
         viewModelScope.launch {
             devicePreferences.deviceConfigFlow.collect { config ->
                 _uiState.value = _uiState.value.copy(
@@ -96,45 +99,32 @@ class DashboardViewModel @Inject constructor(
                 )
             }
         }
+    }
 
-        // 2. If deviceId is missing (linked externally / skipped in-app flow),
-        //    fetch full device details from backend and save them to prefs.
+
+    private fun resolveFiscalDevice() {
         viewModelScope.launch {
-            val fiscalSerial = devicePreferences.getDeviceSerial()
-            if (fiscalSerial.isNullOrBlank()) return@launch
+            // STEP 1
+            val phoneSerial = devicePreferences.getPhoneSerial()
+            if (phoneSerial.isNullOrBlank()) return@launch
 
-            var resolvedDeviceId = devicePreferences.getDeviceId() ?: 0L
-
-            if (resolvedDeviceId == 0L) {
-                runCatching { fiscalizationApi.getLocalConfig(fiscalSerial) }
-                    .onSuccess { device ->
-                        resolvedDeviceId = device.deviceId
-                        // Persist the full device details so we don't re-fetch every time
-                        devicePreferences.saveLinkedDevice(
-                            deviceSerial  = device.deviceSerialNo,
-                            deviceId      = device.deviceId,
-                            stationId     = device.station?.id ?: "",
-                            stationName   = device.station?.name ?: "",
-                            certValidTill = device.certValidTill ?: "",
-                            registeredAt  = device.linkedAt ?: device.createdAt ?: ""
-                        )
-                        _uiState.value = _uiState.value.copy(
-                            deviceId       = device.deviceId,
-                            deviceSerial   = device.deviceSerialNo,
-                            isFiscalLinked = device.linked
-                        )
-                    }
-            }
-
-            // 3. Fetch live fiscal day status from FDMS using the resolved device ID
-            if (resolvedDeviceId > 0L) {
-                runCatching { fiscalizationApi.getFiscalStatus(FiscalDayStatusRequest(resolvedDeviceId)) }
-                    .onSuccess { response ->
-                        val liveStatus = response.fiscalDayStatus ?: ""
+            // STEP 2
+            runCatching { fiscalizationApi.getLinkedDeviceByPhoneSerial(phoneSerial) }
+                .onSuccess { device ->
+                    devicePreferences.saveLinkedDevice(
+                        deviceSerial  = device.deviceSerialNo,
+                        deviceId      = device.deviceID,
+                        stationId     = "",
+                        stationName   = "",
+                        certValidTill = device.certValidTill ?: "",
+                        registeredAt  = device.linkedAt ?: ""
+                    )
+                    val liveStatus = device.fiscalDayStatus ?: ""
+                    if (liveStatus.isNotBlank()) {
                         devicePreferences.saveFiscalDayStatus(liveStatus)
-                        _uiState.value = _uiState.value.copy(fiscalStatus = liveStatus)
                     }
-            }
+                }
+            // On failure: last known values in DataStore remain — no crash, no spinner
         }
     }
 
@@ -147,9 +137,7 @@ class DashboardViewModel @Inject constructor(
                     isShiftOpen = result.shift.status == "Open"
                 )
             }
-            is ShiftResult.Error -> {
-                _uiState.value = _uiState.value.copy(isShiftOpen = false)
-            }
+            is ShiftResult.Error -> _uiState.value = _uiState.value.copy(isShiftOpen = false)
             else -> {}
         }
     }
@@ -160,6 +148,7 @@ class DashboardViewModel @Inject constructor(
                 fetchDashboard()
                 val username = _uiState.value.username
                 if (username.isNotBlank()) fetchShift(username)
+                resolveFiscalDevice()   // keeps status current every 15s
                 delay(15_000L)
             }
         }
@@ -172,9 +161,9 @@ class DashboardViewModel @Inject constructor(
         if (role.uppercase() == "OPERATOR") {
             when (val result = repository.getOperatorDashboard()) {
                 is ApiResult.Success -> {
-                    val data = result.data
+                    val data      = result.data
                     val shiftUuid = sessionManager.getShiftId()
-                    var totalTransactions = 0
+                    var totalTransactions    = 0
                     var revenueByPaymentType = emptyMap<String, Double>()
 
                     if (!shiftUuid.isNullOrBlank()) {
@@ -194,33 +183,37 @@ class DashboardViewModel @Inject constructor(
                         }
                     }
                     _uiState.value = _uiState.value.copy(
-                        isLoading    = false,
-                        errorMessage = null,
+                        isLoading     = false,
+                        errorMessage  = null,
                         dashboardData = data.copy(
                             totalTransactions    = totalTransactions,
                             revenueByPaymentType = revenueByPaymentType
                         )
                     )
                 }
-                is ApiResult.Error -> {
-                    _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = result.exception.message)
-                }
+                is ApiResult.Error -> _uiState.value = _uiState.value.copy(
+                    isLoading = false, errorMessage = result.exception.message
+                )
                 else -> {}
             }
             when (val result = repository.getPrinterStatus()) {
                 is ApiResult.Success -> _uiState.value = _uiState.value.copy(printerData = result.data)
                 else -> {}
             }
+
         } else {
             val stationResult = repository.getSupervisorDashboard()
             if (stationResult !is ApiResult.Success) {
-                val errorMsg = (stationResult as? ApiResult.Error)?.exception?.message
-                    ?: "Could not load supervisor dashboard."
-                _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = errorMsg)
+                _uiState.value = _uiState.value.copy(
+                    isLoading    = false,
+                    errorMessage = (stationResult as? ApiResult.Error)?.exception?.message
+                        ?: "Could not load supervisor dashboard."
+                )
                 return
             }
-            val stationData = stationResult.data
+            val stationData  = stationResult.data
             val activeShifts = shiftRepository.getActiveShifts()
+
             val summaries = if (activeShifts.isNotEmpty()) {
                 coroutineScope {
                     activeShifts.map { shift ->
@@ -229,44 +222,43 @@ class DashboardViewModel @Inject constructor(
                 }
             } else emptyList()
 
-            val stationId = stationData.stationId
-            val operators = shiftRepository.getOperators(stationId)
+            val operators          = shiftRepository.getOperators(stationData.stationId)
             val usernameToFullName = operators.associate { it.username to it.fullName }
 
             val activeOperators = activeShifts.zip(summaries).mapNotNull { (shift, result) ->
                 if (result is ShiftResult.CloseSuccess) {
                     val s = result.shift
                     ActiveOperatorData(
-                        fullName         = usernameToFullName[shift.username] ?: shift.username,
-                        shiftNumber      = s.id,
-                        shiftType        = s.status,
-                        startTime        = shift.startTime,
-                        totalRevenue     = s.totalBaseAmount,
+                        fullName          = usernameToFullName[shift.username] ?: shift.username,
+                        shiftNumber       = s.id,
+                        shiftType         = s.status,
+                        startTime         = shift.startTime,
+                        totalRevenue      = s.totalBaseAmount,
                         totalTransactions = s.totalTxns
                     )
                 } else null
             }
 
             _uiState.value = _uiState.value.copy(
-                isLoading    = false,
-                errorMessage = null,
+                isLoading      = false,
+                errorMessage   = null,
                 supervisorData = SupervisorDashboardData(
-                    stationId         = stationData.stationId,
-                    stationName       = stationData.stationName,
-                    totalOpenShifts   = stationData.totalOpenShifts,
-                    totalRevenue      = stationData.totalRevenue,
-                    totalTransactions = activeOperators.sumOf { it.totalTransactions },
-                    revenueByCurrency = stationData.revenueByCurrency,
+                    stationId          = stationData.stationId,
+                    stationName        = stationData.stationName,
+                    totalOpenShifts    = stationData.totalOpenShifts,
+                    totalRevenue       = stationData.totalRevenue,
+                    totalTransactions  = activeOperators.sumOf { it.totalTransactions },
+                    revenueByCurrency  = stationData.revenueByCurrency,
                     pendingCreditNotes = stationData.pendingCreditNotes,
-                    pendingVoids      = stationData.pendingVoids,
-                    activeOperators   = activeOperators
+                    pendingVoids       = stationData.pendingVoids,
+                    activeOperators    = activeOperators
                 )
             )
         }
     }
 
-    fun refreshDashboard() { viewModelScope.launch { fetchDashboard() } }
-    fun stopPolling() { pollingJob?.cancel() }
+    fun refreshDashboard()  { viewModelScope.launch { fetchDashboard() } }
+    fun stopPolling()        { pollingJob?.cancel() }
 
     fun logout() {
         viewModelScope.launch {

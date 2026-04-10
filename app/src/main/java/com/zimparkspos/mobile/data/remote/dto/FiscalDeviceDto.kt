@@ -1,8 +1,6 @@
 package com.zimparkspos.mobile.data.remote.dto
 
-// ── Local backend entity response (FiscalDevice JPA entity) ──────────────────
-// Field name: deviceId (lowercase d) — matches Jackson serialisation of
-// Java field `private Long deviceId` via getter getDeviceId()
+
 data class FiscalDeviceResponse(
     val deviceId: Long,
     val deviceSerialNo: String,
@@ -19,9 +17,7 @@ data class FiscalDeviceResponse(
     val station: StationDetailResponse?
 )
 
-// ── FDMS (external) response (FiscalDeviceDTO Java class) ────────────────────
-// Field name: deviceID (capital D) — matches Jackson serialisation of
-// Java field `private Long deviceID` via getter getDeviceID()
+
 data class ExternalFiscalDeviceResponse(
     val deviceID: Long,
     val deviceSerialNo: String,
@@ -63,14 +59,14 @@ data class StationSimpleResponse(
 
 // ── Link request ──────────────────────────────────────────────────────────────
 data class LinkDeviceRequest(
-    val deviceID: Long,              // matches backend FiscalLinkRequestDTO field
+    val deviceID: Long,
     val phoneSerialNumber: String
 )
 
 // ── Fiscal day status ─────────────────────────────────────────────────────────
 // Used with POST /api/fiscalization/status
 data class FiscalDayStatusRequest(
-    val deviceID: Long               // matches backend FiscalDayRequestDTO field
+    val deviceID: Long
 )
 
 data class FiscalDayStatusResponse(

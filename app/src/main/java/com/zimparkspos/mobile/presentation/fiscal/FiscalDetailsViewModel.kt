@@ -5,9 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.device.DevicePreferences
 import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
 import com.zimparkspos.mobile.data.remote.dto.BankResponse
-import com.zimparkspos.mobile.data.remote.dto.FiscalDayStatusRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -16,23 +14,19 @@ import javax.inject.Inject
 data class FiscalDetailsUiState(
     val isLoading: Boolean        = true,
     val isLinked: Boolean         = false,
-    // Device
     val deviceSerial: String      = "",
     val deviceId: Long            = 0L,
     val taxpayerName: String      = "",
     val linkedAt: String          = "",
-    // val certValidTill: String  = "",   // commented out for now
+    // val certValidTill: String  = "",  // commented out for now
     val tin: String               = "",
     val linkStatus: String        = "",
-    // Station
     val stationId: String         = "",
     val stationName: String       = "",
     val cluster: String           = "",
     val region: String            = "",
     val rCluster: String          = "",
-    // Banks
     val banks: List<BankResponse> = emptyList(),
-    // Fiscal day — sourced from FDMS external endpoint for live accuracy
     val fiscalDayStatus: String   = "",
     val error: String?            = null
 ) {
@@ -60,62 +54,71 @@ class FiscalDetailsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
 
-            val fiscalSerial = devicePreferences.getDeviceSerial()
-
-            if (fiscalSerial.isNullOrBlank()) {
+            // STEP 1: phone serial — operator's manual input
+            val phoneSerial = devicePreferences.getPhoneSerial()
+            if (phoneSerial.isNullOrBlank()) {
                 _uiState.value = FiscalDetailsUiState(
                     isLoading = false,
-                    error     = "No device linked yet. Use Device Settings to register."
+                    error     = "No device set up. Tap the logo 5× on the login screen."
                 )
                 return@launch
             }
 
-            // Fetch local config (device/station/banks) from backend
+            // STEP 2a: FDMS via phone serial → live status + fiscal serial
+            val externalResult = runCatching {
+                api.getLinkedDeviceByPhoneSerial(phoneSerial)
+            }
+
+            if (externalResult.isFailure) {
+                _uiState.value = FiscalDetailsUiState(
+                    isLoading = false,
+                    error     = "Could not reach fiscal server: ${externalResult.exceptionOrNull()?.message}"
+                )
+                return@launch
+            }
+
+            val external     = externalResult.getOrThrow()
+            val fiscalSerial = external.deviceSerialNo
+            val liveStatus   = external.fiscalDayStatus ?: ""
+
+            if (liveStatus.isNotBlank()) devicePreferences.saveFiscalDayStatus(liveStatus)
+
+            // STEP 2b: local backend DB via fiscal serial → station, banks, region
             val localResult = runCatching { api.getLocalConfig(fiscalSerial) }
 
             if (localResult.isFailure) {
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    error     = "Failed to load fiscal details: ${localResult.exceptionOrNull()?.message}"
+                // Partial data from FDMS only
+                _uiState.value = FiscalDetailsUiState(
+                    isLoading       = false,
+                    isLinked        = external.linked,
+                    deviceSerial    = external.deviceSerialNo,
+                    deviceId        = external.deviceID,
+                    linkedAt        = external.linkedAt ?: "",
+                    fiscalDayStatus = liveStatus,
+                    error           = "Station details unavailable"
                 )
                 return@launch
             }
 
-            val device  = localResult.getOrThrow()
-            val station = device.station
-
-            // Fetch live fiscal day status from FDMS via POST /fiscalization/status
-            val statusResult = runCatching {
-                api.getFiscalStatus(FiscalDayStatusRequest(device.deviceId))
-            }
-            val fiscalStatus = statusResult.getOrNull()?.fiscalDayStatus
-                ?: device.fiscalDayStatus
-                ?: ""
-
-            // Persist latest status so drawer widget stays accurate
-            devicePreferences.saveFiscalDayStatus(fiscalStatus)
+            val local   = localResult.getOrThrow()
+            val station = local.station
 
             _uiState.value = FiscalDetailsUiState(
-                isLoading     = false,
-                isLinked      = device.linked,
-                // Device — from local config API
-                deviceSerial  = device.deviceSerialNo,
-                deviceId      = device.deviceId,
-                taxpayerName  = device.taxpayerName  ?: "",
-                linkedAt      = device.linkedAt      ?: device.createdAt ?: "",
-                // certValidTill commented out
-                tin           = device.tin           ?: "",
-                linkStatus    = device.linkStatus    ?: "",
-                // Station — from local config API
-                stationId     = station?.id          ?: "",
-                stationName   = station?.name        ?: "",
-                cluster       = station?.cluster     ?: "",
-                region        = station?.region?.name    ?: "",
-                rCluster      = station?.region?.cluster ?: "",
-                // Banks — from local config API
-                banks         = station?.banks       ?: emptyList(),
-                // Fiscal status — from FDMS external API (live)
-                fiscalDayStatus = fiscalStatus
+                isLoading       = false,
+                isLinked        = external.linked,
+                deviceSerial    = external.deviceSerialNo,
+                deviceId        = external.deviceID,          // from FDMS (live)
+                taxpayerName    = local.taxpayerName  ?: "",  // from local DB
+                linkedAt        = external.linkedAt   ?: local.linkedAt ?: local.createdAt ?: "",
+                tin             = local.tin           ?: "",
+                linkStatus      = local.linkStatus    ?: "",
+                stationId       = station?.id         ?: "",  // from local DB
+                stationName     = station?.name       ?: "",
+                cluster         = station?.cluster    ?: "",
+                region          = station?.region?.name    ?: "",
+                rCluster        = station?.region?.cluster ?: "",
+                banks           = station?.banks      ?: emptyList(),
+                fiscalDayStatus = liveStatus                  // from FDMS (live)
             )
         }
     }

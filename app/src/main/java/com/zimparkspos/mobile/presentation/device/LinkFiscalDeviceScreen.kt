@@ -23,10 +23,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.data.remote.dto.ExternalFiscalDeviceResponse
 import com.zimparkspos.mobile.data.remote.dto.StationSimpleResponse
-import com.zimparkspos.mobile.ui.theme.ZimBackground
-import com.zimparkspos.mobile.ui.theme.ZimGreen
-import com.zimparkspos.mobile.ui.theme.ZimGreenLight
-import com.zimparkspos.mobile.ui.theme.ZimYellow
+import com.zimparkspos.mobile.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,27 +52,21 @@ fun LinkFiscalDeviceScreen(
     ) { padding ->
         when {
             uiState.isLoading -> {
-                Box(
-                    Modifier.fillMaxSize().padding(padding),
-                    contentAlignment = Alignment.Center
-                ) { CircularProgressIndicator(color = ZimGreen) }
+                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = ZimGreen)
+                }
             }
-
             uiState.isLinked -> {
-                Box(
-                    Modifier.fillMaxSize().padding(padding),
-                    contentAlignment = Alignment.Center
-                ) {
+                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.CheckCircle, null,
                             tint = ZimGreen, modifier = Modifier.size(64.dp))
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(Modifier.height(16.dp))
                         Text("Device Linked!", fontSize = 20.sp,
                             fontWeight = FontWeight.Bold, color = ZimGreen)
                     }
                 }
             }
-
             else -> {
                 Column(
                     modifier = Modifier
@@ -90,7 +81,7 @@ fun LinkFiscalDeviceScreen(
                     Card(
                         modifier  = Modifier.fillMaxWidth(),
                         shape     = RoundedCornerShape(10.dp),
-                        colors    = CardDefaults.cardColors(containerColor = Color.White),
+                        colors    = CardDefaults.cardColors(containerColor = ZimSurface),
                         elevation = CardDefaults.cardElevation(2.dp)
                     ) {
                         Row(
@@ -101,47 +92,44 @@ fun LinkFiscalDeviceScreen(
                             Icon(Icons.Default.Link, null,
                                 tint = ZimGreen, modifier = Modifier.size(20.dp))
                             Column {
-                                Text("Link Fiscal Device",
-                                    fontWeight = FontWeight.Bold, color = ZimGreen, fontSize = 15.sp)
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Text("Link Fiscal Device", fontWeight = FontWeight.Bold,
+                                    color = ZimGreen, fontSize = 15.sp)
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     "Select an available ZIMRA fiscal device and the station " +
                                             "it will serve, then tap Link Device to complete setup.",
-                                    color = Color.Gray, fontSize = 13.sp, lineHeight = 18.sp
+                                    color = ZimTextSecondary, fontSize = 13.sp, lineHeight = 18.sp
                                 )
                             }
                         }
                     }
 
-                    // ── Phone serial (editable) ───────────────────────────
+                    // ── Phone serial ──────────────────────────────────────
                     Card(
                         modifier  = Modifier.fillMaxWidth(),
                         shape     = RoundedCornerShape(10.dp),
-                        colors    = CardDefaults.cardColors(containerColor = Color.White),
+                        colors    = CardDefaults.cardColors(containerColor = ZimSurface),
                         elevation = CardDefaults.cardElevation(2.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text("POS DEVICE SERIAL (IMEI)",
-                                color = Color.Gray, fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Text("POS DEVICE SERIAL (IMEI)", color = ZimTextSecondary,
+                                fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                            Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
-                                value = uiState.phoneSerial,
+                                value         = uiState.phoneSerial,
                                 onValueChange = viewModel::onPhoneSerialChange,
-                                placeholder = { Text("e.g. DEV01 or device IMEI") },
-                                modifier  = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                shape  = RoundedCornerShape(8.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
+                                placeholder   = { Text("e.g. DEV01 or device IMEI", color = ZimTextHint) },
+                                modifier      = Modifier.fillMaxWidth(),
+                                singleLine    = true,
+                                shape         = RoundedCornerShape(8.dp),
+                                colors        = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor   = ZimGreen,
-                                    unfocusedBorderColor = Color.LightGray
+                                    unfocusedBorderColor = ZimBorder
                                 )
                             )
-                            Text(
-                                "Enter the serial/IMEI that identifies this phone.",
-                                color = Color.Gray, fontSize = 11.sp,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
+                            Text("Enter the serial/IMEI that identifies this phone.",
+                                color = ZimTextSecondary, fontSize = 11.sp,
+                                modifier = Modifier.padding(top = 4.dp))
                         }
                     }
 
@@ -149,19 +137,15 @@ fun LinkFiscalDeviceScreen(
                     Card(
                         modifier  = Modifier.fillMaxWidth(),
                         shape     = RoundedCornerShape(10.dp),
-                        colors    = CardDefaults.cardColors(containerColor = Color.White),
+                        colors    = CardDefaults.cardColors(containerColor = ZimSurface),
                         elevation = CardDefaults.cardElevation(2.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text("AVAILABLE FISCAL DEVICE",
-                                color = Color.Gray, fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            DeviceDropdown(
-                                devices  = uiState.availableDevices,
-                                selected = uiState.selectedDevice,
-                                onSelect = viewModel::onDeviceSelected
-                            )
+                            Text("AVAILABLE FISCAL DEVICE", color = ZimTextSecondary,
+                                fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                            Spacer(Modifier.height(8.dp))
+                            DeviceDropdown(uiState.availableDevices,
+                                uiState.selectedDevice, viewModel::onDeviceSelected)
                         }
                     }
 
@@ -169,24 +153,20 @@ fun LinkFiscalDeviceScreen(
                     Card(
                         modifier  = Modifier.fillMaxWidth(),
                         shape     = RoundedCornerShape(10.dp),
-                        colors    = CardDefaults.cardColors(containerColor = Color.White),
+                        colors    = CardDefaults.cardColors(containerColor = ZimSurface),
                         elevation = CardDefaults.cardElevation(2.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text("STATION",
-                                color = Color.Gray, fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            StationDropdown(
-                                stations = uiState.stations,
-                                selected = uiState.selectedStation,
-                                onSelect = viewModel::onStationSelected
-                            )
+                            Text("STATION", color = ZimTextSecondary,
+                                fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                            Spacer(Modifier.height(8.dp))
+                            StationDropdown(uiState.stations,
+                                uiState.selectedStation, viewModel::onStationSelected)
                         }
                     }
 
                     uiState.errorMessage?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                        Text(it, color = ZimRed, fontSize = 13.sp)
                     }
 
                     // ── Link Device button ────────────────────────────────
@@ -210,15 +190,17 @@ fun LinkFiscalDeviceScreen(
                         onClick  = { navController.popBackStack() },
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape    = RoundedCornerShape(10.dp),
-                        border   = BorderStroke(1.dp, Color.LightGray)
+                        border   = BorderStroke(1.dp, ZimBorder)
                     ) {
-                        Text("Skip for now", fontSize = 15.sp, color = Color.DarkGray)
+                        Text("Skip for now", fontSize = 15.sp, color = ZimTextSecondary)
                     }
                 }
             }
         }
     }
 }
+
+// ── Dropdowns ─────────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -233,19 +215,19 @@ private fun DeviceDropdown(
             value = selected?.let { "${it.deviceSerialNo}  (ID: ${it.deviceID})" }
                 ?: "— Select fiscal device —",
             onValueChange = {},
-            readOnly = true,
-            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-            shape  = RoundedCornerShape(8.dp),
-            colors = OutlinedTextFieldDefaults.colors(
+            readOnly      = true,
+            trailingIcon  = { Icon(Icons.Default.ArrowDropDown, null, tint = ZimTextSecondary) },
+            modifier      = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+            shape         = RoundedCornerShape(8.dp),
+            colors        = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor   = ZimGreen,
-                unfocusedBorderColor = Color.LightGray
+                unfocusedBorderColor = ZimBorder
             )
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (devices.isEmpty()) {
                 DropdownMenuItem(
-                    text    = { Text("No unlinked devices available", color = Color.Gray) },
+                    text    = { Text("No unlinked devices available", color = ZimTextSecondary) },
                     onClick = { expanded = false }
                 )
             } else {
@@ -253,9 +235,10 @@ private fun DeviceDropdown(
                     DropdownMenuItem(
                         text = {
                             Column {
-                                Text(device.deviceSerialNo, fontWeight = FontWeight.Medium)
+                                Text(device.deviceSerialNo, fontWeight = FontWeight.Medium,
+                                    color = ZimTextPrimary)
                                 Text("ID: ${device.deviceID}  •  ${device.certValidTill ?: ""}",
-                                    color = Color.Gray, fontSize = 12.sp)
+                                    color = ZimTextSecondary, fontSize = 12.sp)
                             }
                         },
                         onClick = { onSelect(device); expanded = false }
@@ -276,21 +259,21 @@ private fun StationDropdown(
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = selected?.name ?: "— Select station —",
+            value         = selected?.name ?: "— Select station —",
             onValueChange = {},
-            readOnly = true,
-            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-            shape  = RoundedCornerShape(8.dp),
-            colors = OutlinedTextFieldDefaults.colors(
+            readOnly      = true,
+            trailingIcon  = { Icon(Icons.Default.ArrowDropDown, null, tint = ZimTextSecondary) },
+            modifier      = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+            shape         = RoundedCornerShape(8.dp),
+            colors        = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor   = ZimGreen,
-                unfocusedBorderColor = Color.LightGray
+                unfocusedBorderColor = ZimBorder
             )
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (stations.isEmpty()) {
                 DropdownMenuItem(
-                    text    = { Text("No stations found", color = Color.Gray) },
+                    text    = { Text("No stations found", color = ZimTextSecondary) },
                     onClick = { expanded = false }
                 )
             } else {
@@ -298,8 +281,9 @@ private fun StationDropdown(
                     DropdownMenuItem(
                         text = {
                             Column {
-                                Text(station.name, fontWeight = FontWeight.Medium)
-                                Text(station.id, color = Color.Gray, fontSize = 12.sp)
+                                Text(station.name, fontWeight = FontWeight.Medium,
+                                    color = ZimTextPrimary)
+                                Text(station.id, color = ZimTextSecondary, fontSize = 12.sp)
                             }
                         },
                         onClick = { onSelect(station); expanded = false }

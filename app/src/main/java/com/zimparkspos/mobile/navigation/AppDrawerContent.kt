@@ -17,8 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.zimparkspos.mobile.ui.theme.ZimGreen
-import com.zimparkspos.mobile.ui.theme.ZimYellow
+import com.zimparkspos.mobile.ui.theme.*
 
 @Composable
 fun AppDrawerContent(
@@ -43,16 +42,16 @@ fun AppDrawerContent(
         else             -> if (isFiscalLinked) "Unknown" else "Not Linked"
     }
     val fiscalStatusColor = when (fiscalStatus.uppercase()) {
-        "OPEN", "OPENED" -> Color(0xFF2E7D32)
-        "CLOSED"         -> Color(0xFFC62828)
-        else             -> Color.Gray
+        "OPEN", "OPENED" -> ZimStatusOpen
+        "CLOSED"         -> ZimStatusClosed
+        else             -> ZimTextSecondary
     }
 
     Column(
         modifier = Modifier
             .fillMaxHeight()
             .width(300.dp)
-            .background(Color.White)
+            .background(ZimSurface)
     ) {
         // ── Header ────────────────────────────────────────────────────────
         Box(
@@ -71,31 +70,28 @@ fun AppDrawerContent(
                 ) {
                     Text(
                         text = fullName.firstOrNull()?.toString() ?: "U",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 28.sp, fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(fullName, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text(role, fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))
                 Text("Station: $stationId", fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(Modifier.height(8.dp))
 
         // ── Nav items ─────────────────────────────────────────────────────
         items.forEach { item ->
-            if (item.isLogout) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            }
+            if (item.isLogout) HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             val isSelected = currentRoute == item.route && !item.isLogout
-            val itemColor = when {
-                item.isLogout -> Color.Red
+            val itemColor  = when {
+                item.isLogout -> ZimRed
                 isSelected    -> ZimGreen
-                else          -> Color.DarkGray
+                else          -> ZimTextPrimary
             }
 
             Row(
@@ -108,7 +104,7 @@ fun AppDrawerContent(
                             navController.navigate(item.route) {
                                 popUpTo(items.first().route) { saveState = true }
                                 launchSingleTop = true
-                                restoreState = true
+                                restoreState    = true
                             }
                             onCloseDrawer()
                         }
@@ -118,74 +114,69 @@ fun AppDrawerContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(item.icon, item.label, tint = itemColor, modifier = Modifier.size(22.dp))
-                Spacer(modifier = Modifier.width(16.dp))
-                Text(
-                    item.label,
-                    fontSize = 15.sp,
+                Spacer(Modifier.width(16.dp))
+                Text(item.label, fontSize = 15.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    color = itemColor
-                )
+                    color = itemColor)
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(Modifier.weight(1f))
 
-        // ── Fiscal status widget (above version) ──────────────────────────
+        // ── Fiscal status widget ──────────────────────────────────────────
         if (deviceSerial.isNotBlank() || isFiscalLinked) {
             Card(
-                modifier = Modifier
+                modifier  = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
                     .clickable {
                         navController.navigate(NavRoutes.FISCAL_DETAILS)
                         onCloseDrawer()
                     },
-                shape  = RoundedCornerShape(10.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFF0F4F0)),
+                shape     = RoundedCornerShape(10.dp),
+                colors    = CardDefaults.cardColors(containerColor = ZimSurfaceAlt),
                 elevation = CardDefaults.cardElevation(2.dp)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment     = Alignment.CenterVertically
                     ) {
-                        Text("Fiscal Status", color = Color.Gray, fontSize = 12.sp)
-                        Text(
-                            fiscalStatusDisplay,
-                            color = fiscalStatusColor,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("Fiscal Status", color = ZimTextSecondary, fontSize = 12.sp)
+                        Text(fiscalStatusDisplay, color = fiscalStatusColor,
+                            fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     if (deviceId > 0L) {
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        HorizontalDivider(color = ZimDivider, modifier = Modifier.padding(vertical = 4.dp))
+                        Row(modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically) {
-                            Text("Virtual Device ID", color = Color.Gray, fontSize = 11.sp)
-                            Text(deviceId.toString(), color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Virtual Device ID", color = ZimTextSecondary, fontSize = 11.sp)
+                            Text(deviceId.toString(), color = ZimTextPrimary,
+                                fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     if (deviceSerial.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Device Serial", color = Color.Gray, fontSize = 11.sp)
-                            Text(deviceSerial, color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(2.dp))
+                        Row(modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Device Serial", color = ZimTextSecondary, fontSize = 11.sp)
+                            Text(deviceSerial, color = ZimTextPrimary,
+                                fontSize = 11.sp, fontWeight = FontWeight.Medium)
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("View Details >", color = ZimGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(6.dp))
+                    Text("View Details >", color = ZimGreen,
+                        fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
 
         Text(
-            text = "ZimParks POS v1.0.0",
-            fontSize = 12.sp,
-            color = Color.Gray,
-            modifier = Modifier
-                .padding(bottom = 16.dp)
-                .align(Alignment.CenterHorizontally)
+            text     = "ZimParks POS v1.0.0",
+            fontSize = 12.sp, color = ZimTextSecondary,
+            modifier = Modifier.padding(bottom = 16.dp).align(Alignment.CenterHorizontally)
         )
     }
 }

@@ -29,6 +29,7 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.presentation.device.DeviceSettingsDialog
+import com.zimparkspos.mobile.presentation.device.PinEntryDialog
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import kotlinx.coroutines.delay
@@ -44,6 +45,7 @@ fun LoginScreen(
     val uiState by viewModel.uiState.collectAsState()
     var passwordVisible       by remember { mutableStateOf(false) }
     var tapCount              by remember { mutableStateOf(0) }
+    var showPinDialog         by remember { mutableStateOf(false) }
     var showDeviceSettings    by remember { mutableStateOf(false) }
 
     // Reset tap counter after 2 s of inactivity
@@ -64,7 +66,15 @@ fun LoginScreen(
         }
     }
 
-    // ── Device settings dialog (5-tap) ────────────────────────────────────────
+    // ── PIN entry dialog (5-tap) ─────────────────────────────────────────────
+    if (showPinDialog) {
+        PinEntryDialog(
+            onCorrectPin = { showPinDialog = false; showDeviceSettings = true },
+            onDismiss    = { showPinDialog = false; tapCount = 0 }
+        )
+    }
+
+    // ── Device settings dialog (after correct PIN) ────────────────────────────
     if (showDeviceSettings) {
         DeviceSettingsDialog(
             onDismiss        = { showDeviceSettings = false; tapCount = 0 },
@@ -107,7 +117,7 @@ fun LoginScreen(
                         tapCount++
                         if (tapCount >= TAPS_TO_OPEN_SETTINGS) {
                             tapCount = 0
-                            showDeviceSettings = true
+                            showPinDialog = true
                         }
                     }
             )
@@ -117,14 +127,7 @@ fun LoginScreen(
             Text("ZimParks",    fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Text("Point of Sale", fontSize = 16.sp, color = Color.White.copy(alpha = 0.8f))
 
-            // Subtle tap-count hint (only shows on taps 2-4 so it's not obvious)
-//            if (tapCount in 2 until TAPS_TO_OPEN_SETTINGS) {
-//                Text(
-//                    text = "${TAPS_TO_OPEN_SETTINGS - tapCount} more taps for device settings",
-//                    fontSize = 10.sp,
-//                    color = Color.White.copy(alpha = 0.4f)
-//                )
-//            }
+
 
             Spacer(modifier = Modifier.height(40.dp))
 
@@ -174,7 +177,7 @@ fun LoginScreen(
                             }
                         },
                         visualTransformation = if (passwordVisible) VisualTransformation.None
-                                               else PasswordVisualTransformation(),
+                        else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier      = Modifier.fillMaxWidth(),
                         singleLine    = true,

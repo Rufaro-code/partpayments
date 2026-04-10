@@ -2,6 +2,7 @@ package com.zimparkspos.mobile.core.device
 
 import android.content.Context
 import androidx.datastore.preferences.core.*
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -28,6 +29,7 @@ class DevicePreferences @Inject constructor(
         val KEY_CERT_VALID_TILL = stringPreferencesKey("cert_valid_till")
         val KEY_REGISTERED_AT   = stringPreferencesKey("registered_at")
         val KEY_FISCAL_DAY_STATUS = stringPreferencesKey("fiscal_day_status")
+        val KEY_FISCALIZATION_ENABLED = booleanPreferencesKey("fiscalization_enabled")
 
         // Defaults come from local.properties → BuildConfig (see app/build.gradle.kts)
         const val DEFAULT_BACKEND_URL = "http://10.0.2.2:8080/api"
@@ -101,6 +103,12 @@ class DevicePreferences @Inject constructor(
         }
     }
 
+    suspend fun saveFiscalizationEnabled(enabled: Boolean) {
+        context.deviceDataStore.edit { prefs ->
+            prefs[KEY_FISCALIZATION_ENABLED] = enabled
+        }
+    }
+
     val deviceConfigFlow: Flow<DeviceConfig> = context.deviceDataStore.data.map { prefs ->
         DeviceConfig(
             phoneSerial     = prefs[KEY_PHONE_SERIAL]      ?: "",
@@ -111,8 +119,9 @@ class DevicePreferences @Inject constructor(
             stationId       = prefs[KEY_STATION_ID]        ?: "",
             stationName     = prefs[KEY_STATION_NAME]      ?: "",
             certValidTill   = prefs[KEY_CERT_VALID_TILL]   ?: "",
-            registeredAt    = prefs[KEY_REGISTERED_AT]     ?: "",
-            fiscalDayStatus = prefs[KEY_FISCAL_DAY_STATUS] ?: ""
+            registeredAt           = prefs[KEY_REGISTERED_AT]          ?: "",
+            fiscalDayStatus        = prefs[KEY_FISCAL_DAY_STATUS]       ?: "",
+            isFiscalizationEnabled = prefs[KEY_FISCALIZATION_ENABLED] ?: true
         )
     }
 }
@@ -127,7 +136,8 @@ data class DeviceConfig(
     val stationName: String     = "",
     val certValidTill: String   = "",
     val registeredAt: String    = "",
-    val fiscalDayStatus: String = ""
+    val fiscalDayStatus: String = "",
+    val isFiscalizationEnabled: Boolean = true
 ) {
     val isLinked: Boolean get() = deviceSerial.isNotBlank()
     val fiscalStatusDisplay: String get() = when (fiscalDayStatus.uppercase()) {

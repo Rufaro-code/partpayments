@@ -2,6 +2,7 @@ package com.zimparkspos.mobile.core.device
 
 import android.content.Context
 import androidx.datastore.preferences.core.*
+import com.zimparkspos.mobile.BuildConfig
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 
@@ -31,9 +32,9 @@ class DevicePreferences @Inject constructor(
         val KEY_FISCAL_DAY_STATUS = stringPreferencesKey("fiscal_day_status")
         val KEY_FISCALIZATION_ENABLED = booleanPreferencesKey("fiscalization_enabled")
 
-        // Defaults come from local.properties → BuildConfig (see app/build.gradle.kts)
-        const val DEFAULT_BACKEND_URL = "http://10.0.2.2:8080/api"
-        const val DEFAULT_FISCAL_URL  = "http://10.0.2.2:8087/api"
+
+        val DEFAULT_BACKEND_URL: String get() = BuildConfig.BASE_URL
+        val DEFAULT_FISCAL_URL: String  get() = BuildConfig.BASE_URL.replace(":8080", ":8087")
     }
 
     /** The phone IMEI/serial entered in Device Settings.

@@ -148,7 +148,7 @@ data class DeviceConfig(
     val isLinked: Boolean get() = deviceSerial.isNotBlank()
     val fiscalStatusDisplay: String get() = when (fiscalDayStatus.uppercase()) {
         "OPEN", "OPENED", "FISCALDAYOPENED", "FISCALDAYOPEN" -> "Opened"
-        "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEDFAILED" -> "Closed"
+        "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEFAILED" -> "Closed"
         else             -> if (isLinked) "Unknown" else "Not Linked"
     }
     val isFiscalOpen: Boolean get() = fiscalDayStatus.uppercase() in listOf("OPEN", "OPENED", "FISCALDAYOPENED", "FISCALDAYOPEN")

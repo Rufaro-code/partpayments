@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-//changess to be done currently in progress
 data class FiscalDetailsUiState(
     val isLoading: Boolean        = true,
     val isLinked: Boolean         = false,
@@ -33,7 +32,7 @@ data class FiscalDetailsUiState(
 ) {
     val fiscalStatusDisplay: String get() = when (fiscalDayStatus.uppercase()) {
         "OPEN", "OPENED", "FISCALDAYOPENED", "FISCALDAYOPEN" -> "Opened"
-        "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEDFAILED" -> "Closed"
+        "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEFAILED" -> "Closed"
         else             -> if (isLinked) "Unknown" else "Not Linked"
     }
     val isFiscalOpen: Boolean get() =

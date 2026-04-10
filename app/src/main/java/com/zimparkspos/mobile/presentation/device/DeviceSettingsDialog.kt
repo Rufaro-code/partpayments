@@ -26,12 +26,16 @@ import com.zimparkspos.mobile.ui.theme.*
 fun DeviceSettingsDialog(
     onDismiss: () -> Unit,
     onRegisterDevice: () -> Unit,
+    onSaved: () -> Unit = {},          // called after Save — redirects to login
     viewModel: DeviceSettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
     LaunchedEffect(uiState.saveSuccess) {
-        if (uiState.saveSuccess) viewModel.clearSaveSuccess()
+        if (uiState.saveSuccess) {
+            viewModel.clearSaveSuccess()
+            onSaved()
+        }
     }
 
     Dialog(

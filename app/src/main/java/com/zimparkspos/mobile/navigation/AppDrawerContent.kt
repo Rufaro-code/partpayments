@@ -38,12 +38,12 @@ fun AppDrawerContent(
 
     val fiscalStatusDisplay = when (fiscalStatus.uppercase()) {
         "OPEN", "OPENED", "FISCALDAYOPENED", "FISCALDAYOPEN" -> "Opened"
-        "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEDFAILED" -> "Closed"
+        "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEFAILED" -> "Closed"
         else             -> if (isFiscalLinked) "Unknown" else "Not Linked"
     }
     val fiscalStatusColor = when (fiscalStatus.uppercase()) {
         "OPEN", "OPENED", "FISCALDAYOPENED", "FISCALDAYOPEN" -> ZimStatusOpen
-        "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEDFAILED" -> ZimStatusClosed
+        "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEFAILED" -> ZimStatusClosed
         else             -> ZimTextSecondary
     }
 

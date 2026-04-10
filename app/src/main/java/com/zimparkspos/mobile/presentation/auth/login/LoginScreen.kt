@@ -82,6 +82,15 @@ fun LoginScreen(
                 showDeviceSettings = false
                 tapCount = 0
                 navController.navigate(NavRoutes.LINK_FISCAL_DEVICE)
+            },
+            onSaved = {
+                // Close the dialog and navigate to login fresh
+                // so the operator logs in with the newly saved config
+                showDeviceSettings = false
+                tapCount = 0
+                navController.navigate(NavRoutes.LOGIN) {
+                    popUpTo(NavRoutes.LOGIN) { inclusive = true }
+                }
             }
         )
     }

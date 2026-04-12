@@ -31,7 +31,8 @@ fun AppDrawerContent(
     fiscalStatus: String    = "",
     deviceId: Long          = 0L,
     deviceSerial: String    = "",
-    isFiscalLinked: Boolean = false
+    isFiscalLinked: Boolean = false,
+    isFiscalizationEnabled: Boolean = true
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -124,7 +125,7 @@ fun AppDrawerContent(
         Spacer(Modifier.weight(1f))
 
         // ── Fiscal status widget ──────────────────────────────────────────
-        if (deviceSerial.isNotBlank() || isFiscalLinked) {
+        if (isFiscalizationEnabled && (deviceSerial.isNotBlank() || isFiscalLinked)) {
             Card(
                 modifier  = Modifier
                     .fillMaxWidth()

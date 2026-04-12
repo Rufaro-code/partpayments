@@ -3,6 +3,7 @@ package com.zimparkspos.mobile.presentation.fiscal
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.device.DevicePreferences
+import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
 import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
 import com.zimparkspos.mobile.data.remote.dto.BankResponse
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,7 +43,8 @@ data class FiscalDetailsUiState(
 @HiltViewModel
 class FiscalDetailsViewModel @Inject constructor(
     private val api: FiscalizationApiService,
-    private val devicePreferences: DevicePreferences
+    private val devicePreferences: DevicePreferences,
+    private val localRepo: FiscalDeviceLocalRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FiscalDetailsUiState())

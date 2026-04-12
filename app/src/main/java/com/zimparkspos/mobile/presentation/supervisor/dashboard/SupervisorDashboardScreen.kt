@@ -29,7 +29,6 @@ import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import com.zimparkspos.mobile.ui.theme.ZimBlack
 
-
 @Composable
 fun SupervisorDashboardScreen(
     navController: NavController,
@@ -45,16 +44,17 @@ fun SupervisorDashboardScreen(
     }
 
     MainScaffold(
-        navController = navController,
-        title = "Supervisor Dashboard",
-        fullName = uiState.fullName,
-        role = uiState.role,
-        stationId = uiState.stationId,
-        fiscalStatus   = uiState.fiscalStatus,
-        deviceId       = uiState.deviceId,
-        deviceSerial   = uiState.deviceSerial,
-        isFiscalLinked = uiState.isFiscalLinked,
-        onLogout = viewModel::logout
+        navController          = navController,
+        title                  = "Supervisor Dashboard",
+        fullName               = uiState.fullName,
+        role                   = uiState.role,
+        stationId              = uiState.stationId,
+        fiscalStatus           = uiState.fiscalStatus,
+        deviceId               = uiState.deviceId,
+        deviceSerial           = uiState.deviceSerial,
+        isFiscalLinked         = uiState.isFiscalLinked,
+        isFiscalizationEnabled = uiState.isFiscalizationEnabled,
+        onLogout               = viewModel::logout
     ) {
         if (uiState.isLoading && uiState.supervisorData == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -103,9 +103,11 @@ fun SupervisorDashboardScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.Warning, contentDescription = null, tint = ZimRed, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Warning, contentDescription = null,
+                                    tint = ZimRed, modifier = Modifier.size(20.dp))
                                 Column {
-                                    Text(text = "Dashboard unavailable", fontWeight = FontWeight.SemiBold, color = ZimRed, fontSize = 14.sp)
+                                    Text(text = "Dashboard unavailable",
+                                        fontWeight = FontWeight.SemiBold, color = ZimRed, fontSize = 14.sp)
                                     Text(text = error, color = ZimRed.copy(alpha = 0.8f), fontSize = 12.sp)
                                 }
                             }
@@ -128,7 +130,6 @@ fun SupervisorDashboardScreen(
 }
 
 // ─── Station Overview Card ────────────────────────────────────────────────────
-// Shows: Total Revenue + Total Transactions for the station today
 
 @Composable
 fun StationOverviewCard(data: SupervisorDashboardData) {
@@ -137,46 +138,19 @@ fun StationOverviewCard(data: SupervisorDashboardData) {
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(4.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .background(ZimGreen)
-                .padding(20.dp)
-        ) {
-            Text(
-                text = "Station Overview",
-                color = Color.White.copy(alpha = 0.8f),
-                fontSize = 13.sp
-            )
+        Column(modifier = Modifier.background(ZimGreen).padding(20.dp)) {
+            Text(text = "Station Overview", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
             Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
-                    Text(
-                        text = "USD ${String.format("%.2f", data.totalRevenue)}",
-                        color = ZimYellow,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Total Revenue",
-                        color = Color.White.copy(alpha = 0.7f),
-                        fontSize = 12.sp
-                    )
+                    Text(text = "USD ${String.format("%.2f", data.totalRevenue)}",
+                        color = ZimYellow, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text(text = "Total Revenue", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = data.totalTransactions.toString(),
-                        color = Color.White,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Transactions",
-                        color = Color.White.copy(alpha = 0.7f),
-                        fontSize = 12.sp
-                    )
+                    Text(text = data.totalTransactions.toString(),
+                        color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text(text = "Transactions", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                 }
             }
         }
@@ -184,90 +158,45 @@ fun StationOverviewCard(data: SupervisorDashboardData) {
 }
 
 // ─── Pending Actions Card ─────────────────────────────────────────────────────
-// Shows: pending void requests + pending credit notes awaiting supervisor action
 
 @Composable
 fun PendingActionsCard(data: SupervisorDashboardData) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(2.dp)
-    ) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(2.dp)) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "Pending Actions",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = ZimGreen
-            )
+            Text(text = "Pending Actions", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ZimGreen)
             Spacer(modifier = Modifier.height(12.dp))
             HorizontalDivider()
             Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                SupervisorStatTile(
-                    label = "Void Requests",
-                    value = data.pendingVoids.toString(),
-                    color = ZimRed,
-                    modifier = Modifier.weight(1f)
-                )
-                SupervisorStatTile(
-                    label = "Credit Notes",
-                    value = data.pendingCreditNotes.toString(),
-                    color = ZimBlack,
-                    modifier = Modifier.weight(1f)
-                )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SupervisorStatTile(label = "Void Requests",
+                    value = data.pendingVoids.toString(), color = ZimRed, modifier = Modifier.weight(1f))
+                SupervisorStatTile(label = "Credit Notes",
+                    value = data.pendingCreditNotes.toString(), color = ZimBlack, modifier = Modifier.weight(1f))
             }
         }
     }
 }
 
 // ─── Active Operators Card ────────────────────────────────────────────────────
-// Shows each operator's name, shift start time, revenue and transaction count
 
 @Composable
 fun ActiveOperatorsCard(operators: List<ActiveOperatorData>) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(4.dp)
-    ) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(4.dp)) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Active Operators",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = ZimGreen
-                )
-                Box(
-                    modifier = Modifier
-                        .background(ZimGreen, CircleShape)
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = operators.size.toString(),
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+            Row(modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(text = "Active Operators", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ZimGreen)
+                Box(modifier = Modifier.background(ZimGreen, CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)) {
+                    Text(text = operators.size.toString(), color = Color.White,
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
-
             Spacer(modifier = Modifier.height(12.dp))
-
             if (operators.isEmpty()) {
-                Text(
-                    text = "No active operators at this station.",
-                    fontSize = 13.sp,
-                    color = Color.Gray
-                )
+                Text(text = "No active operators at this station.", fontSize = 13.sp, color = Color.Gray)
             } else {
                 operators.forEachIndexed { index, operator ->
                     OperatorRow(operator)
@@ -282,52 +211,24 @@ fun ActiveOperatorsCard(operators: List<ActiveOperatorData>) {
 
 @Composable
 fun OperatorRow(operator: ActiveOperatorData) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Row(modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // Avatar initials circle
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(ZimGreen.copy(alpha = 0.1f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = operator.fullName.firstOrNull()?.toString() ?: "?",
-                    color = ZimGreen,
-                    fontWeight = FontWeight.Bold
-                )
+            Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(ZimGreen.copy(alpha = 0.1f)),
+                contentAlignment = Alignment.Center) {
+                Text(text = operator.fullName.firstOrNull()?.toString() ?: "?",
+                    color = ZimGreen, fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(
-                    text = operator.fullName,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp
-                )
-                Text(
-                    text = "Since ${operator.startTime}",
-                    color = Color.Gray,
-                    fontSize = 12.sp
-                )
+                Text(text = operator.fullName, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(text = "Since ${operator.startTime}", color = Color.Gray, fontSize = 12.sp)
             }
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(
-                text = "USD ${String.format("%.2f", operator.totalRevenue)}",
-                fontWeight = FontWeight.Bold,
-                color = ZimGreen,
-                fontSize = 14.sp
-            )
-            Text(
-                text = "${operator.totalTransactions} txns",
-                color = Color.Gray,
-                fontSize = 12.sp
-            )
+            Text(text = "USD ${String.format("%.2f", operator.totalRevenue)}",
+                fontWeight = FontWeight.Bold, color = ZimGreen, fontSize = 14.sp)
+            Text(text = "${operator.totalTransactions} txns", color = Color.Gray, fontSize = 12.sp)
         }
     }
 }
@@ -337,38 +238,20 @@ fun OperatorRow(operator: ActiveOperatorData) {
 @Composable
 fun RevenueBreakdownCard(data: SupervisorDashboardData) {
     if (data.revenueByCurrency.none { it.value > 0 }) return
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(2.dp)
-    ) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(2.dp)) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "Revenue by Currency",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = ZimGreen
-            )
+            Text(text = "Revenue by Currency", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ZimGreen)
             Spacer(modifier = Modifier.height(12.dp))
             HorizontalDivider()
             Spacer(modifier = Modifier.height(12.dp))
-
             data.revenueByCurrency.forEach { (currency, amount) ->
                 if (amount > 0) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(text = currency, color = Color.Gray, fontSize = 14.sp)
-                        Text(
-                            text = String.format("%.2f", amount),
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp,
-                            color = ZimGreen
-                        )
+                        Text(text = String.format("%.2f", amount),
+                            fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = ZimGreen)
                     }
                     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                 }
@@ -380,24 +263,10 @@ fun RevenueBreakdownCard(data: SupervisorDashboardData) {
 // ─── Stat Tile ────────────────────────────────────────────────────────────────
 
 @Composable
-fun SupervisorStatTile(
-    label: String,
-    value: String,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(2.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .background(color.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
-                .padding(16.dp)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
+fun SupervisorStatTile(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    Card(modifier = modifier, shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(2.dp)) {
+        Box(modifier = Modifier.background(color.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+            .padding(16.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(text = value, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = color)
                 Spacer(modifier = Modifier.height(4.dp))

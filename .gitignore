@@ -16,6 +16,7 @@
 local.properties
 /gradle.properties
 gradle.properties
+/settings.gradle.kts
 
 # Java/Kotlin
 *.class

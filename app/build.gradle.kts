@@ -16,12 +16,12 @@ plugins {
 
 android {
     namespace = "com.zimparkspos.mobile"
-    compileSdk = 36
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.zimparkspos.mobile"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0"
 
@@ -29,11 +29,8 @@ android {
 
         buildConfigField("String", "BASE_URL", "\"${localProperties["BASE_URL"]}\"")
         buildConfigField("String", "DEVICE_SERIAL_NUMBER", "\"${localProperties["DEVICE_SERIAL_NUMBER"]}\"")
-
-        buildConfigField("String", "BACKEND_URL", "\"${localProperties.getProperty("BACKEND_URL", "http://10.0.2.2:8080/api")}\"")
-        buildConfigField("String", "FISCAL_URL",  "\"${localProperties.getProperty("FISCAL_URL",  "http://10.0.2.2:8087/api")}\"")
         buildConfigField("String", "DEVICE_SETTINGS_PIN", "\"${localProperties.getProperty("DEVICE_SETTINGS_PIN", "1234")}\"")
-
+        buildConfigField("String", "DB_NAME", "\"${localProperties.getProperty("DB_NAME", "zimparks_fiscal.db")}\"")
     }
 
     buildTypes {
@@ -59,7 +56,6 @@ android {
 }
 
 dependencies {
-
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
@@ -86,4 +82,7 @@ dependencies {
     implementation(libs.coil)
     implementation(libs.lifecycle.viewmodel.ktx)
     implementation(libs.zxing.core)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    kapt(libs.room.compiler)
 }

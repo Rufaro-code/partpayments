@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.device.DevicePreferences
 import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.core.utils.ApiResult
+import com.google.gson.Gson
+import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
 import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
 import com.zimparkspos.mobile.data.repository.DashboardRepository
 import com.zimparkspos.mobile.data.repository.ShiftRepository
@@ -40,12 +42,14 @@ data class DashboardUiState(
     val isLoading: Boolean    = false,
     val errorMessage: String? = null,
     val navigateTo: String?   = null,
-    val isInitialized: Boolean = false,
     // Fiscal drawer widget
     val fiscalStatus: String    = "",
     val deviceId: Long          = 0L,
     val deviceSerial: String    = "",
-    val isFiscalLinked: Boolean = false
+    val isFiscalLinked: Boolean = false,
+    val isFiscalizationEnabled: Boolean = true,
+    val isInitialized: Boolean = false,
+    val isDashboardLoaded: Boolean = false
 )
 
 @HiltViewModel
@@ -56,7 +60,8 @@ class DashboardViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val logoutUseCase: LogoutUseCase,
     private val devicePreferences: DevicePreferences,
-    private val fiscalizationApi: FiscalizationApiService
+    private val fiscalizationApi: FiscalizationApiService,
+    private val localRepo: FiscalDeviceLocalRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
@@ -66,11 +71,10 @@ class DashboardViewModel @Inject constructor(
 
     init {
         loadUserInfo()
+        startPolling()
         observeDevicePrefs()
         resolveFiscalDevice()
     }
-
-    // ─── User info + first full load ──────────────────────────────────────────
 
     private fun loadUserInfo() {
         viewModelScope.launch {
@@ -81,45 +85,65 @@ class DashboardViewModel @Inject constructor(
                 stationId = sessionManager.getStationId() ?: "",
                 username  = username
             )
-
-            // Run shift + dashboard in parallel for fastest first paint
-            val shiftDeferred     = async { fetchShift(username) }
-            val dashboardDeferred = async { fetchDashboard() }
-            shiftDeferred.await()
-            dashboardDeferred.await()
-
-            // Only NOW is it safe to render — real isShiftOpen is known
-            _uiState.value = _uiState.value.copy(isInitialized = true)
-
-            // Start the background polling loop after initialisation
-            startPolling()
+            fetchShift(username)
         }
     }
 
-    // ─── Device prefs observer ────────────────────────────────────────────────
-
+    /**
+     * Streams DataStore into UI state.
+     * Whenever resolveFiscalDevice() writes to DataStore,
+     * the drawer widget updates automatically.
+     */
     private fun observeDevicePrefs() {
         viewModelScope.launch {
             devicePreferences.deviceConfigFlow.collect { config ->
                 _uiState.value = _uiState.value.copy(
-                    fiscalStatus   = config.fiscalDayStatus,
-                    deviceId       = config.deviceId,
-                    deviceSerial   = config.deviceSerial,
-                    isFiscalLinked = config.isLinked
+                    fiscalStatus           = config.fiscalDayStatus,
+                    deviceId               = config.deviceId,
+                    deviceSerial           = config.deviceSerial,
+                    isFiscalLinked         = config.isLinked,
+                    isFiscalizationEnabled = config.isFiscalizationEnabled
                 )
             }
         }
     }
 
-    // ─── Fiscal device resolution ─────────────────────────────────────────────
-
+    /**
+     * THE CORRECT FISCAL RESOLUTION FLOW:
+     *
+     * STEP 1 — Read phoneSerial from DataStore.
+     *   The operator enters this manually in Device Settings (5-tap on logo).
+     *   e.g. "DEV01"
+     *   Without this, nothing can proceed.
+     *
+     * STEP 2 — GET /api/fiscalization/external/device/{phoneSerial}
+     *   Backend proxies this to FDMS: GET /api/mobile/fiscal/device/DEV01
+     *   FDMS looks up the device linked to phone serial "DEV01" and returns:
+     *     { deviceID: 33937, deviceSerialNo: "parkswild-1",
+     *       fiscalDayStatus: "OPENED", linked: true }
+     *   This is the ONLY way to get live fiscal status.
+     *
+     * STEP 3 — Save to DataStore.
+     *   observeDevicePrefs() picks this up and updates the drawer widget.
+     *
+     * WHY NOT use fiscal serial for the FDMS call?
+     *   The FDMS error proved it: "No device link found for phone: parkswild-1"
+     *   FDMS indexes by PHONE serial. Fiscal serial is a FDMS-internal identifier.
+     *
+     * WHY NOT use POST /fiscalization/status?
+     *   That requires deviceID. But deviceID = 0 if DataStore was never written
+     *   (e.g. device linked via web). This approach gets deviceID first.
+     */
     private fun resolveFiscalDevice() {
         viewModelScope.launch {
+            // STEP 1
             val phoneSerial = devicePreferences.getPhoneSerial()
             if (phoneSerial.isNullOrBlank()) return@launch
 
+            // STEP 2
             runCatching { fiscalizationApi.getLinkedDeviceByPhoneSerial(phoneSerial) }
                 .onSuccess { device ->
+                    // STEP 3 — persist to DataStore
                     devicePreferences.saveLinkedDevice(
                         deviceSerial  = device.deviceSerialNo,
                         deviceId      = device.deviceID,
@@ -129,33 +153,69 @@ class DashboardViewModel @Inject constructor(
                         registeredAt  = device.linkedAt ?: ""
                     )
                     val liveStatus = device.fiscalDayStatus ?: ""
-                    if (liveStatus.isNotBlank()) {
-                        devicePreferences.saveFiscalDayStatus(liveStatus)
+                    if (liveStatus.isNotBlank()) devicePreferences.saveFiscalDayStatus(liveStatus)
+
+                    // STEP 4 — save FDMS data to local Room DB
+                    localRepo.saveFromExternal(device)
+
+                    // STEP 5 — fetch full local config (station/banks) and merge into DB
+                    val fiscalSerial = device.deviceSerialNo
+                    if (fiscalSerial.isNotBlank()) {
+                        runCatching { fiscalizationApi.getLocalConfig(fiscalSerial) }
+                            .onSuccess { local ->
+                                localRepo.saveFromLocalConfig(local, device.fiscalDayStatus)
+                            }
+                    }
+
+                    _uiState.value = _uiState.value.copy(
+                        deviceId       = device.deviceID,
+                        deviceSerial   = device.deviceSerialNo,
+                        isFiscalLinked = device.linked,
+                        fiscalStatus   = liveStatus
+                    )
+                }
+                .onFailure {
+                    // FDMS unreachable — try to seed DB from DataStore cache so tables exist
+                    val cachedSerial = devicePreferences.getDeviceSerial()
+                    if (!cachedSerial.isNullOrBlank()) {
+                        runCatching { fiscalizationApi.getLocalConfig(cachedSerial) }
+                            .onSuccess { local -> localRepo.saveFromLocalConfig(local) }
                     }
                 }
+            // On failure: last known values in DataStore remain — no crash, no spinner
         }
     }
-
-    // ─── Shift fetch ──────────────────────────────────────────────────────────
 
     private suspend fun fetchShift(username: String) {
         when (val result = shiftRepository.getShift(username)) {
             is ShiftResult.Success -> {
                 sessionManager.saveShiftId(result.shift.id)
                 _uiState.value = _uiState.value.copy(
-                    shiftData   = result.shift,
-                    isShiftOpen = result.shift.status == "Open"
+                    shiftData     = result.shift,
+                    isShiftOpen   = result.shift.status == "Open",
+                    isInitialized = _uiState.value.isDashboardLoaded
                 )
             }
             is ShiftResult.Error -> _uiState.value = _uiState.value.copy(
-                shiftData   = null,
-                isShiftOpen = false
+                isShiftOpen   = false,
+                isInitialized = _uiState.value.isDashboardLoaded
             )
             else -> {}
         }
     }
 
-    // ─── Dashboard fetch ──────────────────────────────────────────────────────
+    private fun startPolling() {
+        pollingJob = viewModelScope.launch {
+            while (true) {
+                fetchDashboard()
+                val username = _uiState.value.username
+                if (username.isNotBlank()) fetchShift(username)
+                // Fiscal status not polled — fetched once on startup via observeFiscalDevice()
+                // Avoids hitting FDMS every 15s unnecessarily
+                delay(15_000L)
+            }
+        }
+    }
 
     private suspend fun fetchDashboard() {
         _uiState.value = _uiState.value.copy(isLoading = true)
@@ -186,16 +246,17 @@ class DashboardViewModel @Inject constructor(
                         }
                     }
                     _uiState.value = _uiState.value.copy(
-                        isLoading     = false,
-                        errorMessage  = null,
-                        dashboardData = data.copy(
+                        isLoading         = false,
+                        isDashboardLoaded = true,
+                        errorMessage      = null,
+                        dashboardData     = data.copy(
                             totalTransactions    = totalTransactions,
                             revenueByPaymentType = revenueByPaymentType
                         )
                     )
                 }
                 is ApiResult.Error -> _uiState.value = _uiState.value.copy(
-                    isLoading = false, errorMessage = result.exception.message
+                    isLoading = false, isDashboardLoaded = true, errorMessage = result.exception.message
                 )
                 else -> {}
             }
@@ -243,9 +304,10 @@ class DashboardViewModel @Inject constructor(
             }
 
             _uiState.value = _uiState.value.copy(
-                isLoading      = false,
-                errorMessage   = null,
-                supervisorData = SupervisorDashboardData(
+                isLoading         = false,
+                isDashboardLoaded = true,
+                errorMessage      = null,
+                supervisorData    = SupervisorDashboardData(
                     stationId          = stationData.stationId,
                     stationName        = stationData.stationName,
                     totalOpenShifts    = stationData.totalOpenShifts,
@@ -260,30 +322,8 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    // ─── Polling (starts only after isInitialized = true) ────────────────────
-
-    private fun startPolling() {
-        pollingJob?.cancel()
-        pollingJob = viewModelScope.launch {
-            while (true) {
-                delay(15_000L)   // wait first, then refresh — avoids double-fetch on startup
-                fetchDashboard()
-                val username = _uiState.value.username
-                if (username.isNotBlank()) fetchShift(username)
-                resolveFiscalDevice()
-            }
-        }
-    }
-
-    fun refreshDashboard() {
-        viewModelScope.launch {
-            val username = _uiState.value.username
-            fetchDashboard()
-            if (username.isNotBlank()) fetchShift(username)
-        }
-    }
-
-    fun stopPolling() { pollingJob?.cancel() }
+    fun refreshDashboard()  { viewModelScope.launch { fetchDashboard() } }
+    fun stopPolling()        { pollingJob?.cancel() }
 
     fun logout() {
         viewModelScope.launch {

@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.domain.model.ShiftData
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import com.zimparkspos.mobile.navigation.MainScaffold
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
@@ -33,6 +35,14 @@ import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimRedLight
 import com.zimparkspos.mobile.ui.theme.ZimYellow
+
+private fun formatShiftDate(raw: String): String {
+    if (raw.isBlank()) return raw
+    return try {
+        val dt = LocalDateTime.parse(raw.take(19), DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"))
+        dt.format(DateTimeFormatter.ofPattern("yyyy/MM/dd, HH:mm:ss"))
+    } catch (e: Exception) { raw }
+}
 
 @Composable
 fun OperatorDashboardScreen(
@@ -292,7 +302,7 @@ private fun ShiftBannerCard(shift: ShiftData, onCloseShift: () -> Unit) {
                         )
                     }
                 }
-                Text(text = "${shift.type} · Started ${shift.startTime}", fontSize = 12.sp, color = Color.Gray)
+                Text(text = "${shift.type} · Started ${formatShiftDate(shift.startFull)}", fontSize = 12.sp, color = Color.Gray)
             }
             if (shift.status == "Open") {
                 OutlinedButton(

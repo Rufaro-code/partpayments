@@ -50,19 +50,9 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, errorMessage = null)
 
-            val isFiscalizationEnabled = devicePreferences.isFiscalizationEnabled()
-            val phoneSerial            = devicePreferences.getPhoneSerial()
+            // Always returns a String — auto-generates UUID on first launch if none saved
+            val phoneSerial = devicePreferences.getPhoneSerial()
 
-            // ── Block login if phone serial not set ────────────────────────
-            if (phoneSerial.isNullOrBlank()) {
-                _uiState.value = _uiState.value.copy(
-                    isLoading    = false,
-                    errorMessage = "Device not set up. Tap the logo 5× to open Device Settings."
-                )
-                return@launch
-            }
-
-            // ── Login ──────────────────────────────────────────────────────
             when (val result = repository.login(
                 LoginRequest(
                     username     = state.username.trim(),
@@ -74,7 +64,7 @@ class LoginViewModel @Inject constructor(
                     isLoading  = false,
                     navigateTo = NavRoutes.startDestinationForRole(result.role)
                 )
-                is AuthResult.Error   -> _uiState.value = _uiState.value.copy(
+                is AuthResult.Error -> _uiState.value = _uiState.value.copy(
                     isLoading    = false,
                     errorMessage = result.message
                 )

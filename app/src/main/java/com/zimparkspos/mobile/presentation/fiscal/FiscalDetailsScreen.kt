@@ -20,6 +20,21 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.ui.theme.*
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+/**
+ * Formats ISO datetime "2026-04-09T14:20:19.639714" → "2026/04/09, 14:20:19"
+ */
+private fun formatDate(raw: String): String {
+    if (raw.isBlank()) return "—"
+    return try {
+        val dt = LocalDateTime.parse(raw.take(19), DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"))
+        dt.format(DateTimeFormatter.ofPattern("yyyy/MM/dd, HH:mm:ss"))
+    } catch (e: Exception) {
+        raw
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,13 +109,12 @@ fun FiscalDetailsScreen(
 
                     // ── Device ────────────────────────────────────────────
                     FiscalSection("DEVICE") {
-                        FiscalRow("Serial Number",    uiState.deviceSerial)
+                        FiscalRow("Serial Number",    uiState.deviceSerial.ifBlank { "—" })
                         FiscalRow("Virtual Device ID",
                             if (uiState.deviceId > 0) uiState.deviceId.toString() else "—",
                             valueFontSize = 20, valueBold = true)
                         FiscalRow("Tax Payer Name",   uiState.taxpayerName.ifBlank { "—" })
-                        FiscalRow("Registered At",    uiState.linkedAt.ifBlank { "—" })
-                        // FiscalRow("Cert Valid Till", uiState.certValidTill) // commented out for now
+                        FiscalRow("Registered At",    formatDate(uiState.linkedAt))
                     }
 
                     // ── Station ───────────────────────────────────────────

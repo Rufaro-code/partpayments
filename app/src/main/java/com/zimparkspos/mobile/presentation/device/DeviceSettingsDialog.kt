@@ -6,8 +6,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,7 +26,7 @@ import com.zimparkspos.mobile.ui.theme.*
 fun DeviceSettingsDialog(
     onDismiss: () -> Unit,
     onRegisterDevice: () -> Unit,
-    onSaved: () -> Unit = {},          // called after Save — redirects to login
+    onSaved: () -> Unit = {},
     viewModel: DeviceSettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -83,7 +83,7 @@ fun DeviceSettingsDialog(
                             containerColor = if (uiState.isFiscalizationEnabled)
                                 ZimGreenSurface else ZimBackground
                         ),
-                        border = BorderStroke(
+                        border    = BorderStroke(
                             1.dp,
                             if (uiState.isFiscalizationEnabled)
                                 ZimGreen.copy(alpha = 0.3f) else ZimBorder
@@ -116,7 +116,7 @@ fun DeviceSettingsDialog(
                     }
                 }
 
-                // ── Fiscal Device ─────────────────────────────────────────
+                // ── Fiscal Device section ─────────────────────────────────
                 FiscalDeviceSection(
                     phoneSerial            = uiState.phoneSerial,
                     onSerialChange         = viewModel::onPhoneSerialChange,
@@ -125,6 +125,17 @@ fun DeviceSettingsDialog(
                     onRegister             = onRegisterDevice
                 )
 
+                // ── Sync message feedback ─────────────────────────────────
+                uiState.syncMessage?.let { msg ->
+                    val isError = msg.startsWith("Sync failed") || msg.startsWith("Set phone")
+                    Text(
+                        text     = msg,
+                        color    = if (isError) ZimRed else ZimGreen,
+                        fontSize = 12.sp,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
                 HorizontalDivider(color = ZimDivider)
 
                 // ── Action buttons ────────────────────────────────────────
@@ -132,12 +143,40 @@ fun DeviceSettingsDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // SyncFiscal — calls /api/fiscalization/external/device/{phoneSerial}
                     OutlinedButton(
-                        onClick  = { /* TODO: SyncFiscal */ },
+                        onClick  = {
+                            viewModel.clearSyncMessage()
+                            viewModel.syncFiscal()
+                        },
                         modifier = Modifier.weight(1f).height(44.dp),
+                        enabled  = uiState.isFiscalizationEnabled && !uiState.isSyncing,
                         shape    = RoundedCornerShape(8.dp),
-                        border   = BorderStroke(1.dp, ZimBorder)
-                    ) { Text("SyncFiscal", fontSize = 12.sp, color = ZimTextSecondary) }
+                        border   = BorderStroke(
+                            1.dp,
+                            if (uiState.isFiscalizationEnabled) ZimBorder
+                            else ZimBorder.copy(alpha = 0.4f)
+                        )
+                    ) {
+                        if (uiState.isSyncing) {
+                            CircularProgressIndicator(
+                                color       = ZimGreen,
+                                modifier    = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(Icons.Default.Sync, null,
+                                modifier = Modifier.size(14.dp),
+                                tint     = if (uiState.isFiscalizationEnabled)
+                                    ZimTextSecondary else ZimTextHint)
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                "SyncFiscal", fontSize = 12.sp,
+                                color = if (uiState.isFiscalizationEnabled)
+                                    ZimTextSecondary else ZimTextHint
+                            )
+                        }
+                    }
 
                     OutlinedButton(
                         onClick  = onDismiss,
@@ -166,6 +205,8 @@ fun DeviceSettingsDialog(
     }
 }
 
+// ── Fiscal device section ─────────────────────────────────────────────────────
+
 @Composable
 private fun FiscalDeviceSection(
     phoneSerial: String,
@@ -182,23 +223,14 @@ private fun FiscalDeviceSection(
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Default.PhoneAndroid, null,
-                    tint = ZimGreen, modifier = Modifier.size(16.dp))
-                Text("FISCAL DEVICE", color = ZimGreen, fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-            }
-
-            SettingsField("Phone Serial") {
-                SettingsTextField(phoneSerial, onSerialChange, "e.g. DEV01")
-            }
+//            SettingsField("Phone Serial") {
+//                SettingsTextField(phoneSerial, onSerialChange, "e.g. DEV01")
+//            }
 
             if (config.isLinked) {
                 HorizontalDivider(color = ZimDivider)
-                InfoRow("Phone Serial",   config.phoneSerial)
                 InfoRow("Device ID",      config.deviceId.toString())
                 InfoRow("Device Serial",  config.deviceSerial)
                 InfoRow("Cert Valid Till", config.certValidTill)

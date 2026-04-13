@@ -43,13 +43,13 @@ data class DashboardUiState(
     val errorMessage: String? = null,
     val navigateTo: String?   = null,
     // Fiscal drawer widget
-    val fiscalStatus: String    = "",
-    val deviceId: Long          = 0L,
-    val deviceSerial: String    = "",
-    val isFiscalLinked: Boolean = false,
+    val fiscalStatus: String            = "",
+    val deviceId: Long                  = 0L,
+    val deviceSerial: String            = "",
+    val isFiscalLinked: Boolean         = false,
     val isFiscalizationEnabled: Boolean = true,
-    val isInitialized: Boolean = false,
-    val isDashboardLoaded: Boolean = false
+    val isInitialized: Boolean          = false,
+    val isDashboardLoaded: Boolean      = false
 )
 
 @HiltViewModel
@@ -78,21 +78,23 @@ class DashboardViewModel @Inject constructor(
 
     private fun loadUserInfo() {
         viewModelScope.launch {
-            val username = sessionManager.getUsername() ?: ""
+            val username               = sessionManager.getUsername() ?: ""
+            // Read fiscalization flag directly — ensures correct value even if ViewModel reused
+            val fiscalizationEnabled   = devicePreferences.isFiscalizationEnabled()
             _uiState.value = _uiState.value.copy(
-                fullName  = sessionManager.getFullName() ?: "",
-                role      = sessionManager.getRole() ?: "",
-                stationId = sessionManager.getStationId() ?: "",
-                username  = username
+                fullName               = sessionManager.getFullName() ?: "",
+                role                   = sessionManager.getRole()     ?: "",
+                stationId              = sessionManager.getStationId() ?: "",
+                username               = username,
+                isFiscalizationEnabled = fiscalizationEnabled
             )
             fetchShift(username)
         }
     }
 
     /**
-     * Streams DataStore into UI state.
-     * Whenever resolveFiscalDevice() writes to DataStore,
-     * the drawer widget updates automatically.
+     * Streams DataStore into UI state live.
+     * Whenever resolveFiscalDevice() writes to DataStore the drawer updates automatically.
      */
     private fun observeDevicePrefs() {
         viewModelScope.launch {
@@ -109,60 +111,61 @@ class DashboardViewModel @Inject constructor(
     }
 
     /**
-     * THE CORRECT FISCAL RESOLUTION FLOW:
+     * Fiscal resolution flow:
      *
-     * STEP 1 — Read phoneSerial from DataStore.
-     *   The operator enters this manually in Device Settings (5-tap on logo).
-     *   e.g. "DEV01"
-     *   Without this, nothing can proceed.
+     * STEP 1 — getPhoneSerial() — always returns a String.
+     *   Auto-generates a UUID on first launch if nothing saved.
      *
      * STEP 2 — GET /api/fiscalization/external/device/{phoneSerial}
-     *   Backend proxies this to FDMS: GET /api/mobile/fiscal/device/DEV01
-     *   FDMS looks up the device linked to phone serial "DEV01" and returns:
-     *     { deviceID: 33937, deviceSerialNo: "parkswild-1",
-     *       fiscalDayStatus: "OPENED", linked: true }
-     *   This is the ONLY way to get live fiscal status.
+     *   Backend proxies to FDMS. Returns live fiscalDayStatus + deviceID + deviceSerialNo.
      *
-     * STEP 3 — Save to DataStore.
-     *   observeDevicePrefs() picks this up and updates the drawer widget.
+     * STEP 3 — Save to DataStore (preserving existing station/banks data).
+     *   observeDevicePrefs() picks this up → drawer widget updates.
      *
-     * WHY NOT use fiscal serial for the FDMS call?
-     *   The FDMS error proved it: "No device link found for phone: parkswild-1"
-     *   FDMS indexes by PHONE serial. Fiscal serial is a FDMS-internal identifier.
+     * STEP 4 — Save FDMS response to Room DB.
      *
-     * WHY NOT use POST /fiscalization/status?
-     *   That requires deviceID. But deviceID = 0 if DataStore was never written
-     *   (e.g. device linked via web). This approach gets deviceID first.
+     * STEP 5 — GET /api/fiscalization/config/{fiscalSerial}
+     *   Gets station + banks from backend DB. Merges into Room row.
+     *
+     * On failure: cached DataStore values remain — no crash, no spinner.
      */
     private fun resolveFiscalDevice() {
         viewModelScope.launch {
-            // STEP 1
+            // STEP 1 — always returns non-blank (UUID auto-generated if needed)
             val phoneSerial = devicePreferences.getPhoneSerial()
-            if (phoneSerial.isNullOrBlank()) return@launch
 
             // STEP 2
             runCatching { fiscalizationApi.getLinkedDeviceByPhoneSerial(phoneSerial) }
                 .onSuccess { device ->
-                    // STEP 3 — persist to DataStore
+                    // STEP 3 — preserve existing station data, only update FDMS fields
                     devicePreferences.saveLinkedDevice(
                         deviceSerial  = device.deviceSerialNo,
                         deviceId      = device.deviceID,
-                        stationId     = "",
-                        stationName   = "",
+                        stationId     = devicePreferences.getStationId()   ?: "",
+                        stationName   = devicePreferences.getStationName() ?: "",
                         certValidTill = device.certValidTill ?: "",
-                        registeredAt  = device.linkedAt ?: ""
+                        registeredAt  = device.linkedAt     ?: ""
                     )
                     val liveStatus = device.fiscalDayStatus ?: ""
                     if (liveStatus.isNotBlank()) devicePreferences.saveFiscalDayStatus(liveStatus)
 
-                    // STEP 4 — save FDMS data to local Room DB
+                    // STEP 4 — save FDMS data to Room DB
                     localRepo.saveFromExternal(device)
 
-                    // STEP 5 — fetch full local config (station/banks) and merge into DB
+                    // STEP 5 — fetch station/banks from backend and merge
                     val fiscalSerial = device.deviceSerialNo
                     if (fiscalSerial.isNotBlank()) {
                         runCatching { fiscalizationApi.getLocalConfig(fiscalSerial) }
                             .onSuccess { local ->
+                                // Update station in DataStore from local config
+                                devicePreferences.saveLinkedDevice(
+                                    deviceSerial  = device.deviceSerialNo,
+                                    deviceId      = device.deviceID,
+                                    stationId     = local.station?.id   ?: devicePreferences.getStationId()   ?: "",
+                                    stationName   = local.station?.name ?: devicePreferences.getStationName() ?: "",
+                                    certValidTill = device.certValidTill ?: "",
+                                    registeredAt  = device.linkedAt     ?: ""
+                                )
                                 localRepo.saveFromLocalConfig(local, device.fiscalDayStatus)
                             }
                     }
@@ -175,14 +178,13 @@ class DashboardViewModel @Inject constructor(
                     )
                 }
                 .onFailure {
-                    // FDMS unreachable — try to seed DB from DataStore cache so tables exist
+                    // FDMS unreachable — fall back to cached local config
                     val cachedSerial = devicePreferences.getDeviceSerial()
                     if (!cachedSerial.isNullOrBlank()) {
                         runCatching { fiscalizationApi.getLocalConfig(cachedSerial) }
                             .onSuccess { local -> localRepo.saveFromLocalConfig(local) }
                     }
                 }
-            // On failure: last known values in DataStore remain — no crash, no spinner
         }
     }
 
@@ -210,8 +212,6 @@ class DashboardViewModel @Inject constructor(
                 fetchDashboard()
                 val username = _uiState.value.username
                 if (username.isNotBlank()) fetchShift(username)
-                // Fiscal status not polled — fetched once on startup via observeFiscalDevice()
-                // Avoids hitting FDMS every 15s unnecessarily
                 delay(15_000L)
             }
         }

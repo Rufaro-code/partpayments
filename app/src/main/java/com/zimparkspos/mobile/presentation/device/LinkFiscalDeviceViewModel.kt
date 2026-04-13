@@ -45,6 +45,7 @@ class LinkFiscalDeviceViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
 
+            // Phone serial auto-populated from Device Settings — read-only on this screen
             val phoneSerial = devicePreferences.getPhoneSerial() ?: ""
 
             val devicesDeferred = async {
@@ -55,16 +56,12 @@ class LinkFiscalDeviceViewModel @Inject constructor(
             }
 
             _uiState.value = _uiState.value.copy(
-                phoneSerial    = phoneSerial,
+                phoneSerial      = phoneSerial,
                 availableDevices = devicesDeferred.await(),
-                stations       = stationsDeferred.await(),
-                isLoading      = false
+                stations         = stationsDeferred.await(),
+                isLoading        = false
             )
         }
-    }
-
-    fun onPhoneSerialChange(value: String) {
-        _uiState.value = _uiState.value.copy(phoneSerial = value, errorMessage = null)
     }
 
     fun onDeviceSelected(device: ExternalFiscalDeviceResponse) {
@@ -78,10 +75,12 @@ class LinkFiscalDeviceViewModel @Inject constructor(
     fun linkDevice() {
         val state = _uiState.value
         if (state.phoneSerial.isBlank()) {
-            _uiState.value = state.copy(errorMessage = "Please enter the phone serial (IMEI) above.")
+            _uiState.value = state.copy(
+                errorMessage = "Phone serial not set. Tap logo 5× on login screen → Device Settings."
+            )
             return
         }
-        val device  = state.selectedDevice  ?: run {
+        val device  = state.selectedDevice ?: run {
             _uiState.value = state.copy(errorMessage = "Please select a fiscal device.")
             return
         }
@@ -92,8 +91,6 @@ class LinkFiscalDeviceViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.value = state.copy(isLinking = true, errorMessage = null)
-            // Persist phone serial so LoginViewModel can read it even if linking fails
-            devicePreferences.savePhoneSerial(state.phoneSerial)
             runCatching {
                 api.linkDevice(
                     request   = LinkDeviceRequest(device.deviceID, state.phoneSerial),
@@ -110,7 +107,6 @@ class LinkFiscalDeviceViewModel @Inject constructor(
                     certValidTill = result.certValidTill ?: "",
                     registeredAt  = now
                 )
-                // Save fiscal day status so the drawer widget shows it immediately
                 devicePreferences.saveFiscalDayStatus(result.fiscalDayStatus ?: "")
                 _uiState.value = _uiState.value.copy(isLinking = false, isLinked = true)
             }.onFailure { e ->

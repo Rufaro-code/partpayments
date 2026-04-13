@@ -27,6 +27,10 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
+import coil.request.ImageRequest
+import com.zimparkspos.mobile.R
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.presentation.device.DeviceSettingsDialog
 import com.zimparkspos.mobile.presentation.device.PinEntryDialog
@@ -115,7 +119,9 @@ fun LoginScreen(
 
             // Logo — tap 5 times to open Device Settings
             AsyncImage(
-                model = "https://www.zimparks.org.zw/media/2020/04/ZimParks_Logo.png",
+                model = ImageRequest.Builder(LocalContext.current).data("https://www.zimparks.org.zw/media/2020/04/ZimParks_Logo.png").crossfade(true).build(),
+                placeholder = painterResource(R.drawable.ic_launcher_foreground),
+                error       = painterResource(R.drawable.ic_launcher_foreground),
                 contentDescription = "ZimParks Logo",
                 modifier = Modifier
                     .size(120.dp)

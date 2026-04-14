@@ -53,7 +53,7 @@ fun SupervisorDashboardScreen(
         deviceId               = uiState.deviceId,
         deviceSerial           = uiState.deviceSerial,
         isFiscalLinked         = uiState.isFiscalLinked,
-        isFiscalizationEnabled = uiState.isFiscalizationEnabled,
+        isFiscalizationEnabled = false,
         onLogout               = viewModel::logout
     ) {
         if (uiState.isLoading && uiState.supervisorData == null) {

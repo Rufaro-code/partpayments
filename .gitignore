@@ -32,4 +32,9 @@ gradle.properties
 *.rar
 hs_err_pid*
 replay_pid*
-.kotlin/
+.kotlin/logs/
+*.log
+*.gz
+logs/
+*.log
+*.gz

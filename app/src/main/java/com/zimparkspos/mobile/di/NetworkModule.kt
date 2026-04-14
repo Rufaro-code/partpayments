@@ -5,6 +5,7 @@ import com.zimparkspos.mobile.core.network.AuthInterceptor
 import com.zimparkspos.mobile.core.network.SessionExpiredInterceptor
 import com.zimparkspos.mobile.data.remote.api.AuthApiService
 import com.zimparkspos.mobile.data.remote.api.BankApiService
+import com.zimparkspos.mobile.data.remote.api.QuotationApiService
 import com.zimparkspos.mobile.data.remote.api.CreditNoteApiService
 import com.zimparkspos.mobile.data.remote.api.CurrencyApiService
 import com.zimparkspos.mobile.data.remote.api.CustomerApiService
@@ -111,4 +112,8 @@ object NetworkModule {
     @Provides @Singleton
     fun provideDeviceApiService(retrofit: Retrofit): DeviceApiService =
         retrofit.create(DeviceApiService::class.java)
+
+    @Provides @Singleton
+    fun provideQuotationApiService(retrofit: Retrofit): QuotationApiService =
+        retrofit.create(QuotationApiService::class.java)
 }

@@ -55,6 +55,10 @@ object NavRoutes {
     fun userPermissions(operatorId: String) = "user_permissions/$operatorId"
     fun editProduct(code: String) = "edit_product/$code"
 
+    const val QUOTATIONS             = "quotations"
+    const val SUPERVISOR_QUOTATIONS  = "supervisor_quotations"
+    const val CREATE_QUOTATION       = "create_quotation"
+
     fun startDestinationForRole(role: String): String = when (role.uppercase()) {
         "OPERATOR"              -> OPERATOR_DASHBOARD
         "SUPERVISOR", "ADMIN"   -> SUPERVISOR_DASHBOARD

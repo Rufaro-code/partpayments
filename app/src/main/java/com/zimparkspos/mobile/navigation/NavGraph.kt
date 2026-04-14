@@ -24,6 +24,9 @@ import com.zimparkspos.mobile.presentation.shared.creditnote.CreditNoteScreen
 import com.zimparkspos.mobile.presentation.supervisor.dashboard.SupervisorDashboardScreen
 import com.zimparkspos.mobile.presentation.supervisor.settings.SettingsScreen
 import com.zimparkspos.mobile.presentation.supervisor.settings.banks.ManageBanksScreen
+import com.zimparkspos.mobile.presentation.operator.quotation.QuotationsScreen
+import com.zimparkspos.mobile.presentation.supervisor.quotation.SupervisorQuotationsScreen
+import com.zimparkspos.mobile.presentation.supervisor.quotation.CreateQuotationScreen
 import com.zimparkspos.mobile.presentation.supervisor.settings.products.ManageProductsScreen
 import com.zimparkspos.mobile.presentation.supervisor.settings.products.ProductFormScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.OpenShiftScreen
@@ -148,6 +151,15 @@ fun NavGraph(
         composable(NavRoutes.EDIT_PRODUCT) { backStackEntry ->
             val productCode = backStackEntry.arguments?.getString("productCode")
             ProductFormScreen(navController, productCode = productCode)
+        }
+        composable(NavRoutes.QUOTATIONS) {
+            QuotationsScreen(navController = navController)
+        }
+        composable(NavRoutes.SUPERVISOR_QUOTATIONS) {
+            SupervisorQuotationsScreen(navController = navController)
+        }
+        composable(NavRoutes.CREATE_QUOTATION) {
+            CreateQuotationScreen(navController = navController)
         }
     }
 }

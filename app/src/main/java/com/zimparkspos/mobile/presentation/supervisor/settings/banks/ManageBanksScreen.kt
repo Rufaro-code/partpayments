@@ -114,7 +114,7 @@ fun ManageBanksScreen(
                     }
                     items(
                         items = uiState.filteredLinkedBanks,
-                        key = { bank -> "linked_${uiState.filteredLinkedBanks.indexOf(bank)}_${bank.code}" }
+                        key = { bank -> "linked_${uiState.filteredLinkedBanks.indexOf(bank)}" }
                     ) { bank ->
                         BankRow(
                             bank = bank,
@@ -133,7 +133,7 @@ fun ManageBanksScreen(
                     }
                     items(
                         items = uiState.filteredAvailableBanks,
-                        key = { bank -> "available_${uiState.filteredAvailableBanks.indexOf(bank)}_${bank.code}" }
+                        key = { bank -> "available_${uiState.filteredAvailableBanks.indexOf(bank)}" }
                     ) { bank ->
                         BankRow(
                             bank = bank,

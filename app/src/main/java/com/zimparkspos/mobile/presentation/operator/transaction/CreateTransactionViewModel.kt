@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.core.utils.ApiResult
 import com.zimparkspos.mobile.data.remote.dto.*
+import com.zimparkspos.mobile.data.remote.dto.QuotationDto
 import com.zimparkspos.mobile.data.repository.*
 import com.zimparkspos.mobile.domain.model.CartItem
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -80,6 +81,13 @@ data class CreateTransactionUiState(
     val entryTicketCount: Int = 0,
     val isLoadingEntryTickets: Boolean = false,
 
+    // Quotations
+    val quotations: List<QuotationDto> = emptyList(),
+    val filteredQuotations: List<QuotationDto> = emptyList(),
+    val quotationSearch: String = "",
+    val isLoadingQuotations: Boolean = false,
+    val productTabIndex: Int = 0,  // 0 = Products, 1 = Quotations
+
     // Navigation / async state
     val currentStep: Int = 0,
     val isLoading: Boolean = false,
@@ -96,7 +104,8 @@ class CreateTransactionViewModel @Inject constructor(
     private val vatRepository: VatRepository,
     private val transactionRepository: TransactionRepository,
     private val currencyRepository: CurrencyRepository,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val quotationRepository: QuotationRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CreateTransactionUiState())
@@ -107,6 +116,7 @@ class CreateTransactionViewModel @Inject constructor(
         loadCustomers()
         loadVat()
         loadCurrencies()
+        loadQuotations()
     }
 
     // ─── Products ─────────────────────────────────────────────────────────────
@@ -237,6 +247,54 @@ class CreateTransactionViewModel @Inject constructor(
                 else it
             }
         )
+    }
+
+    // ─── Quotations ──────────────────────────────────────────────────────────
+
+    fun loadQuotations() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoadingQuotations = true)
+            when (val result = quotationRepository.getAll("ACTIVE")) {
+                is ApiResult.Success -> _uiState.value = _uiState.value.copy(
+                    quotations = result.data,
+                    filteredQuotations = result.data,
+                    isLoadingQuotations = false
+                )
+                else -> _uiState.value = _uiState.value.copy(isLoadingQuotations = false)
+            }
+        }
+    }
+
+    fun onQuotationSearch(query: String) {
+        val filtered = if (query.isBlank()) _uiState.value.quotations
+        else _uiState.value.quotations.filter {
+            it.ref.contains(query, ignoreCase = true) ||
+                    it.customerName?.contains(query, ignoreCase = true) == true
+        }
+        _uiState.value = _uiState.value.copy(
+            quotationSearch = query, filteredQuotations = filtered
+        )
+    }
+
+    fun onProductTabChange(index: Int) {
+        _uiState.value = _uiState.value.copy(productTabIndex = index)
+    }
+
+    fun loadQuotationToCart(quotation: QuotationDto) {
+        val cartItems = quotation.items.map { item ->
+            CartItem(
+                productCode = item.productCode ?: "MISC",
+                description = item.descr,
+                unitPrice   = item.unitPrice.toDouble(),
+                quantity    = item.quantity,
+                numberOfDays = 1,
+                isDaily     = false,
+                isEntry     = false,
+                totalPrice  = item.totalPrice.toDouble()
+            )
+        }
+        _uiState.value = _uiState.value.copy(cartItems = cartItems)
+        goToStep(1)
     }
 
     // ─── Customers ────────────────────────────────────────────────────────────

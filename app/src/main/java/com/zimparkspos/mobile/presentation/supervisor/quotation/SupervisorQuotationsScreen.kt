@@ -1,0 +1,269 @@
+package com.zimparkspos.mobile.presentation.supervisor.quotation
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavController
+import com.zimparkspos.mobile.data.remote.dto.QuotationDto
+import com.zimparkspos.mobile.navigation.NavRoutes
+import com.zimparkspos.mobile.presentation.operator.quotation.QuotationsViewModel
+import com.zimparkspos.mobile.ui.theme.*
+import java.math.BigDecimal
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SupervisorQuotationsScreen(
+    navController: NavController,
+    viewModel: QuotationsViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    // Status counts from live data
+    val totalCount     = uiState.quotations.size
+    val activeCount    = uiState.quotations.count { it.status == "ACTIVE" }
+    val convertedCount = uiState.quotations.count { it.status == "CONVERTED" }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Quotations", fontWeight = FontWeight.Bold, color = ZimYellow) },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = ZimYellow)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = viewModel::load) {
+                        Icon(Icons.Default.Refresh, null, tint = ZimYellow)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = ZimGreen)
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick        = { navController.navigate(NavRoutes.CREATE_QUOTATION) },
+                containerColor = ZimGreen,
+                contentColor   = Color.White
+            ) {
+                Icon(Icons.Default.Add, "Create Quotation")
+            }
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ZimBackground)
+                .padding(padding)
+        ) {
+            // ── Status summary row ────────────────────────────────────────────
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SummaryTile(
+                    modifier = Modifier.weight(1f),
+                    value    = "$totalCount",
+                    label    = "Total",
+                    color    = Color(0xFF1565C0),
+                    selected = uiState.statusFilter == null,
+                    onClick  = { viewModel.filterByStatus(null) }
+                )
+                SummaryTile(
+                    modifier = Modifier.weight(1f),
+                    value    = "$activeCount",
+                    label    = "Active",
+                    color    = ZimGreen,
+                    selected = uiState.statusFilter == "ACTIVE",
+                    onClick  = { viewModel.filterByStatus("ACTIVE") }
+                )
+                SummaryTile(
+                    modifier = Modifier.weight(1f),
+                    value    = "$convertedCount",
+                    label    = "Converted",
+                    color    = Color(0xFF6A1B9A),
+                    selected = uiState.statusFilter == "CONVERTED",
+                    onClick  = { viewModel.filterByStatus("CONVERTED") }
+                )
+            }
+
+            // ── Search ────────────────────────────────────────────────────────
+            OutlinedTextField(
+                value         = uiState.searchQuery,
+                onValueChange = viewModel::onSearch,
+                placeholder   = { Text("Ref or customer...", color = ZimTextHint, fontSize = 13.sp) },
+                leadingIcon   = { Icon(Icons.Default.Search, null, tint = ZimTextSecondary) },
+                trailingIcon  = {
+                    if (uiState.searchQuery.isNotBlank()) {
+                        IconButton(onClick = { viewModel.onSearch("") }) {
+                            Icon(Icons.Default.Clear, null, tint = ZimTextSecondary)
+                        }
+                    }
+                },
+                modifier   = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 8.dp),
+                singleLine = true,
+                shape      = RoundedCornerShape(10.dp),
+                colors     = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor   = ZimGreen,
+                    unfocusedBorderColor = ZimBorder
+                )
+            )
+
+            // ── List ──────────────────────────────────────────────────────────
+            when {
+                uiState.isLoading -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = ZimGreen)
+                    }
+                }
+                uiState.error != null -> {
+                    Box(Modifier.fillMaxSize().padding(24.dp),
+                        contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(uiState.error!!, color = ZimRed, fontSize = 13.sp)
+                            Button(onClick = viewModel::load,
+                                colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)) {
+                                Text("Retry")
+                            }
+                        }
+                    }
+                }
+                uiState.filtered.isEmpty() -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(Icons.Default.Receipt, null,
+                                tint = ZimTextHint, modifier = Modifier.size(48.dp))
+                            Text("No quotations found", color = ZimTextSecondary)
+                            if (uiState.quotations.isEmpty()) {
+                                Button(
+                                    onClick = { navController.navigate(NavRoutes.CREATE_QUOTATION) },
+                                    colors  = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+                                ) { Text("Create First Quotation") }
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    LazyColumn(
+                        contentPadding = PaddingValues(
+                            start = 16.dp, end = 16.dp, bottom = 80.dp, top = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(items = uiState.filtered, key = { it.ref }) { quotation ->
+                            QuotationCard(quotation)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryTile(
+    modifier: Modifier,
+    value: String,
+    label: String,
+    color: Color,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier  = modifier.clickable(onClick = onClick),
+        shape     = RoundedCornerShape(10.dp),
+        colors    = CardDefaults.cardColors(
+            containerColor = if (selected) color else color.copy(alpha = 0.08f)
+        ),
+        elevation = CardDefaults.cardElevation(if (selected) 4.dp else 0.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                color = if (selected) Color.White else color)
+            Text(label, fontSize = 11.sp,
+                color = if (selected) Color.White.copy(alpha = 0.85f) else color)
+        }
+    }
+}
+
+@Composable
+private fun QuotationCard(quotation: QuotationDto) {
+    Card(
+        modifier  = Modifier.fillMaxWidth(),
+        shape     = RoundedCornerShape(12.dp),
+        colors    = CardDefaults.cardColors(containerColor = ZimSurface),
+        elevation = CardDefaults.cardElevation(2.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(quotation.ref, fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp, color = ZimGreen)
+                Text(quotation.customerName ?: "Walk-in",
+                    fontSize = 13.sp, color = ZimTextPrimary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!quotation.quotationDate.isNullOrBlank())
+                        Text(quotation.quotationDate!!, fontSize = 11.sp, color = ZimTextHint)
+                    if (!quotation.expiryDate.isNullOrBlank())
+                        Text("Exp: ${quotation.expiryDate}", fontSize = 11.sp, color = ZimTextHint)
+                }
+            }
+            Column(horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("USD ${quotation.amount ?: BigDecimal.ZERO}",
+                    fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimTextPrimary)
+                Text("${quotation.items.size} item${if (quotation.items.size != 1) "s" else ""}",
+                    fontSize = 11.sp, color = ZimTextSecondary)
+                StatusBadge(quotation.status)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusBadge(status: String) {
+    val (color, label) = when (status.uppercase()) {
+        "ACTIVE"    -> Pair(ZimGreen, "Active")
+        "EXPIRED"   -> Pair(ZimRed, "Expired")
+        "CONVERTED" -> Pair(Color(0xFF6A1B9A), "Converted")
+        else        -> Pair(ZimTextSecondary, status)
+    }
+    Box(modifier = Modifier
+        .clip(RoundedCornerShape(20.dp))
+        .background(color.copy(alpha = 0.12f))
+        .padding(horizontal = 8.dp, vertical = 3.dp)
+    ) {
+        Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color)
+    }
+}

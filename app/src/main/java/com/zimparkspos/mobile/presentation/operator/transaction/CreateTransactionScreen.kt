@@ -34,6 +34,7 @@ import com.zimparkspos.mobile.data.remote.dto.CurrencyResponse
 import com.zimparkspos.mobile.data.remote.dto.ProductResponse
 import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
 import com.zimparkspos.mobile.data.remote.dto.VatResponse
+import com.zimparkspos.mobile.data.remote.dto.QuotationDto
 import com.zimparkspos.mobile.domain.model.CartItem
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
@@ -162,48 +163,112 @@ fun StepIndicator(currentStep: Int) {
 
 // ─── Step 1: Product Selection ────────────────────────────────────────────────
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionViewModel) {
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp)
-                .padding(bottom = if (uiState.cartItems.isNotEmpty()) 72.dp else 0.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(bottom = if (uiState.cartItems.isNotEmpty()) 72.dp else 0.dp)
         ) {
-            OutlinedTextField(
-                value = uiState.productSearch,
-                onValueChange = viewModel::onProductSearch,
-                label = { Text("Search products...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (uiState.productSearch.isNotBlank()) {
-                        IconButton(onClick = { viewModel.onProductSearch("") }) {
-                            Icon(Icons.Default.Clear, contentDescription = null)
+            // ── Tabs: Products | Quotations ───────────────────────────────────
+            TabRow(
+                selectedTabIndex = uiState.productTabIndex,
+                containerColor   = Color.White,
+                contentColor     = ZimGreen
+            ) {
+                Tab(
+                    selected = uiState.productTabIndex == 0,
+                    onClick  = { viewModel.onProductTabChange(0) },
+                    text     = { Text("Products", fontWeight = if (uiState.productTabIndex == 0) FontWeight.Bold else FontWeight.Normal) }
+                )
+                Tab(
+                    selected = uiState.productTabIndex == 1,
+                    onClick  = { viewModel.onProductTabChange(1); viewModel.loadQuotations() },
+                    text     = { Text("Quotations", fontWeight = if (uiState.productTabIndex == 1) FontWeight.Bold else FontWeight.Normal) }
+                )
+            }
+
+            when (uiState.productTabIndex) {
+                // ── Products tab ──────────────────────────────────────────────
+                0 -> Column(
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = uiState.productSearch,
+                        onValueChange = viewModel::onProductSearch,
+                        label = { Text("Search products...") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (uiState.productSearch.isNotBlank()) {
+                                IconButton(onClick = { viewModel.onProductSearch("") }) {
+                                    Icon(Icons.Default.Clear, contentDescription = null)
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    when {
+                        uiState.isLoadingProducts -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = ZimGreen)
+                        }
+                        uiState.filteredProducts.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("No products found", color = Color.Gray)
+                        }
+                        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(uiState.filteredProducts) { product ->
+                                val cartItem = uiState.cartItems.find { it.productCode == product.id.code }
+                                ProductCard(
+                                    product = product,
+                                    quantity = cartItem?.quantity ?: 0,
+                                    onClick = { viewModel.onProductPlusTapped(product) },
+                                    onDecrement = { viewModel.addProductDirectly(product, (cartItem?.quantity ?: 1) - 1) }
+                                )
+                            }
                         }
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = RoundedCornerShape(8.dp)
-            )
-            when {
-                uiState.isLoadingProducts -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = ZimGreen)
                 }
-                uiState.filteredProducts.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No products found", color = Color.Gray)
-                }
-                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(uiState.filteredProducts) { product ->
-                        val cartItem = uiState.cartItems.find { it.productCode == product.id.code }
-                        ProductCard(
-                            product = product,
-                            quantity = cartItem?.quantity ?: 0,
-                            onClick = { viewModel.onProductPlusTapped(product) },
-                            onDecrement = { viewModel.addProductDirectly(product, (cartItem?.quantity ?: 1) - 1) }
-                        )
+
+                // ── Quotations tab ────────────────────────────────────────────
+                1 -> Column(
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = uiState.quotationSearch,
+                        onValueChange = viewModel::onQuotationSearch,
+                        label = { Text("Search ref or customer...") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (uiState.quotationSearch.isNotBlank()) {
+                                IconButton(onClick = { viewModel.onQuotationSearch("") }) {
+                                    Icon(Icons.Default.Clear, contentDescription = null)
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    when {
+                        uiState.isLoadingQuotations -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = ZimGreen)
+                        }
+                        uiState.filteredQuotations.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("No active quotations found", color = Color.Gray)
+                        }
+                        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(items = uiState.filteredQuotations, key = { it.ref }) { quotation ->
+                                QuotationSelectCard(
+                                    quotation = quotation,
+                                    onLoad    = { viewModel.loadQuotationToCart(quotation) }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -219,6 +284,38 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
                 Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("View Cart (${uiState.cartItems.size} products) · USD ${String.format("%.2f", viewModel.cartTotal)}", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+fun QuotationSelectCard(quotation: QuotationDto, onLoad: () -> Unit) {
+    Card(
+        modifier  = Modifier.fillMaxWidth(),
+        shape     = RoundedCornerShape(10.dp),
+        elevation = CardDefaults.cardElevation(2.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(quotation.ref, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
+                Text(quotation.customerName ?: "Walk-in", fontSize = 12.sp, color = Color.Gray)
+                Text("${quotation.items.size} items · USD ${quotation.amount ?: 0}",
+                    fontSize = 11.sp, color = Color.Gray)
+                if (!quotation.expiryDate.isNullOrBlank()) {
+                    Text("Expires: ${quotation.expiryDate}", fontSize = 11.sp, color = Color.Gray)
+                }
+            }
+            Button(
+                onClick = onLoad,
+                shape  = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+            ) {
+                Text("Load", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
     }

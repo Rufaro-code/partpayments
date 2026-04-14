@@ -64,6 +64,7 @@ class ProductFormViewModel @Inject constructor(
                 selectedCategory     = product?.category?.description ?: "",
                 selectedCategoryCode = product?.category?.code ?: "",
                 isEntryProduct       = product?.entryProduct ?: false,
+                hsCode                = product?.hsCode ?: "",
                 isLoading            = false,
                 errorMessage         = if (productCode != null && product == null)
                     "Product not found." else null

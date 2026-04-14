@@ -6,6 +6,7 @@ import com.zimparkspos.mobile.core.device.DevicePreferences
 import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.core.utils.ApiResult
 import com.google.gson.Gson
+import com.zimparkspos.mobile.core.device.DeviceMonitorManager
 import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
 import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
 import com.zimparkspos.mobile.data.repository.DashboardRepository
@@ -63,7 +64,8 @@ class DashboardViewModel @Inject constructor(
     private val logoutUseCase: LogoutUseCase,
     private val devicePreferences: DevicePreferences,
     private val fiscalizationApi: FiscalizationApiService,
-    private val localRepo: FiscalDeviceLocalRepository
+    private val localRepo: FiscalDeviceLocalRepository,
+    private val deviceMonitor: DeviceMonitorManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
@@ -76,6 +78,7 @@ class DashboardViewModel @Inject constructor(
         startPolling()
         observeDevicePrefs()
         resolveFiscalDevice()
+        deviceMonitor.start()  // begin 30s heartbeat pings to /api/devices/{serial}/ping
     }
 
     private fun loadUserInfo() {
@@ -329,6 +332,7 @@ class DashboardViewModel @Inject constructor(
 
     fun logout() {
         viewModelScope.launch {
+            deviceMonitor.stop()
             logoutUseCase()
             _uiState.value = _uiState.value.copy(navigateTo = "login")
         }
@@ -336,5 +340,5 @@ class DashboardViewModel @Inject constructor(
 
     fun onNavigationHandled() { _uiState.value = _uiState.value.copy(navigateTo = null) }
 
-    override fun onCleared() { super.onCleared(); stopPolling() }
+    override fun onCleared() { super.onCleared(); stopPolling(); deviceMonitor.stop() }
 }

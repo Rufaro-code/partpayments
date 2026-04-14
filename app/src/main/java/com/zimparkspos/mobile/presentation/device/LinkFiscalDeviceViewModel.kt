@@ -8,6 +8,7 @@ import com.zimparkspos.mobile.data.remote.dto.ExternalFiscalDeviceResponse
 import com.zimparkspos.mobile.data.remote.dto.LinkDeviceRequest
 import com.zimparkspos.mobile.data.remote.dto.StationSimpleResponse
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,11 +43,11 @@ class LinkFiscalDeviceViewModel @Inject constructor(
     }
 
     private fun loadInitialData() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
 
-            // Phone serial auto-populated from Device Settings — read-only on this screen
-            val phoneSerial = devicePreferences.getPhoneSerial() ?: ""
+            // getPhoneSerial() always returns non-blank String — auto-generates UUID if needed
+            val phoneSerial = devicePreferences.getPhoneSerial()
 
             val devicesDeferred = async {
                 runCatching { api.getAvailableDevices() }.getOrElse { emptyList() }
@@ -89,7 +90,7 @@ class LinkFiscalDeviceViewModel @Inject constructor(
             return
         }
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             _uiState.value = state.copy(isLinking = true, errorMessage = null)
             runCatching {
                 api.linkDevice(

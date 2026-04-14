@@ -3,7 +3,6 @@ package com.zimparkspos.mobile.di
 import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import com.zimparkspos.mobile.BuildConfig
 import com.zimparkspos.mobile.data.local.AppDatabase
 import com.zimparkspos.mobile.data.local.dao.FiscalDeviceDao
 import dagger.Module
@@ -23,7 +22,7 @@ object DatabaseModule {
         Room.databaseBuilder(
             context,
             AppDatabase::class.java,
-            BuildConfig.DB_NAME
+            "zimparks_fiscal.db"
         )
             .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
             .build()

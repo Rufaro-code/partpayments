@@ -2,7 +2,6 @@ package com.zimparkspos.mobile.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
-import com.zimparkspos.mobile.BuildConfig
 import com.zimparkspos.mobile.data.local.dao.FiscalDeviceDao
 import com.zimparkspos.mobile.data.local.entity.FiscalDeviceEntity
 

@@ -61,7 +61,7 @@ class FiscalDetailsViewModel @Inject constructor(
             if (phoneSerial.isNullOrBlank()) {
                 _uiState.value = FiscalDetailsUiState(
                     isLoading = false,
-                    error     = "No device set up. Tap the logo 5× on the login screen."
+                    error     = "This device has not been registered for fiscalization. Please contact your administrator to complete the device setup before logging in."
                 )
                 return@launch
             }

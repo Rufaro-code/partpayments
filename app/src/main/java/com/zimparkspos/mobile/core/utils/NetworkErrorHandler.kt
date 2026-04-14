@@ -5,6 +5,8 @@ import retrofit2.Response
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Singleton
 
 @Singleton
@@ -15,7 +17,7 @@ class NetworkErrorHandler @Inject constructor() {
     )
 
     suspend fun <T> safeApiCall(apiCall: suspend () -> Response<T>): ApiResult<T> {
-        return try {
+        return withContext(Dispatchers.IO) { try {
             val response = apiCall()
             when {
                 response.isSuccessful -> {
@@ -53,6 +55,6 @@ class NetworkErrorHandler @Inject constructor() {
             ApiResult.Error(ApiException.TimeoutException())
         } catch (e: Exception) {
             ApiResult.Error(ApiException.UnknownException())
-        }
+        } }
     }
 }

@@ -27,6 +27,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import javax.inject.Inject
 
 data class DashboardUiState(
@@ -77,7 +79,7 @@ class DashboardViewModel @Inject constructor(
     }
 
     private fun loadUserInfo() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val username               = sessionManager.getUsername() ?: ""
             // Read fiscalization flag directly — ensures correct value even if ViewModel reused
             val fiscalizationEnabled   = devicePreferences.isFiscalizationEnabled()
@@ -97,7 +99,7 @@ class DashboardViewModel @Inject constructor(
      * Whenever resolveFiscalDevice() writes to DataStore the drawer updates automatically.
      */
     private fun observeDevicePrefs() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             devicePreferences.deviceConfigFlow.collect { config ->
                 _uiState.value = _uiState.value.copy(
                     fiscalStatus           = config.fiscalDayStatus,
@@ -130,7 +132,7 @@ class DashboardViewModel @Inject constructor(
      * On failure: cached DataStore values remain — no crash, no spinner.
      */
     private fun resolveFiscalDevice() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             // STEP 1 — always returns non-blank (UUID auto-generated if needed)
             val phoneSerial = devicePreferences.getPhoneSerial()
 
@@ -217,7 +219,7 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    private suspend fun fetchDashboard() {
+    private suspend fun fetchDashboard() = withContext(Dispatchers.IO) {
         _uiState.value = _uiState.value.copy(isLoading = true)
         val role = sessionManager.getRole() ?: ""
 
@@ -273,7 +275,7 @@ class DashboardViewModel @Inject constructor(
                     errorMessage = (stationResult as? ApiResult.Error)?.exception?.message
                         ?: "Could not load supervisor dashboard."
                 )
-                return
+                return@withContext
             }
             val stationData  = stationResult.data
             val activeShifts = shiftRepository.getActiveShifts()

@@ -1,4 +1,4 @@
-package com.zimparkspos.mobile.presentation.fiscal
+package com.zimparkspos.mobile.presentation.operator.fiscal
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

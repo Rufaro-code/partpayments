@@ -32,8 +32,8 @@ import androidx.compose.ui.platform.LocalContext
 import coil.request.ImageRequest
 import com.zimparkspos.mobile.R
 import com.zimparkspos.mobile.navigation.NavRoutes
-import com.zimparkspos.mobile.presentation.device.DeviceSettingsDialog
-import com.zimparkspos.mobile.presentation.device.PinEntryDialog
+import com.zimparkspos.mobile.presentation.operator.device.DeviceSettingsDialog
+import com.zimparkspos.mobile.presentation.operator.device.PinEntryDialog
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import kotlinx.coroutines.delay

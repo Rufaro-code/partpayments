@@ -1,4 +1,4 @@
-package com.zimparkspos.mobile.presentation.device
+package com.zimparkspos.mobile.presentation.operator.device
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zimparkspos.mobile.core.device.DeviceConfig
 import com.zimparkspos.mobile.ui.theme.*
 
 @Composable

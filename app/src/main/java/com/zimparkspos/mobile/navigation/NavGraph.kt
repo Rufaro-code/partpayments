@@ -8,8 +8,8 @@ import com.zimparkspos.mobile.presentation.auth.forgot.ForgotPasswordScreen
 import com.zimparkspos.mobile.presentation.auth.forgot.OtpVerificationScreen
 import com.zimparkspos.mobile.presentation.auth.forgot.ResetPasswordScreen
 import com.zimparkspos.mobile.presentation.auth.login.LoginScreen
-import com.zimparkspos.mobile.presentation.device.LinkFiscalDeviceScreen
-import com.zimparkspos.mobile.presentation.fiscal.FiscalDetailsScreen
+import com.zimparkspos.mobile.presentation.operator.device.LinkFiscalDeviceScreen
+import com.zimparkspos.mobile.presentation.operator.fiscal.FiscalDetailsScreen
 import com.zimparkspos.mobile.presentation.operator.accounts.AccountDetailScreen
 import com.zimparkspos.mobile.presentation.operator.accounts.AccountsScreen
 import com.zimparkspos.mobile.presentation.operator.dashboard.OperatorDashboardScreen
@@ -58,17 +58,6 @@ fun NavGraph(
             )
         }
 
-        // ── Device setup ──────────────────────────────────────────────────────
-        // Reached via the "Register / Reconfigure Device" button in DeviceSettingsDialog.
-        // No auth required — must be accessible before login.
-        composable(NavRoutes.LINK_FISCAL_DEVICE) {
-            LinkFiscalDeviceScreen(navController = navController)
-        }
-
-        composable(NavRoutes.FISCAL_DETAILS) {
-            FiscalDetailsScreen(navController = navController)
-        }
-
         // ── Operator ──────────────────────────────────────────────────────────
         composable(NavRoutes.OPERATOR_DASHBOARD) {
             OperatorDashboardScreen(navController = navController)
@@ -109,6 +98,17 @@ fun NavGraph(
         }
         composable(NavRoutes.PRINTER_STATUS) {
             PrinterStatusScreen(navController = navController)
+        }
+
+        // ── Device setup ──────────────────────────────────────────────────────
+        // Reached via the "Register / Reconfigure Device" button in DeviceSettingsDialog.
+        // No auth required — must be accessible before login.
+        composable(NavRoutes.LINK_FISCAL_DEVICE) {
+            LinkFiscalDeviceScreen(navController = navController)
+        }
+
+        composable(NavRoutes.FISCAL_DETAILS) {
+            FiscalDetailsScreen(navController = navController)
         }
 
         // ── Supervisor & Admin ────────────────────────────────────────────────

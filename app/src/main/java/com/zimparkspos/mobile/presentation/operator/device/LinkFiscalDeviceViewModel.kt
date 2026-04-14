@@ -1,4 +1,4 @@
-package com.zimparkspos.mobile.presentation.device
+package com.zimparkspos.mobile.presentation.operator.device
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

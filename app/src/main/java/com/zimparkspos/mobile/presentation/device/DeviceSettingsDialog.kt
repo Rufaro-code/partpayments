@@ -205,7 +205,7 @@ fun DeviceSettingsDialog(
                                 tint = if (uiState.isFiscalizationEnabled)
                                     ZimTextSecondary else ZimTextHint)
                             Spacer(Modifier.width(3.dp))
-                            Text("SyncFiscal", fontSize = 11.sp,
+                            Text("SyncFiscal", fontSize = 10.sp,
                                 color = if (uiState.isFiscalizationEnabled)
                                     ZimTextSecondary else ZimTextHint)
                         }

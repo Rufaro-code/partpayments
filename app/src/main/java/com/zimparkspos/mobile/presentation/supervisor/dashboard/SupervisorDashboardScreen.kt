@@ -45,7 +45,7 @@ fun SupervisorDashboardScreen(
 
     MainScaffold(
         navController          = navController,
-        title                  = "Supervisor Dashboard",
+        title                  = "Supervisor Portal",
         fullName               = uiState.fullName,
         role                   = uiState.role,
         stationId              = uiState.stationId,

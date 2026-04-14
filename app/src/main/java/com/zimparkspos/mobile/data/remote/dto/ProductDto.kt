@@ -14,6 +14,7 @@ data class ProductResponse(
     val descr: String,
     val price: Double,
     val category: ProductCategory,
+    val hsCode: String,
     val createdBy: String,
     val createdAt: String,
     val entryProduct: Boolean
@@ -27,4 +28,13 @@ data class ProductId(
 data class ProductCategory(
     val code: String,
     val description: String
+)
+
+data class ProductRequest(
+    val id: ProductId,
+    val descr: String,
+    val price: Double,
+    val category: ProductCategory,
+    val entryProduct: Boolean,
+    val hsCode: String? = null
 )

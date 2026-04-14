@@ -86,6 +86,12 @@ class SessionManager @Inject constructor(
         }
     }
 
+    suspend fun saveStationBanks(banks: List<StationBank>) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_STATION_BANKS] = gson.toJson(banks)
+        }
+    }
+
     suspend fun isTokenExpired(): Boolean {
         val expiry = context.dataStore.data.first()[KEY_TOKEN_EXPIRY] ?: return true
         return System.currentTimeMillis() > expiry

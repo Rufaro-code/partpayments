@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -104,7 +103,7 @@ fun OperatorDashboardScreen(
     // ── Active shift — full dashboard ──────────────────────────────────────────
     MainScaffold(
         navController          = navController,
-        title                  = "Dashboard",
+        title                  = "Operator Portal",
         fullName               = uiState.fullName,
         role                   = uiState.role,
         stationId              = uiState.stationId,

@@ -23,6 +23,9 @@ import com.zimparkspos.mobile.presentation.operator.transaction.TransactionHisto
 import com.zimparkspos.mobile.presentation.shared.creditnote.CreditNoteScreen
 import com.zimparkspos.mobile.presentation.supervisor.dashboard.SupervisorDashboardScreen
 import com.zimparkspos.mobile.presentation.supervisor.settings.SettingsScreen
+import com.zimparkspos.mobile.presentation.supervisor.settings.banks.ManageBanksScreen
+import com.zimparkspos.mobile.presentation.supervisor.settings.products.ManageProductsScreen
+import com.zimparkspos.mobile.presentation.supervisor.settings.products.ProductFormScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.OpenShiftScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftManagementScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftSummaryScreen
@@ -132,6 +135,19 @@ fun NavGraph(
         }
         composable(NavRoutes.SETTINGS) {
             SettingsScreen(navController = navController)
+        }
+        composable(NavRoutes.MANAGE_BANKS) {
+            ManageBanksScreen(navController)
+        }
+        composable(NavRoutes.MANAGE_PRODUCTS) {
+            ManageProductsScreen(navController)
+        }
+        composable(NavRoutes.ADD_PRODUCT) {
+            ProductFormScreen(navController, productCode = null)
+        }
+        composable(NavRoutes.EDIT_PRODUCT) { backStackEntry ->
+            val productCode = backStackEntry.arguments?.getString("productCode")
+            ProductFormScreen(navController, productCode = productCode)
         }
     }
 }

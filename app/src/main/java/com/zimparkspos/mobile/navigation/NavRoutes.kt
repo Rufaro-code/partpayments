@@ -30,6 +30,12 @@ object NavRoutes {
     const val REPORTS              = "reports"
     const val PRODUCTS             = "products"
     const val SETTINGS             = "settings"
+    const val MANAGE_BANKS             = "manage_banks"
+
+    const val MANAGE_PRODUCTS             = "manage_products"
+    const val ADD_PRODUCT             = "add_product"
+
+    const val EDIT_PRODUCT             = "edit_product/{productCode}"
     const val USER_PERMISSIONS     = "user_permissions/{operatorId}"
 
     // Shared
@@ -47,6 +53,7 @@ object NavRoutes {
     fun closeShift(username: String) = "close_shift/$username"
     fun shiftSummary(username: String) = "shift_summary/$username"
     fun userPermissions(operatorId: String) = "user_permissions/$operatorId"
+    fun editProduct(code: String) = "edit_product/$code"
 
     fun startDestinationForRole(role: String): String = when (role.uppercase()) {
         "OPERATOR"              -> OPERATOR_DASHBOARD

@@ -19,7 +19,7 @@ data class FiscalDetailsUiState(
     val deviceId: Long            = 0L,
     val taxpayerName: String      = "",
     val linkedAt: String          = "",
-    // val certValidTill: String  = "",  // commented out for now
+    val certValidTill: String     = "",
     val tin: String               = "",
     val linkStatus: String        = "",
     val stationId: String         = "",
@@ -58,6 +58,7 @@ class FiscalDetailsViewModel @Inject constructor(
 
             // STEP 1: phone serial — operator's manual input
             val phoneSerial = devicePreferences.getPhoneSerial()
+            val certValidTill = devicePreferences.getCertValidTill() ?: ""
             if (phoneSerial.isNullOrBlank()) {
                 _uiState.value = FiscalDetailsUiState(
                     isLoading = false,
@@ -96,6 +97,7 @@ class FiscalDetailsViewModel @Inject constructor(
                     deviceSerial    = external.deviceSerialNo,
                     deviceId        = external.deviceID,
                     linkedAt        = external.linkedAt ?: "",
+                    certValidTill   = external.certValidTill ?: certValidTill,
                     fiscalDayStatus = liveStatus,
                     error           = "Station details unavailable"
                 )
@@ -120,6 +122,7 @@ class FiscalDetailsViewModel @Inject constructor(
                 region          = station?.region?.name    ?: "",
                 rCluster        = station?.region?.cluster ?: "",
                 banks           = station?.banks      ?: emptyList(),
+                certValidTill   = external.certValidTill ?: certValidTill,
                 fiscalDayStatus = liveStatus                  // from FDMS (live)
             )
         }

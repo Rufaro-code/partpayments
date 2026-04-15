@@ -185,7 +185,7 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
                 )
                 Tab(
                     selected = uiState.productTabIndex == 1,
-                    onClick  = { viewModel.onProductTabChange(1); viewModel.loadQuotations() },
+                    onClick  = { viewModel.onProductTabChange(1) },
                     text     = { Text("Quotations", fontWeight = if (uiState.productTabIndex == 1) FontWeight.Bold else FontWeight.Normal) }
                 )
             }
@@ -258,8 +258,17 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
                         uiState.isLoadingQuotations -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = ZimGreen)
                         }
+                        uiState.quotationSearch.isBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Default.Receipt, null,
+                                    tint = Color.LightGray, modifier = Modifier.size(40.dp))
+                                Text("Search by quotation ref or customer name",
+                                    color = Color.Gray, fontSize = 13.sp)
+                            }
+                        }
                         uiState.filteredQuotations.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("No active quotations found", color = Color.Gray)
+                            Text("No quotations found", color = Color.Gray)
                         }
                         else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(items = uiState.filteredQuotations, key = { it.ref }) { quotation ->

@@ -1,6 +1,7 @@
 package com.zimparkspos.mobile.core.device
 
 import android.content.Context
+import android.provider.Settings
 import androidx.datastore.preferences.core.*
 import com.zimparkspos.mobile.BuildConfig
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -10,6 +11,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.UUID
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.telephony.TelephonyManager
+import androidx.core.content.ContextCompat
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,20 +43,69 @@ class DevicePreferences @Inject constructor(
     }
 
     /**
-     * Returns the phone serial used as the POS device identifier for fiscal operations.
+     * Returns the device IMEI as the POS phone serial for fiscal operations.
      *
-     * On first launch (nothing saved), auto-generates a UUID and persists it —
-     * mirroring how the web app generates zp_phone_serial in localStorage.
-     * Operators can override it manually in Device Settings if needed.
+     * Priority:
+     *   1. Manually saved value (operator override in Device Settings)
+     *   2. IMEI via TelephonyManager (requires READ_PHONE_STATE in manifest)
+     *      — Works on physical devices, returns null on Android 10+ without privilege
+     *   3. ANDROID_ID fallback — stable per device, no permission needed
+     *   4. UUID last resort fallback
      *
      * Always returns a non-blank String — never null.
      */
     suspend fun getPhoneSerial(): String {
+        // 1. Use manually saved value if operator set one
         val existing = context.deviceDataStore.data.first()[KEY_PHONE_SERIAL]
         if (!existing.isNullOrBlank()) return existing
+
+        // 2. Try IMEI — requires READ_PHONE_STATE permission in AndroidManifest.xml
+        val imei = getDeviceImei()
+        if (!imei.isNullOrBlank()) {
+            savePhoneSerial(imei)
+            return imei
+        }
+
+        // 3. ANDROID_ID fallback — stable, no permission needed
+        val androidId = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ANDROID_ID
+        )
+        if (!androidId.isNullOrBlank() && androidId != "9774d56d682e549c") {
+            savePhoneSerial(androidId)
+            return androidId
+        }
+
+        // 4. UUID last resort
         val generated = UUID.randomUUID().toString()
         savePhoneSerial(generated)
         return generated
+    }
+
+    /**
+     * Reads IMEI from TelephonyManager.
+     * Returns null if permission not granted or device doesn't support it (emulator).
+     * Add <uses-permission android:name="android.permission.READ_PHONE_STATE"/> to manifest.
+     */
+    private fun getDeviceImei(): String? {
+        return try {
+            val hasPermission = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.READ_PHONE_STATE
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (!hasPermission) return null
+
+            val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+            val imei = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                tm.getImei(0) ?: tm.getImei(1)  // try slot 0, then slot 1
+            } else {
+                @Suppress("DEPRECATION")
+                tm.deviceId
+            }
+            imei?.takeIf { it.isNotBlank() && it != "000000000000000" }
+        } catch (e: Exception) {
+            null  // SecurityException or unsupported device — fall through to ANDROID_ID
+        }
     }
 
     suspend fun getBackendUrl(): String =

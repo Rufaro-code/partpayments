@@ -17,6 +17,7 @@ data class QuotationsUiState(
     val filtered: List<QuotationDto>   = emptyList(),
     val searchQuery: String            = "",
     val statusFilter: String?          = null,
+    val result: QuotationDto?          = null,   // single result from ref search
     val isLoading: Boolean             = false,
     val error: String?                 = null
 )
@@ -53,9 +54,33 @@ class QuotationsViewModel @Inject constructor(
         }
     }
 
+    /** Operator-facing: search by exact quotation ref */
+    fun searchByRef() {
+        val ref = _uiState.value.searchQuery.trim()
+        if (ref.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null, result = null)
+            when (val result = repository.getByRef(ref)) {
+                is ApiResult.Success -> _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    result    = result.data,
+                    error     = null
+                )
+                is ApiResult.Error -> _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    result    = null,
+                    error     = "Quotation \"$ref\" not found."
+                )
+                else -> _uiState.value = _uiState.value.copy(isLoading = false)
+            }
+        }
+    }
+
     fun onSearch(query: String) {
         _uiState.value = _uiState.value.copy(
             searchQuery = query,
+            result      = null,   // clear previous result when typing
+            error       = null,
             filtered    = applyFilters(_uiState.value.quotations, query, _uiState.value.statusFilter)
         )
     }
@@ -76,7 +101,7 @@ class QuotationsViewModel @Inject constructor(
         if (status != null) result = result.filter { it.status == status }
         if (query.isNotBlank()) result = result.filter {
             it.ref.contains(query, ignoreCase = true) ||
-            it.customerName?.contains(query, ignoreCase = true) == true
+                    it.customerName?.contains(query, ignoreCase = true) == true
         }
         return result
     }

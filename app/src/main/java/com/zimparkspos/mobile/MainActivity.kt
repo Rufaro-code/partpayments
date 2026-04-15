@@ -1,9 +1,13 @@
 package com.zimparkspos.mobile
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
 import com.zimparkspos.mobile.core.network.SessionExpiredInterceptor
@@ -33,10 +38,31 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var sessionManager: SessionManager
 
+    /**
+     * Runtime permission launcher for READ_PHONE_STATE.
+     * Needed to read the device IMEI on Android 6+ (API 23+).
+     * If denied, DevicePreferences.getPhoneSerial() falls back to ANDROID_ID.
+     */
+    private val phoneStatePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        // No action needed — DevicePreferences.getPhoneSerial() handles
+        // the fallback automatically whether permission is granted or not.
+        // Logging only for debug visibility.
+        android.util.Log.d("MainActivity",
+            if (granted) "READ_PHONE_STATE granted — IMEI will be used"
+            else "READ_PHONE_STATE denied — falling back to ANDROID_ID"
+        )
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         enableEdgeToEdge()
+
+        // Request READ_PHONE_STATE so IMEI can be read on physical devices.
+        // Safe to call on emulators — will be denied silently and ANDROID_ID used instead.
+        requestPhoneStatePermissionIfNeeded()
 
         setContent {
             ZimParksPOSTheme {
@@ -81,11 +107,20 @@ class MainActivity : ComponentActivity() {
                     }
 
                     NavGraph(
-                        navController = navController,
+                        navController    = navController,
                         startDestination = startDestination.value
                     )
                 }
             }
+        }
+    }
+
+    private fun requestPhoneStatePermissionIfNeeded() {
+        if (ContextCompat.checkSelfPermission(
+                this, Manifest.permission.READ_PHONE_STATE
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            phoneStatePermissionLauncher.launch(Manifest.permission.READ_PHONE_STATE)
         }
     }
 }

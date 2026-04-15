@@ -278,7 +278,12 @@ class CreateTransactionViewModel @Inject constructor(
     }
 
     fun onProductTabChange(index: Int) {
-        _uiState.value = _uiState.value.copy(productTabIndex = index)
+        _uiState.value = _uiState.value.copy(
+            productTabIndex    = index,
+            // Clear search + results when switching tabs
+            quotationSearch    = if (index != 1) "" else _uiState.value.quotationSearch,
+            filteredQuotations = if (index != 1) emptyList() else _uiState.value.filteredQuotations
+        )
     }
 
     fun loadQuotationToCart(quotation: QuotationDto) {

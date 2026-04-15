@@ -18,6 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -119,14 +121,24 @@ fun DeviceSettingsDialog(
                             color = ZimTextSecondary, letterSpacing = 0.8.sp)
                     }
 
-                    // Phone Serial — stacked vertically so full UUID is visible
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text("Phone Serial", color = ZimTextSecondary, fontSize = 12.sp)
-                        Text(
-                            text       = uiState.phoneSerial.ifBlank { "—" },
-                            color      = ZimTextPrimary,
-                            fontSize   = 11.sp,
-                            fontWeight = FontWeight.Medium
+                    // Phone Serial — editable, uses default text keyboard (not custom PIN buttons)
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("PHONE SERIAL (IMEI)", color = ZimTextSecondary,
+                            fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.5.sp)
+                        OutlinedTextField(
+                            value         = uiState.phoneSerial,
+                            onValueChange = viewModel::onPhoneSerialChange,
+                            modifier      = Modifier.fillMaxWidth(),
+                            singleLine    = true,
+                            shape         = RoundedCornerShape(8.dp),
+                            textStyle     = LocalTextStyle.current.copy(fontSize = 12.sp),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            placeholder   = { Text("Device IMEI / serial", color = ZimTextHint, fontSize = 12.sp) },
+                            colors        = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor   = ZimGreen,
+                                unfocusedBorderColor = ZimBorder
+                            )
                         )
                     }
 

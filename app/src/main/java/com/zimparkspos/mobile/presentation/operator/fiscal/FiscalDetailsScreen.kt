@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.ui.theme.*
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -33,6 +34,27 @@ private fun formatDate(raw: String): String {
         dt.format(DateTimeFormatter.ofPattern("yyyy/MM/dd, HH:mm:ss"))
     } catch (e: Exception) {
         raw
+    }
+}
+
+
+/**
+ * Returns cert validity status:
+ * "Valid until 2027-04-07" (green), "Expires soon" (amber), "Expired" (red)
+ */
+private fun certStatus(raw: String): Triple<String, Boolean, Boolean> {
+    if (raw.isBlank()) return Triple("—", false, false)
+    return try {
+        val expiry = LocalDate.parse(raw)
+        val today  = LocalDate.now()
+        val days   = java.time.temporal.ChronoUnit.DAYS.between(today, expiry)
+        when {
+            days < 0  -> Triple("Expired ($raw)", false, true)
+            days < 30 -> Triple("Expires soon ($raw)", false, false)
+            else      -> Triple("Valid until $raw", true, false)
+        }
+    } catch (e: Exception) {
+        Triple(raw, false, false)
     }
 }
 
@@ -115,6 +137,18 @@ fun FiscalDetailsScreen(
                             valueFontSize = 20, valueBold = true)
                         FiscalRow("Tax Payer Name",   uiState.taxpayerName.ifBlank { "—" })
                         FiscalRow("Registered At",    formatDate(uiState.linkedAt))
+                        // Certificate validity with colour coding
+                        val (certLabel, certOk, certExpired) = certStatus(uiState.certValidTill)
+                        FiscalRow(
+                            label      = "Cert Validity",
+                            value      = certLabel,
+                            valueColor = when {
+                                certExpired -> ZimRed
+                                certOk      -> ZimGreen
+                                else        -> Color(0xFFF57F17)
+                            },
+                            isLast     = true
+                        )
                     }
 
                     // ── Station ───────────────────────────────────────────
@@ -123,7 +157,7 @@ fun FiscalDetailsScreen(
                         FiscalRow("Name",       uiState.stationName.ifBlank { "—" })
                         if (uiState.cluster.isNotBlank())  FiscalRow("Cluster",    uiState.cluster)
                         if (uiState.region.isNotBlank())   FiscalRow("Region",     uiState.region)
-                        if (uiState.rCluster.isNotBlank()) FiscalRow("R. Cluster", uiState.rCluster)
+//                        if (uiState.rCluster.isNotBlank()) FiscalRow("R. Cluster", uiState.rCluster)
                     }
 
                     // ── Banks ─────────────────────────────────────────────

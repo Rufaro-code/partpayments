@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import coil.compose.AsyncImage
 import com.zimparkspos.mobile.ui.theme.*
 
 @Composable
@@ -62,19 +63,12 @@ fun AppDrawerContent(
                 .padding(24.dp)
         ) {
             Column {
-                Box(
+                AsyncImage(
+                    model = "https://www.zimparks.org.zw/media/2020/04/ZimParks_Logo.png",
+                    contentDescription = "ZimParks Logo",
                     modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(ZimYellow),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = fullName.firstOrNull()?.toString() ?: "U",
-                        fontSize = 28.sp, fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
+                        .size(100.dp)
+                )
                 Spacer(Modifier.height(12.dp))
                 Text(fullName, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text(role, fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))

@@ -25,8 +25,8 @@ import com.zimparkspos.mobile.presentation.supervisor.dashboard.SupervisorDashbo
 import com.zimparkspos.mobile.presentation.supervisor.settings.SettingsScreen
 import com.zimparkspos.mobile.presentation.supervisor.settings.banks.ManageBanksScreen
 import com.zimparkspos.mobile.presentation.operator.quotation.QuotationsScreen
-import com.zimparkspos.mobile.presentation.supervisor.quotation.SupervisorQuotationsScreen
-import com.zimparkspos.mobile.presentation.supervisor.quotation.CreateQuotationScreen
+import com.zimparkspos.mobile.presentation.supervisor.settings.quotation.SupervisorQuotationsScreen
+import com.zimparkspos.mobile.presentation.supervisor.settings.quotation.CreateQuotationScreen
 import com.zimparkspos.mobile.presentation.supervisor.settings.products.ManageProductsScreen
 import com.zimparkspos.mobile.presentation.supervisor.settings.products.ProductFormScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.OpenShiftScreen

@@ -1,12 +1,19 @@
 package com.zimparkspos.mobile.presentation.supervisor.dashboard
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
@@ -15,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -23,11 +31,14 @@ import androidx.navigation.NavController
 import com.zimparkspos.mobile.domain.model.ActiveOperatorData
 import com.zimparkspos.mobile.domain.model.SupervisorDashboardData
 import com.zimparkspos.mobile.navigation.MainScaffold
+import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import com.zimparkspos.mobile.ui.theme.ZimBlack
+import com.zimparkspos.mobile.ui.theme.ZimPurple
+import com.zimparkspos.mobile.ui.theme.ZimRedLight
 
 @Composable
 fun SupervisorDashboardScreen(
@@ -119,8 +130,8 @@ fun SupervisorDashboardScreen(
                 }
 
                 uiState.supervisorData?.let { data ->
-                    StationOverviewCard(data)
-                    PendingActionsCard(data)
+//                    StationOverviewCard(data)
+                    PendingActionsCard(navController = navController, data = data)
                     ActiveOperatorsCard(data.activeOperators)
                     RevenueBreakdownCard(data)
                 }
@@ -139,13 +150,23 @@ fun StationOverviewCard(data: SupervisorDashboardData) {
         elevation = CardDefaults.cardElevation(4.dp)
     ) {
         Column(modifier = Modifier.background(ZimGreen).padding(20.dp)) {
-            Text(text = "Station Overview", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+            Row(modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
+                        .background(Color.White.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.AttachMoney, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+            }
             Spacer(modifier = Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Text(text = "USD ${String.format("%.2f", data.totalRevenue)}",
                         color = ZimYellow, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Text(text = "Total Revenue", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                    Text(text = "Active Revenue", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(text = data.totalTransactions.toString(),
@@ -160,21 +181,52 @@ fun StationOverviewCard(data: SupervisorDashboardData) {
 // ─── Pending Actions Card ─────────────────────────────────────────────────────
 
 @Composable
-fun PendingActionsCard(data: SupervisorDashboardData) {
-    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(2.dp)) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(text = "Pending Actions", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ZimGreen)
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider()
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SupervisorStatTile(label = "Void Requests",
-                    value = data.pendingVoids.toString(), color = ZimRed, modifier = Modifier.weight(1f))
-                SupervisorStatTile(label = "Credit Notes",
-                    value = data.pendingCreditNotes.toString(), color = ZimBlack, modifier = Modifier.weight(1f))
-            }
-        }
+fun PendingActionsCard(navController: NavController, data: SupervisorDashboardData) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        StatTile(
+            modifier = Modifier.weight(1f),
+            icon = Icons.Default.AttachMoney,
+            label = "Active Revenue",
+            value = "USD ${String.format("%.2f", data.totalRevenue)}",
+            tileColor = ZimGreen,
+            textColor = ZimYellow,
+            onClick = { navController.navigate(NavRoutes.SHIFT_MANAGEMENT) }
+        )
+        StatTile(
+            modifier = Modifier.weight(1f),
+            icon = Icons.Default.Receipt,
+            label = "Transactions",
+            value = data.totalTransactions.toString(),
+            tileColor = Color(0xFF1565C0),
+            textColor = Color.White,
+            onClick = { navController.navigate(NavRoutes.TRANSACTION_HISTORY) }
+        )
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        StatTile(
+            modifier = Modifier.weight(1f),
+            icon = Icons.Default.Cancel,
+            label = "Pending Voids",
+            value = data.pendingVoids.toString(),
+            tileColor = ZimRed,
+            textColor = Color.White,
+            onClick = {navController.navigate(NavRoutes.CREDIT_NOTES)}
+        )
+        StatTile(
+            modifier = Modifier.weight(1f),
+            icon = Icons.Default.ConfirmationNumber,
+            label = "Pending Credit Notes",
+            value = data.pendingCreditNotes.toString(),
+            tileColor = ZimRedLight,
+            textColor = Color.White,
+            onClick = {navController.navigate(NavRoutes.CREDIT_NOTES)}
+        )
     }
 }
 
@@ -272,6 +324,47 @@ fun SupervisorStatTile(label: String, value: String, color: Color, modifier: Mod
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = label, fontSize = 12.sp, color = color.copy(alpha = 0.8f), fontWeight = FontWeight.Medium)
             }
+        }
+    }
+}
+
+// ─── Stat Tile ────────────────────────────────────────────────────────────────
+
+@Composable
+private fun StatTile(
+    modifier: Modifier = Modifier,
+    icon: ImageVector,
+    label: String,
+    value: String,
+    tileColor: Color,
+    textColor: Color,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = tileColor),
+        elevation = CardDefaults.cardElevation(4.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
+                        .background(Color.White.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+                Icon(Icons.Default.ChevronRight, contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
+            }
+            Text(text = value, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = textColor)
+            Text(text = label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.75f))
         }
     }
 }

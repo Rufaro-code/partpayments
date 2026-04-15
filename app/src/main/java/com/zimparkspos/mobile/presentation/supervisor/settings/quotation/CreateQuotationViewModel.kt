@@ -1,4 +1,4 @@
-package com.zimparkspos.mobile.presentation.supervisor.quotation
+package com.zimparkspos.mobile.presentation.supervisor.settings.quotation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

@@ -4,8 +4,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.NoteAlt
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -24,8 +24,8 @@ val operatorDrawerItems = listOf(
 
 val supervisorDrawerItems = listOf(
     DrawerNavItem(NavRoutes.SUPERVISOR_DASHBOARD,   "Dashboard",        Icons.Default.Home),
-    DrawerNavItem(NavRoutes.SHIFT_MANAGEMENT,       "Shift Management", Icons.Default.Schedule),
-    DrawerNavItem(NavRoutes.SUPERVISOR_QUOTATIONS,  "Quotations",       Icons.Default.Receipt),
+    DrawerNavItem(NavRoutes.SHIFT_MANAGEMENT,       "Shifts", Icons.Default.Lock),
+    DrawerNavItem(NavRoutes.CREDIT_NOTES,           "Approvals", Icons.Default.NoteAlt),
     DrawerNavItem(NavRoutes.SETTINGS,               "Settings",         Icons.Default.Settings),
     DrawerNavItem("logout",                         "Logout",           Icons.Default.ExitToApp, isLogout = true)
 )

@@ -1,5 +1,6 @@
-package com.zimparkspos.mobile.presentation.supervisor.quotation
+package com.zimparkspos.mobile.presentation.supervisor.settings.quotation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +22,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.ui.theme.*
+import java.time.Instant
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,8 +48,8 @@ fun CreateQuotationScreen(
             confirmButton = {
                 TextButton(onClick = {
                     pickerState.selectedDateMillis?.let { ms ->
-                        val date = java.time.Instant.ofEpochMilli(ms)
-                            .atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                        val date = Instant.ofEpochMilli(ms)
+                            .atZone(ZoneOffset.UTC).toLocalDate()
                         viewModel.onExpiryDateChange(date.toString())
                     }
                     showDatePicker = false
@@ -171,7 +174,7 @@ fun CreateQuotationScreen(
                 onClick = viewModel::addItem,
                 modifier = Modifier.fillMaxWidth(),
                 shape    = RoundedCornerShape(8.dp),
-                border   = androidx.compose.foundation.BorderStroke(1.dp, ZimGreen.copy(alpha = 0.5f))
+                border   = BorderStroke(1.dp, ZimGreen.copy(alpha = 0.5f))
             ) {
                 Icon(Icons.Default.Add, null, modifier = Modifier.size(15.dp), tint = ZimGreen)
                 Spacer(Modifier.width(4.dp))

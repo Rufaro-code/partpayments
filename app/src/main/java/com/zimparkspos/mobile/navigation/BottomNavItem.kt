@@ -3,10 +3,8 @@ package com.zimparkspos.mobile.navigation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.NoteAlt
 import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class BottomNavItem(
@@ -37,23 +35,12 @@ sealed class BottomNavItem(
         label = "Dashboard",
         icon = Icons.Default.Home
     )
-    object CreditNotes : BottomNavItem(
-        route = NavRoutes.CREDIT_NOTES,
-        label = "Approvals",
-        icon = Icons.Default.NoteAlt
-    )
     object OpenShift : BottomNavItem(NavRoutes.OPEN_SHIFT, "Open Shift", Icons.Default.Add)
     object Reports : BottomNavItem(
         route = NavRoutes.REPORTS,
         label = "Reports",
         icon = Icons.Default.Description
     )
-
-//    object Customers : BottomNavItem(
-//        route = NavRoutes.CUSTOMERS,
-//        label = "Customers",
-//        icon = Icons.Default.Group
-//    )
 }
 
 // Bottom nav items per role
@@ -66,6 +53,5 @@ val operatorBottomNavItems = listOf(
 val supervisorBottomNavItems = listOf(
     BottomNavItem.SupervisorDashboard,
     BottomNavItem.OpenShift,
-    BottomNavItem.CreditNotes,
     BottomNavItem.Reports
 )

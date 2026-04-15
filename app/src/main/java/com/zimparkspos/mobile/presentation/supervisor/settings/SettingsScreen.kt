@@ -113,6 +113,12 @@ fun SettingsScreen(
                 subtitle = uiState.linkedBanks.joinToString(", ") { it.name }.ifBlank { "No banks linked" },
                 onClick = { navController.navigate(NavRoutes.MANAGE_BANKS) }
             )
+            SettingsNavRow(
+                icon = Icons.Default.Receipt,
+                title = "Create Quotation",
+                subtitle = "Manually enter a quotation for operators to load",
+                onClick = { navController.navigate(NavRoutes.CREATE_QUOTATION) }
+            )
         }
     }
 }

@@ -1,4 +1,4 @@
-package com.zimparkspos.mobile.presentation.supervisor.quotation
+package com.zimparkspos.mobile.presentation.supervisor.settings.quotation
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically

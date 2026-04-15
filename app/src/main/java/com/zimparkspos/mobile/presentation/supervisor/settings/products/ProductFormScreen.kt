@@ -236,14 +236,46 @@ fun ProductFormScreen(
                     }
 
                     FormLabel("HS CODE")
-                    OutlinedTextField(
-                        value = uiState.hsCode,
-                        onValueChange = viewModel::onHsCodeChange,
-                        placeholder = { Text("Select or type a code...") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(8.dp)
+                    var showHsDropdown by remember { mutableStateOf(false) }
+                    val hsCodes = listOf(
+                        "99001000" to "99001000 – Services at 15.5% VAT",
+                        "99002000" to "99002000 – Services at 0% VAT",
+                        "99003000" to "99003000 – Services — VAT Exempt"
                     )
+                    ExposedDropdownMenuBox(
+                        expanded = showHsDropdown,
+                        onExpandedChange = { showHsDropdown = it }
+                    ) {
+                        OutlinedTextField(
+                            value = uiState.hsCode,
+                            onValueChange = {},
+                            readOnly = true,
+                            placeholder = { Text("Select a code...") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showHsDropdown) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(),
+                            singleLine = true,
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        ExposedDropdownMenu(
+                            expanded = showHsDropdown,
+                            onDismissRequest = { showHsDropdown = false }
+                        ) {
+                            hsCodes.forEach { (code, label) ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(code, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            Text(label, fontSize = 11.sp, color = Color.Gray)
+                                        }
+                                    },
+                                    onClick = {
+                                        viewModel.onHsCodeChange(code)
+                                        showHsDropdown = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

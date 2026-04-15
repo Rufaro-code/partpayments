@@ -154,7 +154,7 @@ private fun SettingsNavRow(icon: ImageVector, title: String, subtitle: String, o
                 Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(subtitle, fontSize = 12.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.LightGray)
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
         }
     }
 }

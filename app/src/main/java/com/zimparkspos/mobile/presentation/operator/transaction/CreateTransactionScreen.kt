@@ -442,12 +442,31 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
             return
         }
 
+        // Locked banner for quotation-loaded cart
+        if (uiState.isFromQuotation) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape    = RoundedCornerShape(8.dp),
+                colors   = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E1))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Lock, null, tint = Color(0xFFF57F17), modifier = Modifier.size(16.dp))
+                    Text("Loaded from quotation — items are locked",
+                        fontSize = 12.sp, color = Color(0xFFF57F17), fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(4.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(text = "Items", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ZimGreen)
                 Spacer(modifier = Modifier.height(8.dp))
                 uiState.cartItems.forEach { item ->
-                    CartItemRow(item = item, onRemove = { viewModel.removeFromCart(item.productCode) })
+                    CartItemRow(item = item, locked = uiState.isFromQuotation, onRemove = { viewModel.removeFromCart(item.productCode) })
                     if (item != uiState.cartItems.last()) HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 }
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
@@ -592,7 +611,7 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
 // ─── Cart Item Row ────────────────────────────────────────────────────────────
 
 @Composable
-fun CartItemRow(item: CartItem, onRemove: () -> Unit) {
+fun CartItemRow(item: CartItem, locked: Boolean = false, onRemove: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Text(text = item.description, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -604,8 +623,10 @@ fun CartItemRow(item: CartItem, onRemove: () -> Unit) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(text = "USD ${String.format("%.2f", item.totalPrice)}", fontWeight = FontWeight.Bold, color = ZimGreen, fontSize = 14.sp)
-            IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.Cancel, contentDescription = null, tint = Color(0xFFE53935), modifier = Modifier.size(16.dp))
+            if (!locked) {
+                IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Default.Cancel, contentDescription = null, tint = Color(0xFFE53935), modifier = Modifier.size(16.dp))
+                }
             }
         }
     }

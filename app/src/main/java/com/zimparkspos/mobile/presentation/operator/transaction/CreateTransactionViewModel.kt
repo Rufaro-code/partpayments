@@ -82,6 +82,7 @@ data class CreateTransactionUiState(
     val isLoadingEntryTickets: Boolean = false,
 
     // Quotations
+    val isFromQuotation: Boolean = false,  // locks cart editing when loaded from quotation
     val quotations: List<QuotationDto> = emptyList(),
     val filteredQuotations: List<QuotationDto> = emptyList(),
     val quotationSearch: String = "",
@@ -293,7 +294,7 @@ class CreateTransactionViewModel @Inject constructor(
                 totalPrice  = item.totalPrice.toDouble()
             )
         }
-        _uiState.value = _uiState.value.copy(cartItems = cartItems)
+        _uiState.value = _uiState.value.copy(cartItems = cartItems, isFromQuotation = true)
         goToStep(1)
     }
 
@@ -430,7 +431,7 @@ class CreateTransactionViewModel @Inject constructor(
     fun clearError()        { _uiState.value = _uiState.value.copy(errorMessage = null) }
 
     fun resetTransaction() {
-        _uiState.value = CreateTransactionUiState()
+        _uiState.value = CreateTransactionUiState()  // isFromQuotation resets to false
         loadProducts()
         loadCustomers()
     }

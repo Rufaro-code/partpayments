@@ -1,5 +1,8 @@
 package com.zimparkspos.mobile.presentation.supervisor.quotation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -35,7 +38,6 @@ fun SupervisorQuotationsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    // Status counts from live data
     val totalCount     = uiState.quotations.size
     val activeCount    = uiState.quotations.count { it.status == "ACTIVE" }
     val convertedCount = uiState.quotations.count { it.status == "CONVERTED" }
@@ -183,6 +185,124 @@ fun SupervisorQuotationsScreen(
     }
 }
 
+// ── Quotation card with expandable detail ─────────────────────────────────────
+
+@Composable
+private fun QuotationCard(quotation: QuotationDto) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Card(
+        modifier  = Modifier.fillMaxWidth(),
+        shape     = RoundedCornerShape(12.dp),
+        colors    = CardDefaults.cardColors(containerColor = ZimSurface),
+        elevation = CardDefaults.cardElevation(2.dp)
+    ) {
+        Column {
+            // ── Header — tap to expand ────────────────────────────────────────
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(14.dp),
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(quotation.ref, fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp, color = ZimGreen)
+                    Text(quotation.customerName ?: "Walk-in",
+                        fontSize = 13.sp, color = ZimTextPrimary,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (!quotation.quotationDate.isNullOrBlank())
+                            Text(quotation.quotationDate!!, fontSize = 11.sp, color = ZimTextHint)
+                        if (!quotation.expiryDate.isNullOrBlank())
+                            Text("Exp: ${quotation.expiryDate}", fontSize = 11.sp, color = ZimTextHint)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("USD ${quotation.amount ?: BigDecimal.ZERO}",
+                            fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimTextPrimary)
+                        Text("${quotation.items.size} item${if (quotation.items.size != 1) "s" else ""}",
+                            fontSize = 11.sp, color = ZimTextSecondary)
+                        StatusBadge(quotation.status)
+                    }
+                    Icon(
+                        if (expanded) Icons.Default.KeyboardArrowUp
+                        else Icons.Default.KeyboardArrowDown,
+                        null, tint = ZimTextSecondary, modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            // ── Expanded detail ───────────────────────────────────────────────
+            AnimatedVisibility(
+                visible = expanded,
+                enter   = expandVertically(),
+                exit    = shrinkVertically()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ZimBackground)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    // Notes
+                    if (!quotation.notes.isNullOrBlank()) {
+                        Text("📝 ${quotation.notes}",
+                            fontSize = 12.sp, color = ZimTextSecondary)
+                        HorizontalDivider(color = ZimDivider)
+                    }
+
+                    // Line items header
+                    Text("LINE ITEMS", fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        color = ZimTextSecondary, letterSpacing = 0.8.sp,
+                        modifier = Modifier.padding(bottom = 2.dp))
+
+                    quotation.items.forEach { item ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Column(modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(item.descr, fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium, color = ZimTextPrimary)
+                                Text(
+                                    buildString {
+                                        if (!item.productCode.isNullOrBlank())
+                                            append("${item.productCode}  ·  ")
+                                        append("Qty ${item.quantity}  ×  USD ${item.unitPrice}")
+                                    },
+                                    fontSize = 11.sp, color = ZimTextSecondary
+                                )
+                            }
+                            Text("USD ${item.totalPrice}", fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold, color = ZimTextPrimary)
+                        }
+                        HorizontalDivider(color = ZimDivider)
+                    }
+
+                    // Total
+                    Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.End) {
+                        Text("Total  USD ${quotation.amount ?: BigDecimal.ZERO}",
+                            fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ── Supporting composables ────────────────────────────────────────────────────
+
 @Composable
 private fun SummaryTile(
     modifier: Modifier,
@@ -208,45 +328,6 @@ private fun SummaryTile(
                 color = if (selected) Color.White else color)
             Text(label, fontSize = 11.sp,
                 color = if (selected) Color.White.copy(alpha = 0.85f) else color)
-        }
-    }
-}
-
-@Composable
-private fun QuotationCard(quotation: QuotationDto) {
-    Card(
-        modifier  = Modifier.fillMaxWidth(),
-        shape     = RoundedCornerShape(12.dp),
-        colors    = CardDefaults.cardColors(containerColor = ZimSurface),
-        elevation = CardDefaults.cardElevation(2.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(quotation.ref, fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp, color = ZimGreen)
-                Text(quotation.customerName ?: "Walk-in",
-                    fontSize = 13.sp, color = ZimTextPrimary,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (!quotation.quotationDate.isNullOrBlank())
-                        Text(quotation.quotationDate!!, fontSize = 11.sp, color = ZimTextHint)
-                    if (!quotation.expiryDate.isNullOrBlank())
-                        Text("Exp: ${quotation.expiryDate}", fontSize = 11.sp, color = ZimTextHint)
-                }
-            }
-            Column(horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("USD ${quotation.amount ?: BigDecimal.ZERO}",
-                    fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimTextPrimary)
-                Text("${quotation.items.size} item${if (quotation.items.size != 1) "s" else ""}",
-                    fontSize = 11.sp, color = ZimTextSecondary)
-                StatusBadge(quotation.status)
-            }
         }
     }
 }

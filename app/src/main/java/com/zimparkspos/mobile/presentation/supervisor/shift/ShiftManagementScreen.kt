@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.data.remote.dto.ActiveShiftResponse
+import com.zimparkspos.mobile.data.remote.dto.ShiftResponse
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimRed
@@ -113,7 +114,7 @@ fun ShiftManagementScreen(
                                 shift = shift,
                                 onCloseShift = {
                                     navController.navigate(
-                                        NavRoutes.closeShift(shift.username)
+                                        NavRoutes.closeShift(shift.operator)
                                     )
                                 }
                             )
@@ -166,14 +167,14 @@ fun ShiftSummaryChip(label: String, count: Int, color: Color, modifier: Modifier
 @Composable
 fun ActiveShiftCard(
     navController: NavController,
-    shift: ActiveShiftResponse,
+    shift: ShiftResponse,
     onCloseShift: () -> Unit
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable {
-                navController.navigate(NavRoutes.shiftSummary(shift.username))
+                navController.navigate(NavRoutes.shiftSummary(shift.operator))
             }
         ,
         shape = RoundedCornerShape(12.dp),
@@ -198,7 +199,7 @@ fun ActiveShiftCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = shift.username.firstOrNull()?.toString() ?: "?",
+                        text = shift.operator.firstOrNull()?.toString() ?: "?",
                         color = ZimGreen,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp
@@ -207,7 +208,7 @@ fun ActiveShiftCard(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = shift.username,
+                        text = shift.operator,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp
                     )

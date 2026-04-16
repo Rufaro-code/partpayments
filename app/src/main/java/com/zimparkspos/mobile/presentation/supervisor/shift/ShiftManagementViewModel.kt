@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.data.remote.dto.ActiveShiftResponse
+import com.zimparkspos.mobile.data.remote.dto.ShiftResponse
 import com.zimparkspos.mobile.data.repository.ShiftRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,7 +13,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class ShiftManagementUiState(
-    val activeShifts: List<ActiveShiftResponse> = emptyList(),
+    val activeShifts: List<ShiftResponse> = emptyList(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null
 )
@@ -34,9 +35,9 @@ class ShiftManagementViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
             val stationId = sessionManager.getStationId() ?: ""
-            val shifts = repository.getActiveShifts()
+            val shifts = repository.getStationShifts(stationId)
             _uiState.value = _uiState.value.copy(
-                activeShifts = shifts,
+                activeShifts = shifts.filter { it.status == "Open" },
                 isLoading = false
             )
         }

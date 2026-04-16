@@ -8,6 +8,7 @@ import com.zimparkspos.mobile.data.remote.dto.ActiveShiftResponse
 import com.zimparkspos.mobile.data.remote.dto.OpenShiftRequest
 import com.zimparkspos.mobile.data.remote.dto.OperatorResponse
 import com.zimparkspos.mobile.data.remote.dto.ShiftErrorResponse
+import com.zimparkspos.mobile.data.remote.dto.ShiftResponse
 import com.zimparkspos.mobile.domain.model.CloseShiftData
 import com.zimparkspos.mobile.domain.model.ShiftData
 import com.zimparkspos.mobile.domain.model.ShiftResult
@@ -141,6 +142,15 @@ class ShiftRepository @Inject constructor(
             }
             is ApiResult.Error -> ShiftResult.Error(result.exception.message ?: "Failed to fetch shift summary.")
             else -> ShiftResult.Error("Something went wrong.")
+        }
+    }
+
+    suspend fun getStationShifts(stationId: String): List<ShiftResponse> {
+        return when (val result = errorHandler.safeApiCall {
+            api.getStationShifts(stationId)
+        }) {
+            is ApiResult.Success -> result.data
+            else -> emptyList()
         }
     }
 }

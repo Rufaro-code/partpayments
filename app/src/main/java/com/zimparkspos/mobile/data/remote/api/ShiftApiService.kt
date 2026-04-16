@@ -37,4 +37,9 @@ interface ShiftApiService {
     suspend fun getShiftSummary(
         @Path("username") username: String
     ): Response<CloseShiftResponse>
+
+    @GET("shifts/station/{stationId}")
+    suspend fun getStationShifts(
+        @Path("stationId") stationId: String
+    ): Response<List<ShiftResponse>>
 }

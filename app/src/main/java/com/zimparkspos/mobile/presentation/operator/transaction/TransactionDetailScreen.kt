@@ -12,7 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -122,13 +121,8 @@ fun TransactionDetailScreen(
                     entryTicketCount = uiState.entryTickets.size,
                     isVoiding = uiState.isVoiding,
                     modifier = Modifier.padding(padding),
-                    onReprint      = { viewModel.reprintReceipt() },
-                    onReprintEntry = { viewModel.reprintEntryTickets() },
-                    isPrinting           = uiState.isPrinting,
-                    printMessage         = uiState.printMessage,
-                    onClearPrintMessage  = { viewModel.clearPrintMessage() },
-                    receiptPrinted       = uiState.receiptPrinted,
-                    entryTicketsPrinted  = uiState.entryTicketsPrinted,
+                    onReprint = { /* Bluetooth printing — Sprint 3 */ },
+                    onReprintEntry = { /* Bluetooth printing — Sprint 3 */ },
                     onIssueCreditNote = { viewModel.showCreditNoteSheet() },
                     onVoid = { viewModel.showVoidDialog() }
                 )
@@ -146,12 +140,7 @@ fun TransactionDetailContent(
     onReprint: () -> Unit,
     onReprintEntry: () -> Unit,
     onIssueCreditNote: () -> Unit,
-    onVoid: () -> Unit,
-    isPrinting: Boolean = false,
-    printMessage: String? = null,
-    onClearPrintMessage: () -> Unit = {},
-    receiptPrinted: Boolean = false,
-    entryTicketsPrinted: Boolean = false
+    onVoid: () -> Unit
 ) {
     val statusColor = when (transaction.status) {
         "PAID" -> ZimGreenLight
@@ -281,82 +270,29 @@ fun TransactionDetailContent(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(text = "Actions", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ZimGreen)
 
-                // Print feedback
-                printMessage?.let { msg ->
-                    LaunchedEffect(msg) { kotlinx.coroutines.delay(3000); onClearPrintMessage() }
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape    = RoundedCornerShape(8.dp),
-                        colors   = CardDefaults.cardColors(
-                            containerColor = if (msg.contains("✓")) Color(0xFFE8F5E9)
-                            else MaterialTheme.colorScheme.errorContainer)
-                    ) {
-                        Text(msg, modifier = Modifier.padding(12.dp),
-                            color = if (msg.contains("✓")) Color(0xFF2E7D32)
-                            else MaterialTheme.colorScheme.error, fontSize = 13.sp)
-                    }
-                }
-                if (isPrinting) {
-                    Row(modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = ZimGreen)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Printing...", fontSize = 13.sp, color = Color.Gray)
-                    }
-                }
-
                 // Reprint Receipt
-                if (!receiptPrinted) {
-                    Button(
-                        onClick = onReprint,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape    = RoundedCornerShape(8.dp),
-                        enabled  = !isPrinting,
-                        colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
-                    ) {
-                        Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "Reprint Receipt", fontWeight = FontWeight.SemiBold)
-                    }
-                } else {
-                    OutlinedButton(
-                        onClick = onReprint,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape    = RoundedCornerShape(8.dp),
-                        colors   = ButtonDefaults.outlinedButtonColors(contentColor = ZimGreen)
-                    ) {
-                        Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "Reprint Receipt", fontWeight = FontWeight.SemiBold)
-                    }
+                OutlinedButton(
+                    onClick = onReprint,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimGreen)
+                ) {
+                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = "Reprint Receipt", fontWeight = FontWeight.SemiBold)
                 }
 
                 // Reprint Entry Tickets
                 if (transaction.hasEntry && entryTicketCount > 0) {
-                    if (!entryTicketsPrinted) {
-                        Button(
-                            onClick  = onReprintEntry,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape    = RoundedCornerShape(8.dp),
-                            enabled  = !isPrinting,
-                            colors   = ButtonDefaults.buttonColors(containerColor = ZimGreenLight)
-                        ) {
-                            Icon(Icons.Default.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = "Reprint $entryTicketCount Entry Ticket${if (entryTicketCount > 1) "s" else ""}", fontWeight = FontWeight.SemiBold)
-                        }
-                    } else {
-                        OutlinedButton(
-                            onClick  = onReprintEntry,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape    = RoundedCornerShape(8.dp),
-                            colors   = ButtonDefaults.outlinedButtonColors(contentColor = ZimGreenLight)
-                        ) {
-                            Icon(Icons.Default.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = "Reprint $entryTicketCount Entry Ticket${if (entryTicketCount > 1) "s" else ""}", fontWeight = FontWeight.SemiBold)
-                        }
+                    OutlinedButton(
+                        onClick = onReprintEntry,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimGreen)
+                    ) {
+                        Icon(Icons.Default.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = "Reprint $entryTicketCount Entry Ticket${if (entryTicketCount > 1) "s" else ""}", fontWeight = FontWeight.SemiBold)
                     }
                 }
 

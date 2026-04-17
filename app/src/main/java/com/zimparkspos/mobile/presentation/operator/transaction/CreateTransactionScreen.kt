@@ -38,7 +38,9 @@ import com.zimparkspos.mobile.data.remote.dto.QuotationDto
 import com.zimparkspos.mobile.domain.model.CartItem
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
+import com.zimparkspos.mobile.ui.theme.ZimGreenSurface
 import com.zimparkspos.mobile.ui.theme.ZimRed
+import com.zimparkspos.mobile.ui.theme.ZimTextSecondary
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,9 +76,14 @@ fun CreateTransactionScreen(
                 viewModel.resetTransaction()
                 navController.popBackStack()
             },
-            onNewTransaction = { viewModel.resetTransaction() },
-            onPrint = { /* Bluetooth printing — Sprint 3 */ },
-            onPrintEntryTickets = { /* Bluetooth printing — Sprint 3 */ }
+            onNewTransaction     = { viewModel.resetTransaction() },
+            onPrint              = { viewModel.printReceipt() },
+            onPrintEntryTickets  = { viewModel.printEntryTickets() },
+            isPrinting           = uiState.isPrinting,
+            printMessage         = uiState.printMessage,
+            onClearPrintMessage  = { viewModel.clearPrintMessage() },
+            receiptPrinted       = uiState.receiptPrinted,
+            entryTicketsPrinted  = uiState.entryTicketsPrinted
         )
         return
     }
@@ -955,7 +962,12 @@ fun TransactionSuccessScreen(
     onDone: () -> Unit,
     onNewTransaction: () -> Unit,
     onPrint: () -> Unit,
-    onPrintEntryTickets: () -> Unit
+    onPrintEntryTickets: () -> Unit,
+    isPrinting: Boolean = false,
+    printMessage: String? = null,
+    onClearPrintMessage: () -> Unit = {},
+    receiptPrinted: Boolean = false,
+    entryTicketsPrinted: Boolean = false
 ) {
     Column(
         modifier = Modifier
@@ -975,7 +987,8 @@ fun TransactionSuccessScreen(
             transaction = transaction,
             paymentLines = paymentLines,
             vatRate = vatRate,
-            onPrint = onPrint
+            onPrint = onPrint,
+            receiptPrinted = receiptPrinted
         )
 
         if (isLoadingEntryTickets) {
@@ -986,15 +999,60 @@ fun TransactionSuccessScreen(
                 }
             }
         } else if (entryTicketCount > 0) {
-            Button(
-                onClick = onPrintEntryTickets,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ZimGreenLight)
+            if (!entryTicketsPrinted) {
+                Button(
+                    onClick = onPrintEntryTickets,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ZimGreenLight)
+                ) {
+                    Icon(Icons.Default.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Print $entryTicketCount Entry Ticket${if (entryTicketCount > 1) "s" else ""}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+            } else {
+                OutlinedButton(
+                    onClick = onPrintEntryTickets,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, ZimGreenLight)
+                ) {
+                    Icon(Icons.Default.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(18.dp), tint = ZimGreenLight)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Reprint Entry Tickets", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ZimGreenLight)
+                }
+            }
+        }
+
+        // Print feedback message
+        printMessage?.let { msg ->
+            LaunchedEffect(msg) {
+                kotlinx.coroutines.delay(3000)
+                onClearPrintMessage()
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape    = RoundedCornerShape(8.dp),
+                colors   = CardDefaults.cardColors(
+                    containerColor = if (msg.contains("✓")) ZimGreenSurface
+                    else MaterialTheme.colorScheme.errorContainer
+                )
             ) {
-                Icon(Icons.Default.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Print $entryTicketCount Entry Ticket${if (entryTicketCount > 1) "s" else ""}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(msg, modifier = Modifier.padding(12.dp),
+                    color = if (msg.contains("✓")) ZimGreen
+                    else MaterialTheme.colorScheme.error,
+                    fontSize = 13.sp)
+            }
+        }
+
+        if (isPrinting) {
+            Row(modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp, color = ZimGreen)
+                Spacer(Modifier.width(8.dp))
+                Text("Printing...", fontSize = 13.sp, color = ZimTextSecondary)
             }
         }
 
@@ -1014,7 +1072,8 @@ fun ReceiptCard(
     transaction: TransactionResponse,
     paymentLines: List<PaymentLineEntry>,
     vatRate: VatResponse,
-    onPrint: () -> Unit
+    onPrint: () -> Unit,
+    receiptPrinted: Boolean = false
 ) {
     // ── Derive display currency & exchange rate from payment lines ─────────────
     val currency = paymentLines.firstOrNull()?.currency ?: "USD"
@@ -1119,16 +1178,35 @@ fun ReceiptCard(
             Text(text = "Verify receipt manually at", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
             Text(text = "https://fdms.zimra.co.zw", fontSize = 11.sp, color = ZimGreenLight, textAlign = TextAlign.Center)
 
+            // ── Fiscal block ───────────────────────────────────────────────
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(4.dp))
+            transaction.receipt?.let { r ->
+                ReceiptDetailRow("Zimra Invoice No:", r.receiptNumber)
+            }
+            ReceiptDetailRow("Device ID:", transaction.virtualDeviceId ?: "")
+            ReceiptDetailRow("Fiscal Day:", transaction.shiftId)
+
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()
             Spacer(Modifier.height(8.dp))
             Text(text = "Thank you for visiting Zimbabwe National Parks!", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
 
-            Button(onClick = onPrint, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)) {
-                Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Print Receipt", fontWeight = FontWeight.Bold)
+            if (!receiptPrinted) {
+                Button(onClick = onPrint, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)) {
+                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = "Print Receipt", fontWeight = FontWeight.Bold)
+                }
+            } else {
+                // Printed successfully — show reprint option as outlined button
+                OutlinedButton(onClick = onPrint, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, ZimGreen)) {
+                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp), tint = ZimGreen)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = "Reprint Receipt", fontWeight = FontWeight.Bold, color = ZimGreen)
+                }
             }
         }
     }

@@ -362,7 +362,7 @@ private fun StatTile(
 
 @Composable
 private fun PrinterTile(printer: com.zimparkspos.mobile.domain.model.PrinterData, onClick: () -> Unit) {
-    val isOnline = printer.status == "ONLINE"
+    val isOnline = printer.status in listOf("OK", "ONLINE")
     val statusColor = if (isOnline) ZimGreen else ZimRed
     Card(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),

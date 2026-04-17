@@ -37,6 +37,9 @@ class DevicePreferences @Inject constructor(
         val KEY_REGISTERED_AT         = stringPreferencesKey("registered_at")
         val KEY_FISCAL_DAY_STATUS     = stringPreferencesKey("fiscal_day_status")
         val KEY_FISCALIZATION_ENABLED = booleanPreferencesKey("fiscalization_enabled")
+        val KEY_LAST_PRINT_TIME       = stringPreferencesKey("last_print_time")
+        val KEY_PRINTED_RECEIPTS      = stringPreferencesKey("printed_receipts")     // comma-separated refs
+        val KEY_PRINTED_TICKETS       = stringPreferencesKey("printed_tickets")      // comma-separated refs
 
         val DEFAULT_BACKEND_URL: String get() = BuildConfig.BASE_URL
         val DEFAULT_FISCAL_URL: String  get() = BuildConfig.BASE_URL.replace(":8080", ":8087")
@@ -178,6 +181,39 @@ class DevicePreferences @Inject constructor(
     suspend fun saveFiscalizationEnabled(enabled: Boolean) {
         context.deviceDataStore.edit { prefs ->
             prefs[KEY_FISCALIZATION_ENABLED] = enabled
+        }
+    }
+
+    suspend fun isReceiptPrinted(ref: String): Boolean {
+        val printed = context.deviceDataStore.data.first()[KEY_PRINTED_RECEIPTS] ?: ""
+        return printed.split(",").contains(ref)
+    }
+
+    suspend fun markReceiptPrinted(ref: String) {
+        context.deviceDataStore.edit { prefs ->
+            val existing = (prefs[KEY_PRINTED_RECEIPTS] ?: "").split(",").filter { it.isNotBlank() }
+            prefs[KEY_PRINTED_RECEIPTS] = (existing + ref).takeLast(200).joinToString(",")
+        }
+    }
+
+    suspend fun isEntryTicketsPrinted(ref: String): Boolean {
+        val printed = context.deviceDataStore.data.first()[KEY_PRINTED_TICKETS] ?: ""
+        return printed.split(",").contains(ref)
+    }
+
+    suspend fun markEntryTicketsPrinted(ref: String) {
+        context.deviceDataStore.edit { prefs ->
+            val existing = (prefs[KEY_PRINTED_TICKETS] ?: "").split(",").filter { it.isNotBlank() }
+            prefs[KEY_PRINTED_TICKETS] = (existing + ref).takeLast(200).joinToString(",")
+        }
+    }
+
+    suspend fun getLastPrintTime(): String? =
+        context.deviceDataStore.data.first()[KEY_LAST_PRINT_TIME]
+
+    suspend fun saveLastPrintTime(time: String) {
+        context.deviceDataStore.edit { prefs ->
+            prefs[KEY_LAST_PRINT_TIME] = time
         }
     }
 

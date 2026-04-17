@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -46,6 +47,11 @@ fun PrinterStatusScreen(
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = ZimYellow)
                     }
                 },
+                actions = {
+                    IconButton(onClick = { viewModel.refreshPrinterStatus() }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = ZimYellow)
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = ZimGreen)
             )
         }
@@ -66,7 +72,7 @@ fun PrinterStatusScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 if (printer != null) {
-                    val isOnline = printer.status == "ONLINE"
+                    val isOnline = printer.status in listOf("OK", "ONLINE")
                     val statusColor = if (isOnline) ZimGreenLight else ZimRed
 
                     // Status Hero
@@ -116,13 +122,15 @@ fun PrinterStatusScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                             PrinterDetailRow("Address", printer.address)
                             PrinterDetailRow("Last Print", printer.lastPrintTime ?: "N/A")
+                            PrinterDetailRow("Paper",      if (printer.status == "NO_PAPER") "⚠ Out of paper" else "OK")
+                            PrinterDetailRow("Raw Status", printer.status)
                             PrinterDetailRow("Status", printer.status)
                         }
                     }
 
                     // Test Print button
                     Button(
-                        onClick = { /* Bluetooth print — Sprint 3 */ },
+                        onClick = { viewModel.printTestPage() },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),
@@ -140,13 +148,15 @@ fun PrinterStatusScreen(
 
                     if (!isOnline) {
                         OutlinedButton(
-                            onClick = { /* Trigger BT scan — Sprint 3 */ },
+                            onClick = { viewModel.refreshPrinterStatus() },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text(text = "Scan for Printers", color = ZimGreen, fontWeight = FontWeight.SemiBold)
+                            Icon(Icons.Default.Refresh, null, tint = ZimGreen, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(text = "Refresh Status", color = ZimGreen, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 } else {

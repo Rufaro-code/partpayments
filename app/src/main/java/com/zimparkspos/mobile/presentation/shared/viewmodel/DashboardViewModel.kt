@@ -7,6 +7,11 @@ import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.core.utils.ApiResult
 import com.google.gson.Gson
 import com.zimparkspos.mobile.core.device.DeviceMonitorManager
+import com.zimparkspos.mobile.core.printer.PrinterManager
+import com.zimparkspos.mobile.core.printer.PrintResult
+import com.zimparkspos.mobile.core.printer.ReceiptItem
+import com.zimparkspos.mobile.core.printer.ReceiptPayment
+import com.zimparkspos.mobile.core.printer.TransactionReceiptData
 import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
 import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
 import com.zimparkspos.mobile.data.repository.DashboardRepository
@@ -41,7 +46,9 @@ data class DashboardUiState(
     val isShiftOpen: Boolean  = false,
     val dashboardData: DashboardData? = null,
     val supervisorData: SupervisorDashboardData? = null,
-    val printerData: PrinterData? = PrinterData("ONLINE", "192.162.0.1", "12.30 pm"),
+    val printerData: PrinterData? = null,  // populated from NSDK on device
+    val isPrinting: Boolean = false,
+    val printMessage: String? = null,
     val isLoading: Boolean    = false,
     val errorMessage: String? = null,
     val navigateTo: String?   = null,
@@ -57,6 +64,7 @@ data class DashboardUiState(
 
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val sessionManager: SessionManager,
     private val repository: DashboardRepository,
     private val shiftRepository: ShiftRepository,
@@ -65,7 +73,8 @@ class DashboardViewModel @Inject constructor(
     private val devicePreferences: DevicePreferences,
     private val fiscalizationApi: FiscalizationApiService,
     private val localRepo: FiscalDeviceLocalRepository,
-    private val deviceMonitor: DeviceMonitorManager
+    private val deviceMonitor: DeviceMonitorManager,
+    private val printerManager: PrinterManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
@@ -74,11 +83,13 @@ class DashboardViewModel @Inject constructor(
     private var pollingJob: Job? = null
 
     init {
+        printerManager.init()  // init printer hardware once on login
+        refreshPrinterStatus()  // update status after init
         loadUserInfo()
         startPolling()
         observeDevicePrefs()
         resolveFiscalDevice()
-        deviceMonitor.start()  // begin 30s heartbeat pings to /api/devices/{serial}/ping
+        deviceMonitor.start()
     }
 
     private fun loadUserInfo() {
@@ -265,10 +276,8 @@ class DashboardViewModel @Inject constructor(
                 )
                 else -> {}
             }
-            when (val result = repository.getPrinterStatus()) {
-                is ApiResult.Success -> _uiState.value = _uiState.value.copy(printerData = result.data)
-                else -> {}
-            }
+            // Get printer status from NSDK directly (no backend call needed)
+            refreshPrinterStatus()
 
         } else {
             val stationResult = repository.getSupervisorDashboard()
@@ -341,4 +350,92 @@ class DashboardViewModel @Inject constructor(
     fun onNavigationHandled() { _uiState.value = _uiState.value.copy(navigateTo = null) }
 
     override fun onCleared() { super.onCleared(); stopPolling(); deviceMonitor.stop() }
+
+    fun printTestPage() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _uiState.value = _uiState.value.copy(isPrinting = true, printMessage = null)
+            val now = java.time.LocalDateTime.now()
+            val receipt = TransactionReceiptData(
+                ref          = "TEST-001",
+                date         = now.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy")),
+                time         = now.format(java.time.format.DateTimeFormatter.ofPattern("hh:mm a")).lowercase(),
+                stationName  = "ZimParks POS",
+                shiftId      = sessionManager.getShiftId() ?: "",
+                operatorName = sessionManager.getFullName() ?: "Operator",
+                customerName = "Test Customer",
+                items        = listOf(
+                    ReceiptItem(description = "Test Print Item", qty = 1, unitPrice = "0.00", total = "0.00")
+                ),
+                subTotal  = "0.00",
+                vatRate   = "15.5",
+                vatAmount = "0.00",
+                total     = "0.00",
+                payments  = listOf(ReceiptPayment(type = "CASH", currency = "USD", amount = "0.00"))
+            )
+            val result = printerManager.printTransactionReceipt(receipt)
+            val message = when (result) {
+                is PrintResult.Success      -> "Test print successful ✓"
+                is PrintResult.NotAvailable -> "Printer not available"
+                is PrintResult.NoPaper      -> "Out of paper"
+                is PrintResult.Busy         -> "Printer busy"
+                is PrintResult.Overheat     -> "Printer overheating"
+                is PrintResult.Error        -> "Error: ${(result as PrintResult.Error).message}"
+            }
+            val lastPrintTime = if (result is PrintResult.Success)
+                java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
+            else null
+            _uiState.value = _uiState.value.copy(
+                isPrinting   = false,
+                printMessage = message,
+                printerData  = _uiState.value.printerData?.copy(
+                    lastPrintTime = lastPrintTime ?: _uiState.value.printerData?.lastPrintTime
+                )
+            )
+        }
+    }
+
+    fun clearPrintMessage() {
+        _uiState.value = _uiState.value.copy(printMessage = null)
+    }
+
+    fun refreshPrinterStatus() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val status    = printerManager.getPrinterStatus()
+                val lastPrint = devicePreferences.getLastPrintTime()
+                // Get real device IP
+                val ip = try {
+                    val wifiMgr = context.applicationContext
+                        .getSystemService(android.content.Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+                    @Suppress("DEPRECATION")
+                    val ipInt = wifiMgr.connectionInfo.ipAddress
+                    if (ipInt != 0) {
+                        val bytes = byteArrayOf(
+                            (ipInt and 0xFF).toByte(),
+                            (ipInt shr 8 and 0xFF).toByte(),
+                            (ipInt shr 16 and 0xFF).toByte(),
+                            (ipInt shr 24 and 0xFF).toByte()
+                        )
+                        java.net.Inet4Address.getByAddress(bytes).hostAddress ?: "N910 Pro"
+                    } else "N910 Pro"
+                } catch (e: Exception) { "N910 Pro" }
+
+                _uiState.value = _uiState.value.copy(
+                    printerData = PrinterData(
+                        status        = status,
+                        address       = ip,
+                        lastPrintTime = lastPrint
+                    )
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    printerData = PrinterData(
+                        status        = "OFFLINE",
+                        address       = "N910 Pro",
+                        lastPrintTime = null
+                    )
+                )
+            }
+        }
+    }
 }

@@ -2,6 +2,12 @@ package com.zimparkspos.mobile.presentation.operator.transaction
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.zimparkspos.mobile.core.printer.EntryTicketData
+import com.zimparkspos.mobile.core.printer.PrinterManager
+import com.zimparkspos.mobile.core.printer.PrintResult
+import com.zimparkspos.mobile.core.printer.ReceiptItem
+import com.zimparkspos.mobile.core.printer.ReceiptPayment
+import com.zimparkspos.mobile.core.printer.TransactionReceiptData
 import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.core.utils.ApiResult
 import com.zimparkspos.mobile.data.remote.dto.*
@@ -93,7 +99,11 @@ data class CreateTransactionUiState(
     val currentStep: Int = 0,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
-    val successTransaction: TransactionResponse? = null
+    val successTransaction: TransactionResponse? = null,
+    val isPrinting: Boolean           = false,
+    val printMessage: String?         = null,
+    val receiptPrinted: Boolean        = false,  // true after successful receipt print
+    val entryTicketsPrinted: Boolean   = false   // true after successful entry ticket print
 )
 
 // ─── ViewModel ────────────────────────────────────────────────────────────────
@@ -106,7 +116,9 @@ class CreateTransactionViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val currencyRepository: CurrencyRepository,
     private val sessionManager: SessionManager,
-    private val quotationRepository: QuotationRepository
+    private val quotationRepository: QuotationRepository,
+    private val printerManager: PrinterManager,
+    private val devicePreferences: com.zimparkspos.mobile.core.device.DevicePreferences
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CreateTransactionUiState())
@@ -435,6 +447,118 @@ class CreateTransactionViewModel @Inject constructor(
     fun goToStep(step: Int) { _uiState.value = _uiState.value.copy(currentStep = step) }
     fun clearError()        { _uiState.value = _uiState.value.copy(errorMessage = null) }
 
+    // ─── Print ───────────────────────────────────────────────────────────────
+
+    fun printReceipt() {
+        val state = _uiState.value
+        val txn   = state.successTransaction ?: return
+        viewModelScope.launch {
+            _uiState.value = state.copy(isPrinting = true, printMessage = null)
+
+            val formattedDate = try {
+                java.time.LocalDate.parse(txn.txDate)
+                    .format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy"))
+            } catch (_: Exception) { txn.txDate }
+
+            val formattedTime = try {
+                java.time.LocalTime.parse(txn.txTime)
+                    .format(java.time.format.DateTimeFormatter.ofPattern("hh:mm a")).lowercase()
+            } catch (_: Exception) { txn.txTime }
+
+            val subTotal  = txn.amount - txn.vatAmount
+            val qrContent = if (txn.receipt != null)
+                "https://fdms.zimra.co.zw/verify/${txn.receipt.receiptNumber}" else ""
+
+            val receiptData = TransactionReceiptData(
+                ref           = txn.ref,
+                date          = formattedDate,
+                time          = formattedTime,
+                stationName   = txn.station.name,
+                operatorName  = txn.operatorName,
+                customerName  = txn.customerName,
+                items         = txn.itemsList.map { item ->
+                    ReceiptItem(
+                        description = item.descr,
+                        qty         = item.quantity,
+                        unitPrice   = String.format("%.2f", item.unitPrice),
+                        total       = String.format("%.2f", item.totalPrice)
+                    )
+                },
+                subTotal      = String.format("%.2f", subTotal),
+                vatRate       = String.format("%.1f", txn.vatRate),
+                vatAmount     = String.format("%.2f", txn.vatAmount),
+                shiftId       = txn.shiftId,
+                total         = String.format("%.2f", txn.amount),
+                qrContent     = qrContent,
+                fiscalCode    = com.zimparkspos.mobile.BuildConfig.FISCAL_CODE,
+                fiscalDeviceId= txn.virtualDeviceId ?: "",
+                fiscalDayNo   = txn.shiftId,
+                zimraInvoiceNo= txn.receipt?.receiptNumber
+                    ?: com.zimparkspos.mobile.BuildConfig.ZIMRA_INVOICE_NO,
+                isFiscalized  = txn.receipt != null,
+                payments      = txn.breakdown.map { b ->
+                    ReceiptPayment(
+                        type     = b.type,
+                        currency = b.currency,
+                        amount   = String.format("%.2f", b.amount)
+                    )
+                }
+            )
+            val result = printerManager.printTransactionReceipt(receiptData)
+            if (result is PrintResult.Success) devicePreferences.markReceiptPrinted(txn.ref)
+            _uiState.value = _uiState.value.copy(
+                isPrinting     = false,
+                receiptPrinted = result is PrintResult.Success,
+                printMessage   = when (result) {
+                    is PrintResult.Success      -> "Receipt printed ✓"
+                    is PrintResult.NotAvailable -> "Printer not available on this device"
+                    is PrintResult.NoPaper      -> "Out of paper — please reload"
+                    is PrintResult.Busy         -> "Printer busy — try again"
+                    is PrintResult.Overheat     -> "Printer overheating — wait and retry"
+                    is PrintResult.Error        -> "Print error: ${result.message}"
+                }
+            )
+        }
+    }
+
+    fun printEntryTickets() {
+        val state = _uiState.value
+        val txn   = state.successTransaction ?: return
+        viewModelScope.launch {
+            _uiState.value = state.copy(isPrinting = true, printMessage = null)
+            // Print one ticket per entry item
+            val entryItems = txn.itemsList.filter { it.quantity > 0 }
+            var lastResult: PrintResult = PrintResult.NotAvailable
+            entryItems.forEachIndexed { idx, item ->
+                repeat(item.quantity) { i ->
+                    val ticket = EntryTicketData(
+                        ticketNo   = "${txn.ref}-E${idx + 1}-${i + 1}",
+                        parkName   = txn.station.name,
+                        date       = txn.txDate,
+                        entryType  = item.descr,
+                        vehiclePlate = txn.vehicle?.plate
+                    )
+                    lastResult = printerManager.printEntryTicket(ticket)
+                }
+            }
+            _uiState.value = _uiState.value.copy(
+                isPrinting   = false,
+                entryTicketsPrinted = lastResult is PrintResult.Success,
+                printMessage = when (lastResult) {
+                    is PrintResult.Success      -> "Entry tickets printed ✓"
+                    is PrintResult.NotAvailable -> "Printer not available on this device"
+                    is PrintResult.NoPaper      -> "Out of paper — please reload"
+                    else                        -> "Print error"
+                }
+            )
+            if (lastResult is PrintResult.Success) devicePreferences.markEntryTicketsPrinted(txn.ref)
+        }
+    }
+
+    fun clearPrintMessage() {
+        _uiState.value = _uiState.value.copy(printMessage = null)
+    }
+
     fun resetTransaction() {
         _uiState.value = CreateTransactionUiState()  // isFromQuotation resets to false
         loadProducts()
@@ -533,7 +657,9 @@ class CreateTransactionViewModel @Inject constructor(
                 is ApiResult.Success -> {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successTransaction = result.data
+                        successTransaction     = result.data,
+                        receiptPrinted         = devicePreferences.isReceiptPrinted(result.data.ref),
+                        entryTicketsPrinted    = devicePreferences.isEntryTicketsPrinted(result.data.ref)
                     )
                     if (state.cartItems.any { it.isEntry }) fetchEntryTickets(result.data.ref)
                 }

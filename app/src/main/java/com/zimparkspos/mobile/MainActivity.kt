@@ -60,9 +60,10 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
 
-        // Request READ_PHONE_STATE so IMEI can be read on physical devices.
-        // Safe to call on emulators — will be denied silently and ANDROID_ID used instead.
-        requestPhoneStatePermissionIfNeeded()
+        // READ_PHONE_STATE permission request — commented out for now.
+        // The app runs on a dedicated POS device where IMEI access will be pre-granted
+        // by the device admin. Enable this when deploying to non-managed devices.
+        // requestPhoneStatePermissionIfNeeded()
 
         setContent {
             ZimParksPOSTheme {

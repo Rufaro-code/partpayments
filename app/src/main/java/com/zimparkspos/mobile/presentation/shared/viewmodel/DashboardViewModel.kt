@@ -359,6 +359,7 @@ class DashboardViewModel @Inject constructor(
                 ref          = "TEST-001",
                 date         = now.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy")),
                 time         = now.format(java.time.format.DateTimeFormatter.ofPattern("hh:mm a")).lowercase(),
+                currency     = "USD",
                 stationName  = "ZimParks POS",
                 shiftId      = sessionManager.getShiftId() ?: "",
                 operatorName = sessionManager.getFullName() ?: "Operator",

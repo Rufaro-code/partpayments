@@ -183,17 +183,17 @@ class PrinterManager @Inject constructor(
         lines += L.Divider
 
         // ── Totals ────────────────────────────────────────────────────────────
-        lines += L.Row("Sub Total",               "USD ${d.subTotal}")
-        lines += L.Row("VAT (${d.vatRate}% Inc)",  "USD ${d.vatAmount}")
+        lines += L.Row("Sub Total",               "${d.currency} ${d.subTotal}")
+        lines += L.Row("VAT (${d.vatRate}% Inc)",  "${d.currency} ${d.vatAmount}")
         lines += L.Divider
-        lines += L.Bold("TOTAL",                   "USD ${d.total}")
+        lines += L.Bold("TOTAL",                   "${d.currency} ${d.total}")
 
         // ── Payments ──────────────────────────────────────────────────────────
         d.payments.forEach { p ->
             lines += L.Row(p.type.replace("_", " "), "${p.currency} ${p.amount}")
         }
-        lines += L.Row("PAID", "USD ${d.total}")
-        if (d.changeAmount.isNotBlank()) lines += L.Row("CHANGE", "USD ${d.changeAmount}")
+        lines += L.Row("PAID", "${d.currency} ${d.total}")
+        if (d.changeAmount.isNotBlank()) lines += L.Row("CHANGE", "${d.currency} ${d.changeAmount}")
         lines += L.Divider
 
         // ── QR code ───────────────────────────────────────────────────────────
@@ -203,16 +203,16 @@ class PrinterManager @Inject constructor(
             lines += L.SmallCenter("https://fdms.zimra.co.zw")
         }
 
-        // ── Fiscal block (matches preview: Zimra Invoice, Device ID, Fiscal Day)
+        // ── Fiscal block
         lines += L.Divider
-        if (d.fiscalCode.isNotBlank())
-            lines += L.Row("Code :",             d.fiscalCode)  // local.properties
         if (d.zimraInvoiceNo.isNotBlank())
-            lines += L.Row("Zimra Invoice No :", d.zimraInvoiceNo)  // local.properties fallback
+            lines += L.Row("Zimra Invoice No :", d.zimraInvoiceNo)
         if (d.fiscalDeviceId.isNotBlank())
-            lines += L.Row("Device ID :",        d.fiscalDeviceId)  // from transaction
+            lines += L.Row("Device ID :",        d.fiscalDeviceId)
         if (d.fiscalDayNo.isNotBlank())
-            lines += L.Row("Fiscal Day :",       d.fiscalDayNo)     // from shiftId
+            lines += L.Row("Fiscal Day :",       d.fiscalDayNo)
+        if (d.fiscalCode.isNotBlank())
+            lines += L.Row("Code :",             d.fiscalCode)
         lines += L.Divider
 
         // ── Footer ────────────────────────────────────────────────────────────
@@ -309,8 +309,8 @@ class PrinterManager @Inject constructor(
                     y += TXT_SM; canvas.drawText(l.desc, 8f, y, paint); y += GAP
                     paint.typeface = Typeface.DEFAULT
                     y += TXT_SM
-                    paint.textAlign = Paint.Align.LEFT;  canvas.drawText("  ${l.qty}x USD ${l.unit}", 8f, y, paint)
-                    paint.textAlign = Paint.Align.RIGHT; canvas.drawText("USD ${l.total}", PRINT_W - 8f, y, paint)
+                    paint.textAlign = Paint.Align.LEFT;  canvas.drawText("  ${l.qty}x ${l.unit}", 8f, y, paint)
+                    paint.textAlign = Paint.Align.RIGHT; canvas.drawText(l.total, PRINT_W - 8f, y, paint)
                     y += GAP
                 }
                 is L.Divider -> {
@@ -372,6 +372,7 @@ data class TransactionReceiptData(
     val operatorName  : String,
     val customerName  : String?,
     val items         : List<ReceiptItem>,
+    val currency      : String  = "USD",  // tendered currency
     val subTotal      : String,
     val vatRate       : String,
     val vatAmount     : String,

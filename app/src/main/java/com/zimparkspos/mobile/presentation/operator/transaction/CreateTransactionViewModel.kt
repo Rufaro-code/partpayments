@@ -465,7 +465,22 @@ class CreateTransactionViewModel @Inject constructor(
                     .format(java.time.format.DateTimeFormatter.ofPattern("hh:mm a")).lowercase()
             } catch (_: Exception) { txn.txTime }
 
-            val subTotal  = txn.amount - txn.vatAmount
+            // Determine display currency and exchange rate
+            val displayCurrency = txn.breakdown.firstOrNull()?.originalCurrency ?: "USD"
+            val isUSD           = displayCurrency == "USD"
+            // rate: how many originalCurrency units per 1 USD
+            val fxRate          = txn.breakdown.firstOrNull()?.let {
+                if (it.amount > 0) it.originalAmount / it.amount else 1.0
+            } ?: 1.0
+
+            // Convert USD server amounts to display currency
+            fun toDisplay(usdAmount: Double) = usdAmount * fxRate
+            fun fmt(usdAmount: Double)       = String.format("%.2f", toDisplay(usdAmount))
+
+            val totalOriginal   = txn.breakdown.sumOf { it.originalAmount }
+            val subTotalUSD     = txn.amount - txn.vatAmount
+            val changeOriginal  = totalOriginal - toDisplay(txn.amount)
+
             val qrContent = if (txn.receipt != null)
                 "https://fdms.zimra.co.zw/verify/${txn.receipt.receiptNumber}" else ""
 
@@ -476,19 +491,20 @@ class CreateTransactionViewModel @Inject constructor(
                 stationName   = txn.station.name,
                 operatorName  = txn.operatorName,
                 customerName  = txn.customerName,
+                currency      = displayCurrency,
                 items         = txn.itemsList.map { item ->
                     ReceiptItem(
                         description = item.descr,
                         qty         = item.quantity,
-                        unitPrice   = String.format("%.2f", item.unitPrice),
-                        total       = String.format("%.2f", item.totalPrice)
+                        unitPrice   = fmt(item.unitPrice),
+                        total       = fmt(item.totalPrice)
                     )
                 },
-                subTotal      = String.format("%.2f", subTotal),
+                subTotal      = fmt(subTotalUSD),
                 vatRate       = String.format("%.1f", txn.vatRate),
-                vatAmount     = String.format("%.2f", txn.vatAmount),
+                vatAmount     = fmt(txn.vatAmount),
                 shiftId       = txn.shiftId,
-                total         = String.format("%.2f", txn.amount),
+                total         = fmt(txn.amount),
                 qrContent     = qrContent,
                 fiscalCode    = com.zimparkspos.mobile.BuildConfig.FISCAL_CODE,
                 fiscalDeviceId= txn.virtualDeviceId ?: "",
@@ -498,15 +514,12 @@ class CreateTransactionViewModel @Inject constructor(
                 payments      = txn.breakdown.map { b ->
                     ReceiptPayment(
                         type     = b.type,
-                        currency = b.currency,
-                        amount   = String.format("%.2f", b.amount)
+                        currency = b.originalCurrency,
+                        amount   = String.format("%.2f", b.originalAmount)
                     )
                 },
-                changeAmount  = run {
-                    val totalPaid = txn.breakdown.sumOf { it.amount }
-                    val change    = totalPaid - txn.amount
-                    if (change > 0.001) String.format("%.2f", change) else ""
-                }
+                changeAmount  = if (changeOriginal > 0.001)
+                    String.format("%.2f", changeOriginal) else ""
             )
             val result = printerManager.printTransactionReceipt(receiptData)
             if (result is PrintResult.Success) devicePreferences.markReceiptPrinted(txn.ref)

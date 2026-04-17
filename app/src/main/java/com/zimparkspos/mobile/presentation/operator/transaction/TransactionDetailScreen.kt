@@ -248,7 +248,7 @@ fun TransactionDetailContent(
                     transaction.breakdown.forEach { b ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(text = b.type, color = Color.Gray, fontSize = 14.sp)
-                            Text(text = "${b.currency} ${String.format("%.2f", b.amount)}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(text = "${b.originalCurrency} ${String.format("%.2f", b.originalAmount)}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         }
                     }
                 }
@@ -305,17 +305,36 @@ fun TransactionDetailContent(
                     }
                 }
 
-                // Reprint Entry Tickets
+                // Entry Tickets — once-off print
                 if (transaction.hasEntry && entryTicketCount > 0) {
-                    OutlinedButton(
-                        onClick = onReprintEntry,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimGreen)
-                    ) {
-                        Icon(Icons.Default.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "Reprint $entryTicketCount Entry Ticket${if (entryTicketCount > 1) "s" else ""}", fontWeight = FontWeight.SemiBold)
+                    if (!isTicketsPrinted) {
+                        OutlinedButton(
+                            onClick  = onReprintEntry,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape    = RoundedCornerShape(8.dp),
+                            colors   = ButtonDefaults.outlinedButtonColors(contentColor = ZimGreen)
+                        ) {
+                            Icon(Icons.Default.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(text = "Print $entryTicketCount Entry Ticket${if (entryTicketCount > 1) "s" else ""}", fontWeight = FontWeight.SemiBold)
+                        }
+                    } else {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape    = RoundedCornerShape(8.dp),
+                            colors   = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFFE8F5E9))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null,
+                                    tint = ZimGreen, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Entry tickets already printed", fontSize = 13.sp, color = ZimGreen)
+                            }
+                        }
                     }
                 }
 

@@ -1000,26 +1000,35 @@ fun TransactionSuccessScreen(
             }
         } else if (entryTicketCount > 0) {
             if (!entryTicketsPrinted) {
+                // Not yet printed — show print button
                 Button(
-                    onClick = onPrintEntryTickets,
+                    onClick  = onPrintEntryTickets,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ZimGreenLight)
+                    shape    = RoundedCornerShape(8.dp),
+                    colors   = ButtonDefaults.buttonColors(containerColor = ZimGreenLight)
                 ) {
                     Icon(Icons.Default.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Print $entryTicketCount Entry Ticket${if (entryTicketCount > 1) "s" else ""}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
             } else {
-                OutlinedButton(
-                    onClick = onPrintEntryTickets,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, ZimGreenLight)
+                // Printed successfully — show confirmation card, no reprint
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape    = RoundedCornerShape(8.dp),
+                    colors   = CardDefaults.cardColors(containerColor = ZimGreenSurface)
                 ) {
-                    Icon(Icons.Default.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(18.dp), tint = ZimGreenLight)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Print Entry Tickets", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ZimGreenLight)
+                    Row(
+                        modifier              = Modifier.padding(12.dp).fillMaxWidth(),
+                        verticalAlignment     = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null,
+                            tint = ZimGreen, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Entry tickets printed successfully", color = ZimGreen,
+                            fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }

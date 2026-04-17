@@ -37,6 +37,7 @@ import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import com.zimparkspos.mobile.ui.theme.ZimBlack
+import com.zimparkspos.mobile.ui.theme.ZimBlue
 import com.zimparkspos.mobile.ui.theme.ZimPurple
 import com.zimparkspos.mobile.ui.theme.ZimRedLight
 
@@ -200,7 +201,7 @@ fun PendingActionsCard(navController: NavController, data: SupervisorDashboardDa
             icon = Icons.Default.Receipt,
             label = "Transactions",
             value = data.totalTransactions.toString(),
-            tileColor = Color(0xFF1565C0),
+            tileColor = ZimBlue,
             textColor = Color.White,
             onClick = { navController.navigate(NavRoutes.TRANSACTION_HISTORY) }
         )

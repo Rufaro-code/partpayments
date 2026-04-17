@@ -107,36 +107,35 @@ fun CreateQuotationScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     // ── Reference ─────────────────────────────────────────────────────
-                    FormLabel("QUOTATION REFERENCE")
                     OutlinedTextField(
                         value = uiState.ref,
                         onValueChange = viewModel::onRefChange,
-                        placeholder = { Text("e.g. QUO-2026-001") },
+                        label = { Text("Quotation Reference", color = Color.Gray) },
+                        placeholder = { Text("e.g. QUO-2026-001", color = Color.Gray) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         shape = RoundedCornerShape(8.dp),
-                        isError = uiState.error?.contains("reference") == true
                     )
 
                     // ── Customer + Expiry row ─────────────────────────────────────────
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Column(modifier = Modifier.weight(1f)) {
-                            FormLabel("CUSTOMER")
                             OutlinedTextField(
                                 value = uiState.customerName,
                                 onValueChange = viewModel::onCustomerNameChange,
-                                placeholder = { Text("Walk-in if blank") },
+                                label = { Text("Customer Name", color = Color.Gray) },
+                                placeholder = { Text("Walk-in if blank", color = Color.Gray) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                                 shape = RoundedCornerShape(8.dp),
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            FormLabel("EXPIRY DATE")
                             OutlinedTextField(
                                 value = uiState.expiryDate,
                                 onValueChange = {},
-                                placeholder = { Text("yyyy-mm-dd") },
+                                label = { Text("Expiry Date", color = Color.Gray) },
+                                placeholder = { Text("yyyy-mm-dd", color = Color.Gray) },
                                 trailingIcon = {
                                     IconButton(onClick = { showDatePicker = true }) {
                                         Icon(
@@ -154,11 +153,11 @@ fun CreateQuotationScreen(
                     }
 
                     // ── Notes ─────────────────────────────────────────────────────────
-                    FormLabel("NOTES (optional)")
                     OutlinedTextField(
                         value = uiState.notes,
                         onValueChange = viewModel::onNotesChange,
-                        placeholder = { Text("Optional notes...") },
+                        label = { Text("Notes (optional)", color = Color.Gray) },
+                        placeholder = { Text("Optional notes...", color = Color.Gray) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = false,
                         shape = RoundedCornerShape(8.dp),
@@ -187,12 +186,10 @@ fun CreateQuotationScreen(
                         ItemCard(
                             index = index,
                             item = item,
-                            canRemove = uiState.items.size > 1,
                             onDescrChange = { viewModel.onItemDescrChange(index, it) },
                             onUnitPriceChange = { viewModel.onItemUnitPriceChange(index, it) },
                             onQtyChange = { viewModel.onItemQtyChange(index, it) },
                             onHsCodeChange = { viewModel.onItemHsCodeChange(index, it) },
-                            onRemove = { viewModel.removeItem(index) }
                         )
                     }
 
@@ -220,21 +217,23 @@ fun CreateQuotationScreen(
                     HorizontalDivider(color = ZimDivider)
 
                     // ── Total ─────────────────────────────────────────────────────────
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "TOTAL",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = ZimTextSecondary
-                        )
-                        Text(
-                            "USD ${uiState.total}", fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold, color = ZimGreen
-                        )
+                    if(uiState.total != "") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "TOTAL",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ZimTextSecondary
+                            )
+                            Text(
+                                "USD ${uiState.total}", fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold, color = ZimGreen
+                            )
+                        }
                     }
 
                     // ── Error ─────────────────────────────────────────────────────────
@@ -254,12 +253,10 @@ fun CreateQuotationScreen(
 private fun ItemCard(
     index: Int,
     item: QuotationItemInput,
-    canRemove: Boolean,
     onDescrChange: (String) -> Unit,
     onUnitPriceChange: (String) -> Unit,
     onQtyChange: (String) -> Unit,
-    onHsCodeChange: (String) -> Unit,
-    onRemove: () -> Unit
+    onHsCodeChange: (String) -> Unit
 ) {
     Card(
         modifier  = Modifier.fillMaxWidth(),
@@ -272,11 +269,11 @@ private fun ItemCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Description
-            FormLabel("DESCRIPTION")
             OutlinedTextField(
                 value = item.descr,
                 onValueChange = onDescrChange,
-                placeholder = { Text("e.g. Park Entry Adult") },
+                label = { Text("Description", color = Color.Gray) },
+                placeholder = { Text("e.g. Park Entry Adult", color = Color.Gray) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(8.dp),
@@ -285,10 +282,11 @@ private fun ItemCard(
             // Price + Qty row
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(modifier = Modifier.weight(1f)) {
-                    FormLabel("UNIT PRICE")
                     OutlinedTextField(
                         value = item.unitPrice,
                         onValueChange = onUnitPriceChange,
+                        label = { Text("Unit Price", color = Color.Gray) },
+                        placeholder = { Text("0.00", color = Color.Gray) },
                         leadingIcon = {
                             Box(
                                 modifier = Modifier.padding(start = 8.dp).background(ZimGreen, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 4.dp)
@@ -302,11 +300,11 @@ private fun ItemCard(
                 }
                 Column(modifier = Modifier.weight(1f)) {
 
-                    FormLabel("QTY")
                     OutlinedTextField(
                         value = item.quantity,
                         onValueChange = onQtyChange,
-                        placeholder = { Text("1") },
+                        label = { Text("Quantity", color = Color.Gray) },
+                        placeholder = { Text("1", color = Color.Gray) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
@@ -316,7 +314,6 @@ private fun ItemCard(
             }
 
             // HS Code
-            FormLabel("HS CODE (FISCAL)")
             var showHsDropdown by remember { mutableStateOf(false) }
             val hsCodes = listOf(
                 "99001000" to "99001000 – Services at 15.5% VAT",
@@ -331,7 +328,7 @@ private fun ItemCard(
                     value = item.hsCode,
                     onValueChange = onHsCodeChange,
                     readOnly = true,
-                    placeholder = { Text("Select a code...") },
+                    label = { Text("Select HS Code (fiscal)", color = Color.Gray) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showHsDropdown) },
                     modifier = Modifier.fillMaxWidth().menuAnchor(),
                     singleLine = true,
@@ -359,10 +356,4 @@ private fun ItemCard(
             }
         }
     }
-}
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-@Composable
-private fun FormLabel(text: String) {
-    Text(text, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray, letterSpacing = 0.8.sp)
 }

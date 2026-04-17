@@ -19,18 +19,18 @@ import javax.inject.Inject
 
 data class QuotationItemInput(
     val descr: String     = "",
-    val unitPrice: String = "0.00",
-    val quantity: String  = "1",
-    val hsCode: String    = "99001000"   // default HS code
+    val unitPrice: String = "",
+    val quantity: String  = "",
+    val hsCode: String    = ""
 )
 
 data class CreateQuotationUiState(
     val ref: String          = "",
-    val customerName: String = "",       // empty = Walk-in
-    val expiryDate: String   = "",       // yyyy-MM-dd
+    val customerName: String = "",
+    val expiryDate: String   = "",
     val notes: String        = "",
     val items: List<QuotationItemInput> = listOf(QuotationItemInput()),
-    val total: String        = "0.00",
+    val total: String        = "",
     val isSaving: Boolean    = false,
     val success: Boolean     = false,
     val error: String?       = null

@@ -22,7 +22,7 @@ data class ProductFormUiState(
     val price: String = "",
     val selectedCategory: String = "",
     val selectedCategoryCode: String = "",
-    val categories: List<ProductCategory> = emptyList(),  // derived from station products
+    val categories: List<ProductCategory> = emptyList(),
     val isEntryProduct: Boolean = false,
     val hsCode: String = "",
     val isLoading: Boolean = false,

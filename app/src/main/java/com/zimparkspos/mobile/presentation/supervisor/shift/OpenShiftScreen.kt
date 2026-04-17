@@ -130,7 +130,7 @@ fun OpenShiftScreen(
                                     value = uiState.selectedOperator?.fullName ?: "",
                                     onValueChange = {},
                                     readOnly = true,
-                                    label = { Text("Select Operator") },
+                                    label = { Text("Select Operator", color = Color.Gray) },
                                     leadingIcon = {
                                         Icon(Icons.Default.Person, contentDescription = null)
                                     },

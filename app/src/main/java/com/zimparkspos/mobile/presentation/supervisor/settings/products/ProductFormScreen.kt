@@ -168,10 +168,24 @@ fun ProductFormScreen(
                         HorizontalDivider()
                     }
 
-                    FormLabel("PRICE")
+                    OutlinedTextField(
+                        value = uiState.description,
+                        onValueChange = viewModel::onDescriptionChange,
+                        label = { Text("Description", color = Color.Gray) },
+                        placeholder = { Text("e.g. Park Entry - Adult", color = Color.Gray) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    if (isEditMode) {
+                        Text("You can update the description below.", fontSize = 11.sp, color = Color.Gray)
+                    }
+
                     OutlinedTextField(
                         value = uiState.price,
                         onValueChange = viewModel::onPriceChange,
+                        label = { Text("Price", color = Color.Gray) },
+                        placeholder = { Text("0.00", color = Color.Gray) },
                         leadingIcon = {
                             Box(
                                 modifier = Modifier.padding(start = 8.dp).background(ZimGreen, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 4.dp)
@@ -189,29 +203,13 @@ fun ProductFormScreen(
                         Text(uiState.stationId, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
 
-                    HorizontalDivider()
-
-                    FormLabel("DESCRIPTION")
-                    OutlinedTextField(
-                        value = uiState.description,
-                        onValueChange = viewModel::onDescriptionChange,
-                        placeholder = { Text("e.g. Park Entry - Adult") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(8.dp)
-                    )
-                    if (isEditMode) {
-                        Text("You can update the description below.", fontSize = 11.sp, color = Color.Gray)
-                    }
-
-                    FormLabel("CATEGORY")
                     var showCategoryDropdown by remember { mutableStateOf(false) }
                     ExposedDropdownMenuBox(expanded = showCategoryDropdown, onExpandedChange = { showCategoryDropdown = it }) {
                         OutlinedTextField(
                             value = uiState.selectedCategory,
+                            label = { Text("Select Category", color = Color.Gray) },
                             onValueChange = {},
                             readOnly = true,
-                            placeholder = { Text("— Select category —") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showCategoryDropdown) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(),
                             shape = RoundedCornerShape(8.dp)
@@ -235,7 +233,6 @@ fun ProductFormScreen(
                         Text("Entry Product", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
 
-                    FormLabel("HS CODE")
                     var showHsDropdown by remember { mutableStateOf(false) }
                     val hsCodes = listOf(
                         "99001000" to "99001000 – Services at 15.5% VAT",
@@ -250,7 +247,7 @@ fun ProductFormScreen(
                             value = uiState.hsCode,
                             onValueChange = {},
                             readOnly = true,
-                            placeholder = { Text("Select a code...") },
+                            label = { Text("Select HS Code", color = Color.Gray) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showHsDropdown) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(),
                             singleLine = true,

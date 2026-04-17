@@ -25,6 +25,7 @@ val ZimOrangeLight = Color(0xFFFF9800)
 val ZimRedLight = Color(0xFFB45309)
 
 val ZimPurple = Color(0xFF5248E5)
+val ZimBlue = Color(0xFF1565C0)
 
 
 private val DarkColorScheme = darkColorScheme(

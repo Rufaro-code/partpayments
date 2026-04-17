@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -20,8 +21,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.domain.model.CloseShiftData
 import com.zimparkspos.mobile.navigation.NavRoutes
+import com.zimparkspos.mobile.ui.theme.ZimBlue
 import com.zimparkspos.mobile.ui.theme.ZimBrown
 import com.zimparkspos.mobile.ui.theme.ZimGreen
+import com.zimparkspos.mobile.ui.theme.ZimGreenLight
+import com.zimparkspos.mobile.ui.theme.ZimRed
+import com.zimparkspos.mobile.ui.theme.ZimRedLight
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -139,7 +144,7 @@ fun ShiftSummaryContent(summary: CloseShiftData, modifier: Modifier = Modifier) 
         ) {
             Column(
                 modifier = Modifier
-                    .background(ZimGreen)
+                    .background(Brush.horizontalGradient(listOf(ZimGreen, ZimGreenLight)))
                     .padding(16.dp)
             ) {
                 Row(
@@ -203,19 +208,19 @@ fun ShiftSummaryContent(summary: CloseShiftData, modifier: Modifier = Modifier) 
             SummaryCounterCard(
                 label = "Transactions",
                 count = summary.totalTxns,
-                color = ZimGreen,
-                modifier = Modifier.weight(1f)
-            )
-            SummaryCounterCard(
-                label = "Credit Notes",
-                count = summary.creditNotes,
-                color = ZimBrown,
+                color = ZimBlue,
                 modifier = Modifier.weight(1f)
             )
             SummaryCounterCard(
                 label = "Voids",
                 count = summary.voids,
-                color = Color(0xFFE53935),
+                color = ZimRed,
+                modifier = Modifier.weight(1f)
+            )
+            SummaryCounterCard(
+                label = "Credit Notes",
+                count = summary.creditNotes,
+                color = ZimRedLight,
                 modifier = Modifier.weight(1f)
             )
         }

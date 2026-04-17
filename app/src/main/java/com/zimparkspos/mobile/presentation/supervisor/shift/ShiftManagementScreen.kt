@@ -22,12 +22,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
-import com.zimparkspos.mobile.data.remote.dto.ActiveShiftResponse
 import com.zimparkspos.mobile.data.remote.dto.ShiftResponse
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -213,7 +214,7 @@ fun ActiveShiftCard(
                         fontSize = 15.sp
                     )
                     Text(text = "Shift ID: ${shift.id}", color = Color.Gray, fontSize = 12.sp)
-                    Text(text = "Started: ${shift.startTime}", color = Color.Gray, fontSize = 12.sp)
+                    Text(text = "Started: ${formatShiftDate(shift.startFull)}", color = Color.Gray, fontSize = 12.sp)
                 }
             }
 
@@ -231,4 +232,13 @@ fun ActiveShiftCard(
             }
         }
     }
+}
+
+// Helpers
+private fun formatShiftDate(raw: String): String {
+    if (raw.isBlank()) return raw
+    return try {
+        val dt = LocalDateTime.parse(raw.take(19), DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"))
+        dt.format(DateTimeFormatter.ofPattern("yyyy/MM/dd, HH:mm:ss"))
+    } catch (e: Exception) { raw }
 }

@@ -301,7 +301,7 @@ private fun ShiftBannerCard(shift: ShiftData, onCloseShift: () -> Unit) {
                         )
                     }
                 }
-                Text(text = "${shift.type} · Started ${formatShiftDate(shift.startFull)}", fontSize = 12.sp, color = Color.Gray)
+                Text(text = "${shift.type} · Started: ${formatShiftDate(shift.startFull)}", fontSize = 12.sp, color = Color.Gray)
             }
             if (shift.status == "Open") {
                 OutlinedButton(

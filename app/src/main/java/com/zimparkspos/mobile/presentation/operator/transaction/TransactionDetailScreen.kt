@@ -117,14 +117,16 @@ fun TransactionDetailScreen(
             }
             uiState.transaction != null -> {
                 TransactionDetailContent(
-                    transaction = uiState.transaction!!,
+                    transaction      = uiState.transaction!!,
                     entryTicketCount = uiState.entryTickets.size,
-                    isVoiding = uiState.isVoiding,
-                    modifier = Modifier.padding(padding),
-                    onReprint = { /* Bluetooth printing — Sprint 3 */ },
-                    onReprintEntry = { /* Bluetooth printing — Sprint 3 */ },
+                    isVoiding        = uiState.isVoiding,
+                    isReceiptPrinted = uiState.isReceiptPrinted,
+                    isTicketsPrinted = uiState.isTicketsPrinted,
+                    modifier         = Modifier.padding(padding),
+                    onReprint        = { viewModel.reprintReceipt() },
+                    onReprintEntry   = { /* entry ticket reprint — future */ },
                     onIssueCreditNote = { viewModel.showCreditNoteSheet() },
-                    onVoid = { viewModel.showVoidDialog() }
+                    onVoid           = { viewModel.showVoidDialog() }
                 )
             }
         }
@@ -136,6 +138,8 @@ fun TransactionDetailContent(
     transaction: TransactionResponse,
     entryTicketCount: Int,
     isVoiding: Boolean,
+    isReceiptPrinted: Boolean = false,
+    isTicketsPrinted: Boolean = false,
     modifier: Modifier = Modifier,
     onReprint: () -> Unit,
     onReprintEntry: () -> Unit,
@@ -270,16 +274,35 @@ fun TransactionDetailContent(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(text = "Actions", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ZimGreen)
 
-                // Reprint Receipt
-                OutlinedButton(
-                    onClick = onReprint,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimGreen)
-                ) {
-                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "Reprint Receipt", fontWeight = FontWeight.SemiBold)
+                // Reprint Receipt — hidden once printed successfully
+                if (!isReceiptPrinted) {
+                    OutlinedButton(
+                        onClick  = onReprint,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape    = RoundedCornerShape(8.dp),
+                        colors   = ButtonDefaults.outlinedButtonColors(contentColor = ZimGreen)
+                    ) {
+                        Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = "Print Receipt", fontWeight = FontWeight.SemiBold)
+                    }
+                } else {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape    = RoundedCornerShape(8.dp),
+                        colors   = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFFE8F5E9))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null,
+                                tint = ZimGreen, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Receipt already printed", fontSize = 13.sp, color = ZimGreen)
+                        }
+                    }
                 }
 
                 // Reprint Entry Tickets

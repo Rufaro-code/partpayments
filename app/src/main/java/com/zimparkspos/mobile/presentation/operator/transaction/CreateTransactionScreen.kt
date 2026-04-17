@@ -1019,7 +1019,7 @@ fun TransactionSuccessScreen(
                 ) {
                     Icon(Icons.Default.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(18.dp), tint = ZimGreenLight)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Reprint Entry Tickets", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ZimGreenLight)
+                    Text("Print Entry Tickets", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ZimGreenLight)
                 }
             }
         }
@@ -1182,9 +1182,10 @@ fun ReceiptCard(
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()
             Spacer(Modifier.height(4.dp))
-            transaction.receipt?.let { r ->
-                ReceiptDetailRow("Zimra Invoice No:", r.receiptNumber)
-            }
+            val zimraNo = try { com.zimparkspos.mobile.BuildConfig.ZIMRA_INVOICE_NO } catch (_: Exception) { "" }
+            if (zimraNo.isNotBlank()) ReceiptDetailRow("Zimra Invoice No:", zimraNo)
+            val fiscalCode = try { com.zimparkspos.mobile.BuildConfig.FISCAL_CODE } catch (_: Exception) { "" }
+            if (fiscalCode.isNotBlank()) ReceiptDetailRow("Code:", fiscalCode)
             ReceiptDetailRow("Device ID:", transaction.virtualDeviceId ?: "")
             ReceiptDetailRow("Fiscal Day:", transaction.shiftId)
 
@@ -1194,18 +1195,36 @@ fun ReceiptCard(
             Text(text = "Thank you for visiting Zimbabwe National Parks!", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
 
+            // Print button — hidden after successful print (once-off)
             if (!receiptPrinted) {
-                Button(onClick = onPrint, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)) {
+                Button(
+                    onClick  = onPrint,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape    = RoundedCornerShape(8.dp),
+                    colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+                ) {
                     Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = "Print Receipt", fontWeight = FontWeight.Bold)
                 }
             } else {
-                // Printed successfully — show reprint option as outlined button
-                OutlinedButton(onClick = onPrint, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, ZimGreen)) {
-                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp), tint = ZimGreen)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "Reprint Receipt", fontWeight = FontWeight.Bold, color = ZimGreen)
+                // Successfully printed — show confirmation, no reprint
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape    = RoundedCornerShape(8.dp),
+                    colors   = CardDefaults.cardColors(containerColor = ZimGreenSurface)
+                ) {
+                    Row(
+                        modifier            = Modifier.padding(12.dp).fillMaxWidth(),
+                        verticalAlignment   = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null,
+                            tint = ZimGreen, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Receipt printed successfully", color = ZimGreen,
+                            fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }

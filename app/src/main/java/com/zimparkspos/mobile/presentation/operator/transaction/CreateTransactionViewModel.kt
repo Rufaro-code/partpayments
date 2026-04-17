@@ -493,8 +493,7 @@ class CreateTransactionViewModel @Inject constructor(
                 fiscalCode    = com.zimparkspos.mobile.BuildConfig.FISCAL_CODE,
                 fiscalDeviceId= txn.virtualDeviceId ?: "",
                 fiscalDayNo   = txn.shiftId,
-                zimraInvoiceNo= txn.receipt?.receiptNumber
-                    ?: com.zimparkspos.mobile.BuildConfig.ZIMRA_INVOICE_NO,
+                zimraInvoiceNo= com.zimparkspos.mobile.BuildConfig.ZIMRA_INVOICE_NO,
                 isFiscalized  = txn.receipt != null,
                 payments      = txn.breakdown.map { b ->
                     ReceiptPayment(
@@ -502,6 +501,11 @@ class CreateTransactionViewModel @Inject constructor(
                         currency = b.currency,
                         amount   = String.format("%.2f", b.amount)
                     )
+                },
+                changeAmount  = run {
+                    val totalPaid = txn.breakdown.sumOf { it.amount }
+                    val change    = totalPaid - txn.amount
+                    if (change > 0.001) String.format("%.2f", change) else ""
                 }
             )
             val result = printerManager.printTransactionReceipt(receiptData)

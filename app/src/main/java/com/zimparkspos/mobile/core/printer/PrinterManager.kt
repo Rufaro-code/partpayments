@@ -193,6 +193,7 @@ class PrinterManager @Inject constructor(
             lines += L.Row(p.type.replace("_", " "), "${p.currency} ${p.amount}")
         }
         lines += L.Row("PAID", "USD ${d.total}")
+        if (d.changeAmount.isNotBlank()) lines += L.Row("CHANGE", "USD ${d.changeAmount}")
         lines += L.Divider
 
         // ── QR code ───────────────────────────────────────────────────────────
@@ -205,7 +206,7 @@ class PrinterManager @Inject constructor(
         // ── Fiscal block (matches preview: Zimra Invoice, Device ID, Fiscal Day)
         lines += L.Divider
         if (d.fiscalCode.isNotBlank())
-            lines += L.Row("Code :",             d.fiscalCode)
+            lines += L.Row("Code :",             d.fiscalCode)  // local.properties
         if (d.zimraInvoiceNo.isNotBlank())
             lines += L.Row("Zimra Invoice No :", d.zimraInvoiceNo)  // local.properties fallback
         if (d.fiscalDeviceId.isNotBlank())
@@ -255,7 +256,8 @@ class PrinterManager @Inject constructor(
                 is L.Row        -> (TXT_MD + GAP).toInt()
                 is L.Bold       -> (TXT_MD + 4 + GAP).toInt()
                 is L.Item       -> ((TXT_SM + GAP) * 2).toInt()
-                is L.Divider    -> 14
+                is L.Divider        -> 14
+                is L.DashedDivider  -> 14
                 is L.Spacer     -> 16
                 is L.QR         -> 196
             }
@@ -315,6 +317,13 @@ class PrinterManager @Inject constructor(
                     paint.color = Color.BLACK; paint.strokeWidth = 1f
                     y += 7f; canvas.drawLine(8f, y, PRINT_W - 8f, y, paint); y += 7f
                 }
+                is L.DashedDivider -> {
+                    paint.color = Color.LTGRAY; paint.strokeWidth = 2f
+                    val dash = android.graphics.DashPathEffect(floatArrayOf(10f, 10f), 0f)
+                    paint.pathEffect = dash
+                    y += 7f; canvas.drawLine(8f, y, PRINT_W - 8f, y, paint); y += 7f
+                    paint.pathEffect = null
+                }
                 is L.Spacer -> { y += 16f }
                 is L.QR -> {
                     try {
@@ -347,8 +356,9 @@ class PrinterManager @Inject constructor(
         data class Item(val desc: String, val qty: Int,
                         val unit: String, val total: String)               : L()
         data class QR(val content: String)                                 : L()
-        object Divider : L()
-        object Spacer  : L()
+        object Divider       : L()
+        object DashedDivider : L()
+        object Spacer        : L()
     }
 }
 
@@ -372,7 +382,8 @@ data class TransactionReceiptData(
     val fiscalCode    : String  = "",   // BuildConfig.FISCAL_CODE (local.properties)
     val fiscalDeviceId: String  = "",   // registered device ID
     val fiscalDayNo   : String  = "",   // current shift ID
-    val zimraInvoiceNo: String  = "",   // receipt number or BuildConfig.ZIMRA_INVOICE_NO
+    val zimraInvoiceNo: String  = "",   // from BuildConfig.ZIMRA_INVOICE_NO (local.properties)
+    val changeAmount  : String  = "",   // change given to customer
     val isFiscalized  : Boolean = false
 )
 

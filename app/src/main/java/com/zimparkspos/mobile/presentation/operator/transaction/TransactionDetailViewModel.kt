@@ -10,13 +10,22 @@ import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
 import com.zimparkspos.mobile.data.repository.CreditNoteRepository
 import com.zimparkspos.mobile.data.repository.TransactionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import com.zimparkspos.mobile.core.device.DevicePreferences
+import com.zimparkspos.mobile.core.printer.PrinterManager
+import com.zimparkspos.mobile.core.printer.PrintResult
+import com.zimparkspos.mobile.core.printer.ReceiptItem
+import com.zimparkspos.mobile.core.printer.ReceiptPayment
+import com.zimparkspos.mobile.core.printer.TransactionReceiptData
 import javax.inject.Inject
 
 data class TransactionDetailUiState(
     val transaction: TransactionResponse? = null,
+    val isReceiptPrinted: Boolean = false,
+    val isTicketsPrinted: Boolean = false,
     val entryTickets: List<EntryTransactionResponse> = emptyList(),
     val isLoading: Boolean = false,
     val isVoiding: Boolean = false,
@@ -34,7 +43,9 @@ data class TransactionDetailUiState(
 class TransactionDetailViewModel @Inject constructor(
     private val repository: TransactionRepository,
     private val creditNoteRepository: CreditNoteRepository,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val devicePreferences: DevicePreferences,
+    private val printerManager: PrinterManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TransactionDetailUiState())
@@ -46,8 +57,10 @@ class TransactionDetailViewModel @Inject constructor(
             when (val result = repository.getTransaction(ref)) {
                 is ApiResult.Success -> {
                     _uiState.value = _uiState.value.copy(
-                        transaction = result.data,
-                        isLoading = false
+                        transaction      = result.data,
+                        isLoading        = false,
+                        isReceiptPrinted = devicePreferences.isReceiptPrinted(ref),
+                        isTicketsPrinted = devicePreferences.isEntryTicketsPrinted(ref)
                     )
                     // Load entry tickets if transaction has entry
                     if (result.data.hasEntry) {
@@ -188,5 +201,61 @@ class TransactionDetailViewModel @Inject constructor(
 
     fun clearMessages() {
         _uiState.value = _uiState.value.copy(successMessage = null, errorMessage = null)
+    }
+
+    fun reprintReceipt() {
+        val txn = _uiState.value.transaction ?: return
+        if (_uiState.value.isReceiptPrinted) return  // once-off
+        viewModelScope.launch(Dispatchers.IO) {
+            printerManager.init()
+            val formattedDate = try {
+                java.time.LocalDate.parse(txn.txDate)
+                    .format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy"))
+            } catch (_: Exception) { txn.txDate }
+            val formattedTime = try {
+                java.time.LocalTime.parse(txn.txTime)
+                    .format(java.time.format.DateTimeFormatter.ofPattern("hh:mm a")).lowercase()
+            } catch (_: Exception) { txn.txTime }
+            val subTotal  = txn.amount - txn.vatAmount
+            val qrContent = if (txn.receipt != null)
+                "https://fdms.zimra.co.zw/verify/${txn.receipt.receiptNumber}" else ""
+            val receiptData = TransactionReceiptData(
+                ref           = txn.ref,
+                date          = formattedDate,
+                time          = formattedTime,
+                stationName   = txn.station.name,
+                operatorName  = txn.operatorName,
+                customerName  = txn.customerName,
+                items         = txn.itemsList.map { item ->
+                    ReceiptItem(
+                        description = item.descr,
+                        qty         = item.quantity,
+                        unitPrice   = String.format("%.2f", item.unitPrice),
+                        total       = String.format("%.2f", item.totalPrice)
+                    )
+                },
+                subTotal      = String.format("%.2f", subTotal),
+                vatRate       = String.format("%.1f", txn.vatRate),
+                vatAmount     = String.format("%.2f", txn.vatAmount),
+                shiftId       = txn.shiftId,
+                total         = String.format("%.2f", txn.amount),
+                qrContent     = qrContent,
+                fiscalCode    = try { com.zimparkspos.mobile.BuildConfig.FISCAL_CODE } catch (_: Exception) { "" },
+                fiscalDeviceId= txn.virtualDeviceId ?: "",
+                fiscalDayNo   = txn.shiftId,
+                zimraInvoiceNo= try { com.zimparkspos.mobile.BuildConfig.ZIMRA_INVOICE_NO } catch (_: Exception) { "" },
+                payments      = txn.breakdown.map { b ->
+                    ReceiptPayment(
+                        type = b.type, currency = b.currency,
+                        amount = String.format("%.2f", b.amount)
+                    )
+                }
+            )
+            val result = printerManager.printTransactionReceipt(receiptData)
+            if (result is PrintResult.Success) {
+                devicePreferences.markReceiptPrinted(txn.ref)
+                _uiState.value = _uiState.value.copy(isReceiptPrinted = true)
+            }
+        }
     }
 }

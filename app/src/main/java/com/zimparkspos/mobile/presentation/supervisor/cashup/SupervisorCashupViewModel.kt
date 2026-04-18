@@ -62,20 +62,8 @@ class SupervisorCashupViewModel @Inject constructor(
             val shifts     = shiftRepository.getStationShifts(stationId)
             val pendingIds = cashupPreferences.getPendingShiftIds().toSet()
 
-            // Only show shifts that are PENDING (not WAIVED — those need operator resubmission)
-            // Only show PENDING shifts — WAIVED go back to queue only when operator resubmits
             val pending = shifts
                 .filter { it.id in pendingIds }
-                .filter { shift ->
-                    cashupPreferences.getCashupStatus(shift.id) == "PENDING"
-                }
-                .filter { shift ->
-                    cashupPreferences.getCashupStatus(shift.id) == "PENDING"
-                }
-                .filter { shift ->
-                    val status = cashupPreferences.getCashupStatus(shift.id)
-                    status == CashupPreferences.STATUS_PENDING
-                }
                 .map { shift ->
                     PendingCashupItem(
                         shiftId      = shift.id,
@@ -186,48 +174,29 @@ class SupervisorCashupViewModel @Inject constructor(
 
     private fun submitDecision(decision: String) {
         val state   = _uiState.value
-        val shift   = state.selectedShift ?: return
+        val shiftId = state.selectedShift?.shiftId ?: return
 
         viewModelScope.launch {
             _uiState.value = state.copy(isSubmitting = true, errorMessage = null)
 
+            // Save to DataStore so operator sees the result
             if (decision == "APPROVED") {
-                // Save approved status first
-                cashupPreferences.approveCashup(shift.shiftId, state.supervisorNotes)
-
-                // Supervisor closes the shift on behalf of operator
-                val closeResult = shiftRepository.closeShift(
-                    username    = shift.operatorName,
-                    cashupLines = emptyList()  // supervisor close — no cashup lines required
-                )
-
-                val successMsg = when (closeResult) {
-                    is ShiftResult.CloseSuccess,
-                    is ShiftResult.Success ->
-                        "✓ Cashup approved — shift ${shift.shiftId} fully closed"
-                    is ShiftResult.Error   ->
-                        "✓ Cashup approved — shift may already be closed: ${closeResult.message}"
-                    else -> "✓ Cashup approved"
-                }
-
-                _uiState.value = _uiState.value.copy(
-                    isSubmitting   = false,
-                    successMessage = successMsg,
-                    selectedShift  = null,
-                    reviewRows     = emptyList()
-                )
+                cashupPreferences.approveCashup(shiftId, state.supervisorNotes)
             } else {
-                // WAIVED — just notify operator, shift stays open for resubmission
-                cashupPreferences.waiveCashup(shift.shiftId, state.supervisorNotes)
-
-                _uiState.value = _uiState.value.copy(
-                    isSubmitting   = false,
-                    successMessage = "⚠ Cashup waived — operator must correct and resubmit",
-                    selectedShift  = null,
-                    reviewRows     = emptyList()
-                )
+                cashupPreferences.waiveCashup(shiftId, state.supervisorNotes)
             }
 
+            val successMsg = when (decision) {
+                "APPROVED" -> "✓ Cashup approved — shift fully closed"
+                else       -> "⚠ Cashup waived — operator must resubmit"
+            }
+
+            _uiState.value = _uiState.value.copy(
+                isSubmitting  = false,
+                successMessage = successMsg,
+                selectedShift = null,
+                reviewRows    = emptyList()
+            )
             loadPending()
         }
     }

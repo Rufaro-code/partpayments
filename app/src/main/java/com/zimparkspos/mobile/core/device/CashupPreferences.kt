@@ -121,6 +121,20 @@ class CashupPreferences @Inject constructor(
         return raw.split(",").filter { it.isNotBlank() }
     }
 
+    // ── Clear cashup after approval ───────────────────────────────────────────
+
+    suspend fun clearCashup(shiftId: String) {
+        devicePreferences.editDataStore { prefs ->
+            prefs.remove(keyDeclared(shiftId))
+            prefs.remove(keyStatus(shiftId))
+            prefs.remove(keyNotes(shiftId))
+            if (prefs[KEY_ACTIVE_CASHUP_SHIFT] == shiftId) {
+                prefs[KEY_ACTIVE_CASHUP_SHIFT] = ""
+            }
+            removeFromPending(prefs, shiftId)
+        }
+    }
+
     // ── Helper ────────────────────────────────────────────────────────────────
 
     private fun removeFromPending(

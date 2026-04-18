@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -66,6 +65,31 @@ fun OperatorDashboardScreen(
             navController.navigate(it) { popUpTo(0) { inclusive = true } }
             viewModel.onNavigationHandled()
         }
+    }
+
+    // ── Approved — shift fully closed, logging out ────────────────────────────
+    if (uiState.cashupStatus == "APPROVED") {
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .background(Brush.verticalGradient(listOf(ZimGreen, ZimGreenLight))),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.padding(32.dp)
+            ) {
+                Text("✅", fontSize = 72.sp)
+                Text("Cashup Approved!", fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold, color = Color.White)
+                Text("Your shift has been fully closed.\nLogging you out...",
+                        fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                CircularProgressIndicator(color = Color.White,
+                    modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
+            }
+        }
+        return@OperatorDashboardScreen
     }
 
     // ── Block ALL rendering until first load completes ────────────────────────
@@ -312,119 +336,47 @@ private fun ShiftBannerCard(
     navController: NavController,
     onCloseShift : () -> Unit
 ) {
-    // Determine display status and colors
-    val (dotColor, bgColor, borderColor, statusLabel) = when (cashupStatus) {
-        "PENDING"  -> listOf(ZimOrange, ZimOrange.copy(alpha = 0.06f),
-            ZimOrange.copy(alpha = 0.3f), "PENDING CLOSE")
-        "WAIVED"   -> listOf(ZimRed, ZimRed.copy(alpha = 0.06f),
-            ZimRed.copy(alpha = 0.3f), "RESUBMIT REQUIRED")
-        "APPROVED" -> listOf(ZimGreen, ZimGreen.copy(alpha = 0.06f),
-            ZimGreen.copy(alpha = 0.25f), "CLOSED")
-        else       -> listOf(
-            if (shift.status == "Open") ZimGreen else ZimRed,
-            ZimGreen.copy(alpha = 0.06f), ZimGreen.copy(alpha = 0.25f),
-            shift.status.uppercase()
-        )
-    }
-
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape    = RoundedCornerShape(12.dp),
-        colors   = CardDefaults.cardColors(containerColor = bgColor as Color),
-        border   = androidx.compose.foundation.BorderStroke(1.dp, borderColor as Color)
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = ZimGreen.copy(alpha = 0.06f)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, ZimGreen.copy(alpha = 0.25f))
     ) {
-        Column(modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-
-            Row(modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor as Color))
-                        Text(cashupShiftId.ifBlank { shift.id },
-                            fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
-                        Box(Modifier
-                            .background(dotColor.copy(alpha = 0.15f), RoundedCornerShape(20.dp))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)) {
-                            Text(statusLabel as String, fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold, color = dotColor)
-                        }
-                    }
-                    Text("Started: ${formatShiftDate(shift.startFull)}",
-                        fontSize = 12.sp, color = Color.Gray)
-                }
-
-                // Action button based on cashup state
-                when (cashupStatus) {
-                    "PENDING" -> {
-                        // No action — waiting for supervisor
-                        Box(Modifier
-                            .background(ZimOrange.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp)) {
-                            Text("Awaiting Review", fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold, color = ZimOrange)
-                        }
-                    }
-                    "WAIVED" -> {
-                        Button(onClick = {
-                            navController.navigate(
-                                NavRoutes.cashupDeclaration(cashupShiftId, "—", "—", 0, 0.0))
-                        }, shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ZimOrange)) {
-                            Icon(Icons.Default.Refresh, null, Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Resubmit", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
-                    }
-                    "APPROVED" -> {
-                        Box(Modifier
-                            .background(ZimGreen.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp)) {
-                            Text("✓ Approved", fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold, color = ZimGreen)
-                        }
-                    }
-                    else -> {
-                        if (shift.status == "Open") {
-                            OutlinedButton(onClick = onCloseShift,
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimRed),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, ZimRed)) {
-                                Text("Close Shift",
-                                    fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            }
-                        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(modifier = Modifier.size(8.dp).clip(CircleShape)
+                        .background(if (shift.status == "Open") ZimGreen else ZimRed))
+                    Text(text = shift.id, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                if (shift.status == "Open") ZimGreen.copy(alpha = 0.12f) else ZimRed.copy(alpha = 0.12f),
+                                RoundedCornerShape(20.dp)
+                            )
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = shift.status.uppercase(),
+                            fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                            color = if (shift.status == "Open") ZimGreen else ZimRed
+                        )
                     }
                 }
+                Text(text = "${shift.type} · Started: ${formatShiftDate(shift.startFull)}", fontSize = 12.sp, color = Color.Gray)
             }
-
-            // Status description strip
-            when (cashupStatus) {
-                "PENDING" -> {
-                    Row(Modifier.fillMaxWidth()
-                        .background(ZimOrange.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
-                        .padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Info, null,
-                            tint = ZimOrange, modifier = Modifier.size(14.dp))
-                        Text("Shift is pending closure. Awaiting supervisor cashup approval.",
-                            fontSize = 12.sp, color = ZimOrange)
-                    }
-                }
-                "WAIVED" -> {
-                    Row(Modifier.fillMaxWidth()
-                        .background(ZimRed.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
-                        .padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Warning, null,
-                            tint = ZimRed, modifier = Modifier.size(14.dp))
-                        Text("Cashup waived — discrepancies found. Please resubmit with corrected amounts.",
-                            fontSize = 12.sp, color = ZimRed)
-                    }
+            if (shift.status == "Open") {
+                OutlinedButton(
+                    onClick = onCloseShift,
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimRed),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ZimRed)
+                ) {
+                    Text("Close Shift", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
         }

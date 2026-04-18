@@ -107,7 +107,6 @@ class CashupViewModel @Inject constructor(
                 actualsMap[key] = (actualsMap[key] ?: 0.0) + b.originalAmount
             }
         }
-        val saved = cashupPreferences.getDeclared(shiftId)
         return actualsMap.entries.map { (key, amount) ->
             val parts    = key.split("|", limit = 2)
             val type     = parts.getOrElse(0) { key }
@@ -116,7 +115,7 @@ class CashupViewModel @Inject constructor(
                 type     = type,
                 currency = currency,
                 actual   = amount,
-                declared = saved[key]?.let { String.format("%.2f", it) } ?: ""
+                declared = ""  // always blank — operator must physically count and declare
             )
         }.sortedWith(compareBy({ it.type }, { it.currency }))
     }
@@ -140,8 +139,8 @@ class CashupViewModel @Inject constructor(
                 errorMessage = "No payment activity found for this shift.")
             return
         }
-        // Validate at least one declared amount is filled
-        val hasAtLeastOne = state.rows.any { (it.declared.toDoubleOrNull() ?: 0.0) > 0.0 }
+        // Validate — at least one row must have a declared amount
+        val hasAtLeastOne = state.rows.any { it.declared.toDoubleOrNull()?.let { v -> v > 0 } == true }
         if (!hasAtLeastOne) {
             _uiState.value = state.copy(
                 errorMessage = "Please enter at least one declared amount before submitting.")

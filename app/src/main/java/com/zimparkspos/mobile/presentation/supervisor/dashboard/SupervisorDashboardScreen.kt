@@ -246,18 +246,7 @@ fun PendingActionsCard(navController: NavController, data: SupervisorDashboardDa
             onClick = { navController.navigate(NavRoutes.TRANSACTION_HISTORY) }
         )
     }
-    // Cashup Reviews tile
-    if (pendingCashupCount > 0) {
-        StatTile(
-            modifier  = Modifier.fillMaxWidth(),
-            icon      = Icons.Default.AccountBalance,
-            label     = "Cashup Reviews",
-            value     = "$pendingCashupCount pending",
-            tileColor = ZimOrange,
-            textColor = Color.White,
-            onClick   = { navController.navigate(NavRoutes.SUPERVISOR_CASHUP) }
-        )
-    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)

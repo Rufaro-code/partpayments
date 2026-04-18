@@ -235,6 +235,19 @@ class DashboardViewModel @Inject constructor(
                     cashupPreferences.getCashupNotes(activeShiftId) else ""
                 val pendingCount = cashupPreferences.getPendingShiftIds().size
 
+                // If APPROVED — clear DataStore and logout operator
+                if (cashupStatus == "APPROVED") {
+                    cashupPreferences.clearCashup(activeShiftId)
+                    _uiState.value = _uiState.value.copy(
+                        isInitialized = true,
+                        cashupStatus  = "APPROVED"  // briefly show approved state
+                    )
+                    kotlinx.coroutines.delay(2000)  // show approved for 2 seconds
+                    logoutUseCase()
+                    _uiState.value = _uiState.value.copy(navigateTo = "login")
+                    return
+                }
+
                 _uiState.value = _uiState.value.copy(
                     shiftData          = result.shift,
                     // Keep dashboard visible when cashup is pending/waived
@@ -256,6 +269,19 @@ class DashboardViewModel @Inject constructor(
                 val waiverNotes  = if (cashupStatus == "WAIVED" && !activeId.isNullOrBlank())
                     cashupPreferences.getCashupNotes(activeId) else ""
                 val pendingCount = cashupPreferences.getPendingShiftIds().size
+
+                // If APPROVED — clear and logout
+                if (cashupStatus == "APPROVED") {
+                    if (!activeId.isNullOrBlank()) cashupPreferences.clearCashup(activeId)
+                    _uiState.value = _uiState.value.copy(
+                        isInitialized = true,
+                        cashupStatus  = "APPROVED"
+                    )
+                    kotlinx.coroutines.delay(2000)
+                    logoutUseCase()
+                    _uiState.value = _uiState.value.copy(navigateTo = "login")
+                    return
+                }
 
                 _uiState.value = _uiState.value.copy(
                     isShiftOpen       = cashupStatus == "PENDING" || cashupStatus == "WAIVED",

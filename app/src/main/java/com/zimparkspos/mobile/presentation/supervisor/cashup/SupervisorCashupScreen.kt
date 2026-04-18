@@ -24,6 +24,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.ui.theme.*
+import com.zimparkspos.mobile.ui.theme.ZimTextPrimary
+import com.zimparkspos.mobile.ui.theme.ZimBorder
+import com.zimparkspos.mobile.ui.theme.ZimBackground
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -282,124 +285,122 @@ private fun ReviewDialog(
                                 fontSize = 13.sp, color = ZimTextSecondary)
                         }
                     } else {
-                        Card(modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = ZimBackground)) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                // Header
-                                Row(modifier = Modifier.fillMaxWidth()) {
-                                    Text("METHOD", fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = ZimTextSecondary,
-                                        modifier = Modifier.weight(1.5f))
-                                    Text("DECLARED", fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = ZimTextSecondary,
-                                        textAlign = TextAlign.End,
-                                        modifier = Modifier.weight(1.5f))
-                                    Text("ACTUAL", fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = ZimTextSecondary,
-                                        textAlign = TextAlign.End,
-                                        modifier = Modifier.weight(1.1f))
-                                    Text("SHORT", fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = ZimTextSecondary,
-                                        textAlign = TextAlign.End,
-                                        modifier = Modifier.weight(1.1f))
+                        // ── Card-per-row design — mobile friendly ─────────────
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            uiState.reviewRows.forEach { row ->
+                                val key       = "${row.type}|${row.currency}"
+                                val decStr    = uiState.editedDeclared[key]
+                                    ?: String.format("%.2f", row.declared)
+                                val dec       = decStr.replace(",", ".").toDoubleOrNull() ?: row.declared
+                                val shortfall = row.actual - dec
+                                val cardBg = when {
+                                    shortfall > 0.01  -> Color(0xFFFFEBEE)
+                                    shortfall < -0.01 -> Color(0xFFF1F8E9)
+                                    else              -> ZimBackground
                                 }
-                                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                                val shortColor = when {
+                                    shortfall > 0.01  -> ZimRed
+                                    shortfall < -0.01 -> ZimGreenLight
+                                    else              -> ZimGreen
+                                }
+                                val shortLabel = when {
+                                    shortfall > 0.01  -> "Short: ${row.currency} ${String.format("%.2f", shortfall)}"
+                                    shortfall < -0.01 -> "Over: ${row.currency} ${String.format("%.2f", -shortfall)}"
+                                    else              -> "✓ Exact"
+                                }
 
-                                uiState.reviewRows.forEach { row ->
-                                    val key      = "${row.type}|${row.currency}"
-                                    val dec      = uiState.editedDeclared[key]
-                                        ?.toDoubleOrNull() ?: row.declared
-                                    val shortfall = row.actual - dec
-                                    val rowBg = when {
-                                        shortfall > 0.01  -> Color(0xFFFFEBEE)
-                                        shortfall < -0.01 -> Color(0xFFF1F8E9)
-                                        else              -> Color.Transparent
-                                    }
-                                    val shortColor = when {
-                                        shortfall > 0.01  -> ZimRed
-                                        shortfall < -0.01 -> ZimGreenLight
-                                        else              -> ZimTextSecondary
-                                    }
-                                    val shortLabel = when {
-                                        shortfall > 0.01  ->
-                                            "-${row.currency} ${String.format("%.2f", shortfall)}"
-                                        shortfall < -0.01 ->
-                                            "+${row.currency} ${String.format("%.2f", -shortfall)}"
-                                        else -> "✓"
-                                    }
-                                    Row(modifier = Modifier.fillMaxWidth()
-                                        .background(rowBg, RoundedCornerShape(6.dp))
-                                        .padding(vertical = 4.dp, horizontal = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically) {
-                                        Column(modifier = Modifier.weight(1.5f)) {
-                                            Text(row.type.replace("_", " "),
-                                                fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                            Text(row.currency, fontSize = 10.sp,
-                                                color = ZimTextSecondary)
-                                        }
-                                        Column(modifier = Modifier.weight(1.5f),
-                                            horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                                            // Show operator declared (read-only display)
-                                            Text(
-                                                "${row.currency} ${String.format("%.2f", row.declared)}",
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (shortfall > 0.01) ZimRed
-                                                else if (shortfall < -0.01) ZimGreenLight
-                                                else ZimTextPrimary,
-                                                textAlign = TextAlign.End
-                                            )
-                                            // Supervisor correction field — only shown when shortfall
-                                            if (shortfall > 0.01) {
-                                                Spacer(Modifier.height(2.dp))
-                                                OutlinedTextField(
-                                                    value = uiState.editedDeclared[key]
-                                                        ?: String.format("%.2f", row.declared),
-                                                    onValueChange = { viewModel.onEditDeclared(key, it) },
-                                                    modifier = Modifier.fillMaxWidth().height(42.dp),
-                                                    singleLine = true,
-                                                    keyboardOptions = KeyboardOptions(
-                                                        keyboardType = KeyboardType.Decimal),
-                                                    textStyle = LocalTextStyle.current.copy(
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        textAlign = TextAlign.End),
-                                                    placeholder = {
-                                                        Text("Correct amount", fontSize = 10.sp,
-                                                            color = ZimTextHint,
-                                                            textAlign = TextAlign.End,
-                                                            modifier = Modifier.fillMaxWidth())
-                                                    },
-                                                    label = { Text("Corrected", fontSize = 9.sp) },
-                                                    shape = RoundedCornerShape(8.dp)
-                                                )
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape    = RoundedCornerShape(12.dp),
+                                    colors   = CardDefaults.cardColors(containerColor = cardBg)
+                                ) {
+                                    Column(modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+                                        // Method + status badge
+                                        Row(modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Column {
+                                                Text(row.type.replace("_", " "),
+                                                    fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                                Text(row.currency, fontSize = 12.sp,
+                                                    color = ZimTextSecondary)
+                                            }
+                                            Box(modifier = Modifier
+                                                .background(shortColor.copy(alpha = 0.15f),
+                                                    RoundedCornerShape(20.dp))
+                                                .padding(horizontal = 10.dp, vertical = 4.dp)) {
+                                                Text(shortLabel, fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = shortColor)
                                             }
                                         }
-                                        Text(
-                                            "${row.currency} ${String.format("%.2f", row.actual)}",
-                                            fontSize = 12.sp, textAlign = TextAlign.End,
-                                            modifier = Modifier.weight(1.1f).padding(start = 4.dp))
-                                        Text(shortLabel, fontSize = 11.sp,
-                                            color = shortColor,
-                                            fontWeight = FontWeight.Bold,
-                                            textAlign = TextAlign.End,
-                                            modifier = Modifier.weight(1.1f).padding(start = 4.dp))
-                                    }
-                                    Spacer(Modifier.height(4.dp))
-                                }
 
-                                // Legend
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    LegendItem("- Shortage", ZimRed)
-                                    LegendItem("+ Overage",  ZimGreenLight)
-                                    LegendItem("✓ Exact",    ZimTextSecondary)
+                                        // Declared vs Actual side by side
+                                        Row(modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            // Actual (system)
+                                            Card(modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(8.dp),
+                                                colors = CardDefaults.cardColors(
+                                                    containerColor = Color.White.copy(alpha = 0.6f))) {
+                                                Column(modifier = Modifier.padding(10.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally) {
+                                                    Text("SYSTEM", fontSize = 9.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = ZimTextSecondary)
+                                                    Spacer(Modifier.height(4.dp))
+                                                    Text(String.format("%.2f", row.actual),
+                                                        fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                                                        color = ZimGreen)
+                                                }
+                                            }
+                                            // Declared (editable)
+                                            Card(modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(8.dp),
+                                                colors = CardDefaults.cardColors(
+                                                    containerColor = Color.White)) {
+                                                Column(modifier = Modifier.padding(
+                                                    start = 10.dp, end = 10.dp,
+                                                    top = 6.dp, bottom = 6.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally) {
+                                                    Text("DECLARED", fontSize = 9.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = ZimTextSecondary)
+                                                    OutlinedTextField(
+                                                        value = decStr,
+                                                        onValueChange = { v ->
+                                                            viewModel.onEditDeclared(key,
+                                                                v.replace(",", "."))
+                                                        },
+                                                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                                                        singleLine = true,
+                                                        keyboardOptions = KeyboardOptions(
+                                                            keyboardType = KeyboardType.Number),
+                                                        textStyle = LocalTextStyle.current.copy(
+                                                            fontSize = 18.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            textAlign = TextAlign.Center,
+                                                            color = ZimTextPrimary),
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        colors = OutlinedTextFieldDefaults.colors(
+                                                            focusedBorderColor = ZimGreen,
+                                                            unfocusedBorderColor = ZimBorder
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
+                            }
+                            // Legend
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                modifier = Modifier.padding(horizontal = 4.dp)) {
+                                LegendItem("Short", ZimRed)
+                                LegendItem("Over",  ZimGreenLight)
+                                LegendItem("Exact", ZimGreen)
                             }
                         }
                     }

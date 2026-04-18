@@ -451,33 +451,63 @@ private fun DeclarationRow(
     isBlind  : Boolean,
     onChanged: (String) -> Unit
 ) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(2f)) {
-            Text(row.type.replace("_", " "),
-                fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(row.currency, fontSize = 11.sp, color = ZimTextSecondary)
-        }
-        OutlinedTextField(
-            value         = row.declared,
-            onValueChange = onChanged,
-            modifier      = Modifier.weight(1.5f).height(52.dp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine    = true,
-            shape         = RoundedCornerShape(10.dp),
-            textStyle     = LocalTextStyle.current.copy(
-                fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.End),
-            placeholder   = {
-                Text("0.00", fontSize = 13.sp, color = ZimTextHint,
-                    modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.End)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape    = RoundedCornerShape(12.dp),
+        colors   = CardDefaults.cardColors(containerColor = ZimBackground),
+        elevation = CardDefaults.cardElevation(0.dp)
+    ) {
+        Column(modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Method + currency header
+            Row(modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(row.type.replace("_", " "),
+                    fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Box(modifier = Modifier
+                    .background(ZimGreen.copy(alpha = 0.1f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 8.dp, vertical = 2.dp)) {
+                    Text(row.currency, fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold, color = ZimGreen)
+                }
             }
-        )
-        if (!isBlind) {
-            Text("${row.currency} ${String.format("%.2f", row.actual)}",
-                fontSize = 12.sp, color = ZimGreenLight,
-                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End,
-                modifier = Modifier.weight(1.3f).padding(start = 8.dp))
+            // System total (non-blind)
+            if (!isBlind) {
+                Row(modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("System Total", fontSize = 12.sp, color = ZimTextSecondary)
+                    Text("${row.currency} ${String.format("%.2f", row.actual)}",
+                        fontSize = 13.sp, color = ZimGreenLight,
+                        fontWeight = FontWeight.SemiBold)
+                }
+            }
+            // Large input field — full width, easy to tap
+            OutlinedTextField(
+                value         = row.declared,
+                onValueChange = { input ->
+                    // Normalize comma to period for locale compatibility
+                    onChanged(input.replace(",", "."))
+                },
+                modifier      = Modifier.fillMaxWidth().height(60.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine    = true,
+                shape         = RoundedCornerShape(10.dp),
+                label         = { Text("Your Count (${row.currency})", fontSize = 12.sp) },
+                textStyle     = LocalTextStyle.current.copy(
+                    fontSize   = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign  = TextAlign.Center),
+                placeholder   = {
+                    Text("0.00", fontSize = 18.sp, color = ZimTextHint,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center)
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor   = ZimGreen,
+                    focusedLabelColor    = ZimGreen
+                )
+            )
         }
     }
 }

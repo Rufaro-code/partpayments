@@ -6,6 +6,7 @@ import com.zimparkspos.mobile.data.remote.dto.OpenShiftRequest
 import com.zimparkspos.mobile.data.remote.dto.OperatorResponse
 import com.zimparkspos.mobile.data.remote.dto.PagedOperatorResponse
 import com.zimparkspos.mobile.data.remote.dto.ShiftResponse
+import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -19,7 +20,7 @@ interface ShiftApiService {
     suspend fun openShift(@Body request: OpenShiftRequest): Response<ShiftResponse>
 
     @POST("shifts/close/{username}")
-    suspend fun closeShift(@Path("username") username: String): Response<CloseShiftResponse>
+    suspend fun closeShift(@Path("username") username: String, @Body request: com.zimparkspos.mobile.data.remote.dto.CloseShiftRequest): Response<CloseShiftResponse>
 
     @GET("shifts/{username}")
     suspend fun getShift(@Path("username") username: String): Response<ShiftResponse>
@@ -37,6 +38,11 @@ interface ShiftApiService {
     suspend fun getShiftSummary(
         @Path("username") username: String
     ): Response<CloseShiftResponse>
+
+    @GET("shifts/{shiftId}/transactions")
+    suspend fun getShiftTransactions(
+        @Path("shiftId") shiftId: String
+    ): Response<List<TransactionResponse>>
 
     @GET("shifts/station/{stationId}")
     suspend fun getStationShifts(

@@ -33,7 +33,8 @@ fun AppDrawerContent(
     deviceId: Long          = 0L,
     deviceSerial: String    = "",
     isFiscalLinked: Boolean = false,
-    isFiscalizationEnabled: Boolean = true
+    isFiscalizationEnabled: Boolean = true,
+    pendingCashupCount: Int = 0
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -112,7 +113,16 @@ fun AppDrawerContent(
                 Spacer(Modifier.width(16.dp))
                 Text(item.label, fontSize = 15.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    color = itemColor)
+                    color = itemColor,
+                    modifier = Modifier.weight(1f))
+                // Show badge for Cashup Reviews
+                if (item.route == com.zimparkspos.mobile.navigation.NavRoutes.SUPERVISOR_CASHUP
+                    && pendingCashupCount > 0) {
+                    Badge(containerColor = com.zimparkspos.mobile.ui.theme.ZimOrange) {
+                        Text("$pendingCashupCount", color = androidx.compose.ui.graphics.Color.White,
+                            fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
 

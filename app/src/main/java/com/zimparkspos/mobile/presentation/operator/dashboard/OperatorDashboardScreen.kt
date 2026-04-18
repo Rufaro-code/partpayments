@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,6 +34,15 @@ import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimRedLight
+import androidx.compose.ui.window.Dialog
+import com.zimparkspos.mobile.core.device.CashupPreferences
+import com.zimparkspos.mobile.ui.theme.ZimBackground
+import com.zimparkspos.mobile.ui.theme.ZimBorder
+import com.zimparkspos.mobile.ui.theme.ZimGreenSurface
+import com.zimparkspos.mobile.ui.theme.ZimOrange
+import com.zimparkspos.mobile.ui.theme.ZimOrangeLight
+import com.zimparkspos.mobile.ui.theme.ZimTextPrimary
+import com.zimparkspos.mobile.ui.theme.ZimTextSecondary
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 private fun formatShiftDate(raw: String): String {
@@ -49,6 +59,7 @@ fun OperatorDashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    var showCashupDialog by remember { mutableStateOf(true) }
 
     LaunchedEffect(uiState.navigateTo) {
         uiState.navigateTo?.let {
@@ -65,8 +76,9 @@ fun OperatorDashboardScreen(
         return@OperatorDashboardScreen
     }
 
-    // ── No active shift screen (only shown after data is loaded) ──────────────
-    if (!uiState.isShiftOpen) {
+    // ── No active shift screen — but show dashboard if cashup pending/waived ──
+    val hasPendingCashup = uiState.cashupStatus == "PENDING" || uiState.cashupStatus == "WAIVED"
+    if (!uiState.isShiftOpen && !hasPendingCashup) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -136,11 +148,35 @@ fun OperatorDashboardScreen(
                     isRefreshing = uiState.isLoading
                 )
 
+                // ── Cashup status banner (shown on dashboard) ─────────────────
+                when (uiState.cashupStatus) {
+                    "PENDING" -> CashupPendingBanner()
+                    "WAIVED"  -> CashupWaivedBanner(
+                        notes   = uiState.cashupWaiverNotes,
+                        shiftId = uiState.cashupShiftId,
+                        navController = navController
+                    )
+                }
+
+                // ── Cashup status popup dialog (shown once on login) ───────────
+                if (showCashupDialog && uiState.cashupStatus != null) {
+                    CashupStatusDialog(
+                        status       = uiState.cashupStatus!!,
+                        notes        = uiState.cashupWaiverNotes,
+                        shiftId      = uiState.cashupShiftId,
+                        navController = navController,
+                        onDismiss    = { showCashupDialog = false }
+                    )
+                }
+
                 // ── Shift summary banner ───────────────────────────────────────
                 uiState.shiftData?.let { shift ->
                     ShiftBannerCard(
-                        shift = shift,
-                        onCloseShift = { navController.navigate(NavRoutes.closeShift(uiState.username)) }
+                        shift         = shift,
+                        cashupStatus  = uiState.cashupStatus,
+                        cashupShiftId = uiState.cashupShiftId,
+                        navController = navController,
+                        onCloseShift  = { navController.navigate(NavRoutes.closeShift(uiState.username)) }
                     )
                 }
 
@@ -269,48 +305,126 @@ private fun DashboardHeader(
 // ─── Shift Banner Card ────────────────────────────────────────────────────────
 
 @Composable
-private fun ShiftBannerCard(shift: ShiftData, onCloseShift: () -> Unit) {
+private fun ShiftBannerCard(
+    shift        : ShiftData,
+    cashupStatus : String?,
+    cashupShiftId: String,
+    navController: NavController,
+    onCloseShift : () -> Unit
+) {
+    // Determine display status and colors
+    val (dotColor, bgColor, borderColor, statusLabel) = when (cashupStatus) {
+        "PENDING"  -> listOf(ZimOrange, ZimOrange.copy(alpha = 0.06f),
+            ZimOrange.copy(alpha = 0.3f), "PENDING CLOSE")
+        "WAIVED"   -> listOf(ZimRed, ZimRed.copy(alpha = 0.06f),
+            ZimRed.copy(alpha = 0.3f), "RESUBMIT REQUIRED")
+        "APPROVED" -> listOf(ZimGreen, ZimGreen.copy(alpha = 0.06f),
+            ZimGreen.copy(alpha = 0.25f), "CLOSED")
+        else       -> listOf(
+            if (shift.status == "Open") ZimGreen else ZimRed,
+            ZimGreen.copy(alpha = 0.06f), ZimGreen.copy(alpha = 0.25f),
+            shift.status.uppercase()
+        )
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = ZimGreen.copy(alpha = 0.06f)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, ZimGreen.copy(alpha = 0.25f))
+        shape    = RoundedCornerShape(12.dp),
+        colors   = CardDefaults.cardColors(containerColor = bgColor as Color),
+        border   = androidx.compose.foundation.BorderStroke(1.dp, borderColor as Color)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(modifier = Modifier.size(8.dp).clip(CircleShape)
-                        .background(if (shift.status == "Open") ZimGreen else ZimRed))
-                    Text(text = shift.id, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                if (shift.status == "Open") ZimGreen.copy(alpha = 0.12f) else ZimRed.copy(alpha = 0.12f),
-                                RoundedCornerShape(20.dp)
-                            )
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = shift.status.uppercase(),
-                            fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                            color = if (shift.status == "Open") ZimGreen else ZimRed
-                        )
+        Column(modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+            Row(modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor as Color))
+                        Text(cashupShiftId.ifBlank { shift.id },
+                            fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
+                        Box(Modifier
+                            .background(dotColor.copy(alpha = 0.15f), RoundedCornerShape(20.dp))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)) {
+                            Text(statusLabel as String, fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold, color = dotColor)
+                        }
+                    }
+                    Text("Started: ${formatShiftDate(shift.startFull)}",
+                        fontSize = 12.sp, color = Color.Gray)
+                }
+
+                // Action button based on cashup state
+                when (cashupStatus) {
+                    "PENDING" -> {
+                        // No action — waiting for supervisor
+                        Box(Modifier
+                            .background(ZimOrange.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Text("Awaiting Review", fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold, color = ZimOrange)
+                        }
+                    }
+                    "WAIVED" -> {
+                        Button(onClick = {
+                            navController.navigate(
+                                NavRoutes.cashupDeclaration(cashupShiftId, "—", "—", 0, 0.0))
+                        }, shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ZimOrange)) {
+                            Icon(Icons.Default.Refresh, null, Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Resubmit", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    }
+                    "APPROVED" -> {
+                        Box(Modifier
+                            .background(ZimGreen.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Text("✓ Approved", fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold, color = ZimGreen)
+                        }
+                    }
+                    else -> {
+                        if (shift.status == "Open") {
+                            OutlinedButton(onClick = onCloseShift,
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimRed),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, ZimRed)) {
+                                Text("Close Shift",
+                                    fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
                     }
                 }
-                Text(text = "${shift.type} · Started: ${formatShiftDate(shift.startFull)}", fontSize = 12.sp, color = Color.Gray)
             }
-            if (shift.status == "Open") {
-                OutlinedButton(
-                    onClick = onCloseShift,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimRed),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, ZimRed)
-                ) {
-                    Text("Close Shift", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+
+            // Status description strip
+            when (cashupStatus) {
+                "PENDING" -> {
+                    Row(Modifier.fillMaxWidth()
+                        .background(ZimOrange.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                        .padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Info, null,
+                            tint = ZimOrange, modifier = Modifier.size(14.dp))
+                        Text("Shift is pending closure. Awaiting supervisor cashup approval.",
+                            fontSize = 12.sp, color = ZimOrange)
+                    }
+                }
+                "WAIVED" -> {
+                    Row(Modifier.fillMaxWidth()
+                        .background(ZimRed.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                        .padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Warning, null,
+                            tint = ZimRed, modifier = Modifier.size(14.dp))
+                        Text("Cashup waived — discrepancies found. Please resubmit with corrected amounts.",
+                            fontSize = 12.sp, color = ZimRed)
+                    }
                 }
             }
         }
@@ -424,6 +538,158 @@ fun TilesErrorCard(message: String, onRetry: () -> Unit) {
             }
             TextButton(onClick = onRetry) {
                 Text("Retry", color = ZimGreen, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+// ─── Cashup Pending Banner ────────────────────────────────────────────────────
+
+@Composable
+private fun CashupPendingBanner() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape    = RoundedCornerShape(12.dp),
+        colors   = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E1))
+    ) {
+        Row(modifier = Modifier.padding(14.dp),
+            verticalAlignment   = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("⏳", fontSize = 20.sp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Cashup Pending Review", fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp, color = ZimOrange)
+                Text("Your cashup declaration has been submitted. " +
+                        "Awaiting supervisor approval.",
+                    fontSize = 12.sp, color = Color(0xFF5D4037))
+            }
+        }
+    }
+}
+
+// ─── Cashup Waived Banner ─────────────────────────────────────────────────────
+
+@Composable
+private fun CashupWaivedBanner(
+    notes        : String,
+    shiftId      : String,
+    navController: NavController
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape    = RoundedCornerShape(12.dp),
+        colors   = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))
+    ) {
+        Column(modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Warning, null,
+                    tint = ZimRed, modifier = Modifier.size(18.dp))
+                Text("Cashup Waived — Resubmission Required",
+                    fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimRed)
+            }
+            if (notes.isNotBlank()) {
+                Text("Supervisor notes: $notes",
+                    fontSize = 12.sp, color = Color(0xFFB71C1C))
+            }
+            Button(
+                onClick = {
+                    navController.navigate(
+                        NavRoutes.cashupDeclaration(shiftId, "—", "—", 0, 0.0))
+                },
+                shape  = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ZimRed),
+                modifier = Modifier.fillMaxWidth().height(44.dp)
+            ) {
+                Icon(Icons.Default.Refresh, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Resubmit Cashup", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+// ─── Cashup Status Popup Dialog ───────────────────────────────────────────────
+
+@Composable
+private fun CashupStatusDialog(
+    status       : String,
+    notes        : String,
+    shiftId      : String,
+    navController: NavController,
+    onDismiss    : () -> Unit
+) {
+    val isPending = status == "PENDING"
+    val isWaived  = status == "WAIVED"
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(shape = RoundedCornerShape(20.dp)) {
+            Column(modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+
+                Text(if (isPending) "⏳" else "⚠️", fontSize = 40.sp)
+
+                Text(
+                    if (isPending) "Cashup Awaiting Review"
+                    else "Cashup Waived",
+                    fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                    color = if (isPending) ZimOrange else ZimRed,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+
+                Card(shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isPending) Color(0xFFFFF8E1)
+                        else Color(0xFFFFEBEE))) {
+                    Column(modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            if (isPending)
+                                "Your cashup declaration is pending supervisor review. " +
+                                        "You will be notified once it has been reviewed."
+                            else
+                                "Your supervisor has waived your cashup submission. " +
+                                        "Please resubmit with corrected amounts.",
+                            fontSize = 13.sp,
+                            color = if (isPending) Color(0xFF5D4037) else Color(0xFFB71C1C),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        if (isWaived && notes.isNotBlank()) {
+                            HorizontalDivider(color = ZimRed.copy(alpha = 0.2f))
+                            Text("Supervisor notes:", fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFB71C1C))
+                            Text(notes, fontSize = 13.sp, color = Color(0xFFB71C1C))
+                        }
+                    }
+                }
+
+                if (isWaived) {
+                    Button(
+                        onClick = {
+                            onDismiss()
+                            navController.navigate(
+                                NavRoutes.cashupDeclaration(shiftId, "—", "—", 0, 0.0))
+                        },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape    = RoundedCornerShape(12.dp),
+                        colors   = ButtonDefaults.buttonColors(containerColor = ZimRed)
+                    ) {
+                        Icon(Icons.Default.Refresh, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Resubmit Now", fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                OutlinedButton(
+                    onClick  = onDismiss,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape    = RoundedCornerShape(12.dp)
+                ) {
+                    Text(if (isPending) "OK, Got It" else "Resubmit Later")
+                }
             }
         }
     }

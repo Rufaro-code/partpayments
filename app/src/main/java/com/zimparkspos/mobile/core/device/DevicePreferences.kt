@@ -208,6 +208,12 @@ class DevicePreferences @Inject constructor(
         }
     }
 
+    suspend fun getDataStoreData() = context.deviceDataStore.data.first()
+
+    suspend fun editDataStore(transform: suspend (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
+        context.deviceDataStore.edit(transform)
+    }
+
     suspend fun getLastPrintTime(): String? =
         context.deviceDataStore.data.first()[KEY_LAST_PRINT_TIME]
 

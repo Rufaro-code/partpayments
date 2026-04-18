@@ -1,0 +1,507 @@
+package com.zimparkspos.mobile.presentation.supervisor.cashup
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavController
+import com.zimparkspos.mobile.ui.theme.*
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SupervisorCashupScreen(
+    navController: NavController,
+    viewModel    : SupervisorCashupViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(Unit) { viewModel.loadPending() }
+
+    LaunchedEffect(uiState.successMessage) {
+        if (uiState.successMessage != null) {
+            kotlinx.coroutines.delay(3000)
+            viewModel.clearMessages()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("Cashup Reviews", fontWeight = FontWeight.Bold,
+                            color = ZimYellow, fontSize = 16.sp)
+                        if (uiState.pendingItems.isNotEmpty()) {
+                            Text("${uiState.pendingItems.size} pending",
+                                fontSize = 11.sp, color = ZimYellow.copy(alpha = 0.75f))
+                        }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(Icons.Default.ArrowBack, "Back", tint = ZimYellow)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { viewModel.loadPending() }) {
+                        Icon(Icons.Default.Refresh, "Refresh", tint = ZimYellow)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = ZimGreen)
+            )
+        }
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // ── Success banner ────────────────────────────────────────────
+                uiState.successMessage?.let { msg ->
+                    val isApproved = msg.contains("approved")
+                    Card(modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isApproved) ZimGreenSurface
+                            else Color(0xFFFFF3E0))) {
+                        Row(modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(
+                                if (isApproved) Icons.Default.CheckCircle
+                                else Icons.Default.Warning,
+                                null,
+                                tint = if (isApproved) ZimGreen else ZimOrange,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(msg,
+                                color = if (isApproved) ZimGreen else ZimOrange,
+                                fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        }
+                    }
+                }
+
+                // ── Loading ───────────────────────────────────────────────────
+                if (uiState.isLoadingList) {
+                    Box(Modifier.fillMaxWidth().padding(56.dp),
+                        contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            CircularProgressIndicator(color = ZimGreen,
+                                strokeWidth = 3.dp, modifier = Modifier.size(40.dp))
+                            Text("Loading cashup reviews...",
+                                fontSize = 13.sp, color = ZimTextSecondary)
+                        }
+                    }
+                } else if (uiState.pendingItems.isEmpty()) {
+                    // ── Empty state ───────────────────────────────────────────
+                    Box(modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Brush.linearGradient(
+                            listOf(ZimGreen.copy(alpha = 0.06f),
+                                ZimGreen.copy(alpha = 0.02f))))
+                        .padding(32.dp),
+                        contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("✓", fontSize = 48.sp)
+                            Text("All Clear!", fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold, color = ZimGreen)
+                            Text("No pending cashup submissions to review.",
+                                fontSize = 13.sp, color = ZimTextSecondary,
+                                textAlign = TextAlign.Center)
+                        }
+                    }
+                } else {
+                    // ── Pending list ──────────────────────────────────────────
+                    // Amber header
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Badge(containerColor = ZimOrange) {
+                            Text("${uiState.pendingItems.size}",
+                                color = Color.White, fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold)
+                        }
+                        Text("Pending Cashup Reviews",
+                            fontWeight = FontWeight.Bold,
+                            color = ZimOrange, fontSize = 16.sp)
+                    }
+
+                    uiState.pendingItems.forEach { item ->
+                        PendingCard(item = item, onReview = { viewModel.loadDetail(item) })
+                    }
+                }
+            }
+
+            // ── Loading detail overlay ────────────────────────────────────────
+            if (uiState.isLoadingDetail) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)),
+                    contentAlignment = Alignment.Center) {
+                    Card(shape = RoundedCornerShape(16.dp)) {
+                        Column(modifier = Modifier.padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            CircularProgressIndicator(color = ZimGreen)
+                            Text("Loading cashup detail...", fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+
+            // ── Review dialog ─────────────────────────────────────────────────
+            if (uiState.selectedShift != null && !uiState.isLoadingDetail) {
+                ReviewDialog(uiState = uiState, viewModel = viewModel,
+                    onDismiss = { viewModel.clearDetail() })
+            }
+        }
+    }
+}
+
+// ─── Pending card ─────────────────────────────────────────────────────────────
+
+@Composable
+private fun PendingCard(item: PendingCashupItem, onReview: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+        elevation = CardDefaults.cardElevation(2.dp)) {
+        Row(modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            // Left: amber dot + info
+            Box(modifier = Modifier.size(10.dp)
+                .background(ZimOrange, RoundedCornerShape(5.dp)))
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Shift ${item.shiftId}",
+                    fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Operator: ${item.operatorName}",
+                    fontSize = 13.sp, color = ZimTextSecondary)
+                Text("${item.date} · ${item.startTime}",
+                    fontSize = 11.sp, color = ZimTextHint)
+            }
+            Button(onClick = onReview, shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ZimOrange),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+                Text("Review", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Spacer(Modifier.width(4.dp))
+                Icon(Icons.Default.ArrowForward, null, modifier = Modifier.size(14.dp))
+            }
+        }
+    }
+}
+
+// ─── Review dialog ────────────────────────────────────────────────────────────
+
+@Composable
+private fun ReviewDialog(
+    uiState  : SupervisorCashupUiState,
+    viewModel: SupervisorCashupViewModel,
+    onDismiss: () -> Unit
+) {
+    val shift     = uiState.selectedShift ?: return
+    val hasShorts = viewModel.hasShortfalls
+
+    Dialog(onDismissRequest = { if (!uiState.isSubmitting) onDismiss() }) {
+        Card(modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+            shape = RoundedCornerShape(20.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+
+                // Blue gradient header
+                Box(modifier = Modifier.fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(listOf(ZimBlue, Color(0xFF1976D2))),
+                        RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                    .padding(20.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Default.AccountBalance, null,
+                                tint = Color.White.copy(alpha = 0.8f),
+                                modifier = Modifier.size(16.dp))
+                            Text("Shift ${shift.shiftId} · ${shift.operatorName}",
+                                fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
+                        }
+                        Text("Cashup Review", fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold, color = Color.White)
+                        Card(shape = RoundedCornerShape(8.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (hasShorts)
+                                    Color.White.copy(alpha = 0.15f)
+                                else ZimGreen.copy(alpha = 0.3f))) {
+                            Row(modifier = Modifier.padding(
+                                horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(
+                                    if (hasShorts) Icons.Default.Warning
+                                    else Icons.Default.CheckCircle,
+                                    null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    if (hasShorts)
+                                        "Shortfalls detected — edit declared or waive"
+                                    else "No shortfalls — ready to approve",
+                                    fontSize = 12.sp, color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+
+                    // ── Comparison table ──────────────────────────────────────
+                    if (uiState.reviewRows.isEmpty()) {
+                        Box(Modifier.fillMaxWidth().padding(16.dp),
+                            contentAlignment = Alignment.Center) {
+                            Text("No transaction data found.",
+                                fontSize = 13.sp, color = ZimTextSecondary)
+                        }
+                    } else {
+                        Card(modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = ZimBackground)) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                // Header
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    Text("METHOD", fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ZimTextSecondary,
+                                        modifier = Modifier.weight(1.5f))
+                                    Text("DECLARED", fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ZimTextSecondary,
+                                        textAlign = TextAlign.End,
+                                        modifier = Modifier.weight(1.5f))
+                                    Text("ACTUAL", fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ZimTextSecondary,
+                                        textAlign = TextAlign.End,
+                                        modifier = Modifier.weight(1.1f))
+                                    Text("SHORT", fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ZimTextSecondary,
+                                        textAlign = TextAlign.End,
+                                        modifier = Modifier.weight(1.1f))
+                                }
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+
+                                uiState.reviewRows.forEach { row ->
+                                    val key      = "${row.type}|${row.currency}"
+                                    val dec      = uiState.editedDeclared[key]
+                                        ?.toDoubleOrNull() ?: row.declared
+                                    val shortfall = row.actual - dec
+                                    val rowBg = when {
+                                        shortfall > 0.01  -> Color(0xFFFFEBEE)
+                                        shortfall < -0.01 -> Color(0xFFF1F8E9)
+                                        else              -> Color.Transparent
+                                    }
+                                    val shortColor = when {
+                                        shortfall > 0.01  -> ZimRed
+                                        shortfall < -0.01 -> ZimGreenLight
+                                        else              -> ZimTextSecondary
+                                    }
+                                    val shortLabel = when {
+                                        shortfall > 0.01  ->
+                                            "-${row.currency} ${String.format("%.2f", shortfall)}"
+                                        shortfall < -0.01 ->
+                                            "+${row.currency} ${String.format("%.2f", -shortfall)}"
+                                        else -> "✓"
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth()
+                                        .background(rowBg, RoundedCornerShape(6.dp))
+                                        .padding(vertical = 4.dp, horizontal = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Column(modifier = Modifier.weight(1.5f)) {
+                                            Text(row.type.replace("_", " "),
+                                                fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(row.currency, fontSize = 10.sp,
+                                                color = ZimTextSecondary)
+                                        }
+                                        Column(modifier = Modifier.weight(1.5f),
+                                            horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                                            // Show operator declared (read-only display)
+                                            Text(
+                                                "${row.currency} ${String.format("%.2f", row.declared)}",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (shortfall > 0.01) ZimRed
+                                                else if (shortfall < -0.01) ZimGreenLight
+                                                else ZimTextPrimary,
+                                                textAlign = TextAlign.End
+                                            )
+                                            // Supervisor correction field — only shown when shortfall
+                                            if (shortfall > 0.01) {
+                                                Spacer(Modifier.height(2.dp))
+                                                OutlinedTextField(
+                                                    value = uiState.editedDeclared[key]
+                                                        ?: String.format("%.2f", row.declared),
+                                                    onValueChange = { viewModel.onEditDeclared(key, it) },
+                                                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                                                    singleLine = true,
+                                                    keyboardOptions = KeyboardOptions(
+                                                        keyboardType = KeyboardType.Decimal),
+                                                    textStyle = LocalTextStyle.current.copy(
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        textAlign = TextAlign.End),
+                                                    placeholder = {
+                                                        Text("Correct amount", fontSize = 10.sp,
+                                                            color = ZimTextHint,
+                                                            textAlign = TextAlign.End,
+                                                            modifier = Modifier.fillMaxWidth())
+                                                    },
+                                                    label = { Text("Corrected", fontSize = 9.sp) },
+                                                    shape = RoundedCornerShape(8.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            "${row.currency} ${String.format("%.2f", row.actual)}",
+                                            fontSize = 12.sp, textAlign = TextAlign.End,
+                                            modifier = Modifier.weight(1.1f).padding(start = 4.dp))
+                                        Text(shortLabel, fontSize = 11.sp,
+                                            color = shortColor,
+                                            fontWeight = FontWeight.Bold,
+                                            textAlign = TextAlign.End,
+                                            modifier = Modifier.weight(1.1f).padding(start = 4.dp))
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                }
+
+                                // Legend
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    LegendItem("- Shortage", ZimRed)
+                                    LegendItem("+ Overage",  ZimGreenLight)
+                                    LegendItem("✓ Exact",    ZimTextSecondary)
+                                }
+                            }
+                        }
+                    }
+
+                    // ── Notes ─────────────────────────────────────────────────
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Default.Notes, null,
+                                tint = ZimGreen, modifier = Modifier.size(16.dp))
+                            Text(
+                                "Supervisor Notes" +
+                                        if (hasShorts) " (required for Waive)" else " (optional)",
+                                fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        OutlinedTextField(
+                            value = uiState.supervisorNotes,
+                            onValueChange = viewModel::onNotesChange,
+                            modifier = Modifier.fillMaxWidth().height(90.dp),
+                            placeholder = {
+                                Text(
+                                    "e.g. Cash shortfall recovered / discrepancy written off...",
+                                    fontSize = 12.sp, color = ZimTextHint)
+                            },
+                            shape = RoundedCornerShape(10.dp), maxLines = 4
+                        )
+                    }
+
+                    // ── Error ─────────────────────────────────────────────────
+                    uiState.errorMessage?.let {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Default.Error, null,
+                                tint = ZimRed, modifier = Modifier.size(14.dp))
+                            Text(it, color = ZimRed, fontSize = 12.sp)
+                        }
+                    }
+
+                    // ── Action buttons ────────────────────────────────────────
+                    Row(Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            enabled = !uiState.isSubmitting,
+                            shape = RoundedCornerShape(12.dp)
+                        ) { Text("Cancel") }
+
+                        Button(
+                            onClick = { viewModel.approve() },
+                            modifier = Modifier.weight(1.5f).height(48.dp),
+                            enabled = !hasShorts && !uiState.isSubmitting,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ZimGreen,
+                                disabledContainerColor = ZimTextSecondary.copy(alpha = 0.25f))
+                        ) {
+                            if (uiState.isSubmitting) {
+                                CircularProgressIndicator(color = Color.White,
+                                    modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Approve", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        Button(
+                            onClick = { viewModel.waive() },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            enabled = !uiState.isSubmitting,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ZimOrange)
+                        ) {
+                            Icon(Icons.Default.Warning, null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Waive", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (hasShorts) {
+                        Text(
+                            "Approve is disabled while shortfalls remain. " +
+                                    "Edit declared amounts above or use Waive.",
+                            fontSize = 11.sp, color = ZimTextSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendItem(label: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(6.dp).background(color, RoundedCornerShape(3.dp)))
+        Text(label, fontSize = 10.sp, color = ZimTextSecondary)
+    }
+}

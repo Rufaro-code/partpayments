@@ -9,6 +9,7 @@ import com.zimparkspos.mobile.data.remote.dto.OpenShiftRequest
 import com.zimparkspos.mobile.data.remote.dto.OperatorResponse
 import com.zimparkspos.mobile.data.remote.dto.ShiftErrorResponse
 import com.zimparkspos.mobile.data.remote.dto.ShiftResponse
+import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
 import com.zimparkspos.mobile.domain.model.CloseShiftData
 import com.zimparkspos.mobile.domain.model.ShiftData
 import com.zimparkspos.mobile.domain.model.ShiftResult
@@ -46,9 +47,9 @@ class ShiftRepository @Inject constructor(
         }
     }
 
-    suspend fun closeShift(username: String): ShiftResult {
+    suspend fun closeShift(username: String, cashupLines: List<com.zimparkspos.mobile.data.remote.dto.CashupLineDto>): ShiftResult {
         return when (val result = errorHandler.safeApiCall {
-            api.closeShift(username)
+            api.closeShift(username, com.zimparkspos.mobile.data.remote.dto.CloseShiftRequest(cashupLines))
         }) {
             is ApiResult.Success -> {
                 val s = result.data
@@ -151,6 +152,15 @@ class ShiftRepository @Inject constructor(
         }) {
             is ApiResult.Success -> result.data
             else -> emptyList()
+        }
+    }
+
+    suspend fun getShiftTransactions(shiftId: String): List<TransactionResponse> {
+        return when (val result = errorHandler.safeApiCall {
+            api.getShiftTransactions(shiftId)
+        }) {
+            is ApiResult.Success -> result.data
+            else                 -> emptyList()
         }
     }
 }

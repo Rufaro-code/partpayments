@@ -15,8 +15,10 @@ import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
+import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +41,10 @@ import com.zimparkspos.mobile.ui.theme.ZimYellow
 import com.zimparkspos.mobile.ui.theme.ZimBlack
 import com.zimparkspos.mobile.ui.theme.ZimBlue
 import com.zimparkspos.mobile.ui.theme.ZimPurple
+import com.zimparkspos.mobile.ui.theme.ZimOrange
+import com.zimparkspos.mobile.ui.theme.ZimOrangeLight
+import com.zimparkspos.mobile.ui.theme.ZimGreenSurface
+import com.zimparkspos.mobile.ui.theme.ZimTextSecondary
 import com.zimparkspos.mobile.ui.theme.ZimRedLight
 
 @Composable
@@ -47,6 +53,17 @@ fun SupervisorDashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    var pendingCashupCount by remember { mutableStateOf(0) }
+    var showCashupBanner by remember { mutableStateOf(true) }
+    var showCashupPopup by remember { mutableStateOf(uiState.pendingCashupCount > 0) }
+
+    // Show popup once when pending cashups detected (triggers on any count change > 0)
+    LaunchedEffect(uiState.pendingCashupCount) {
+        if (uiState.pendingCashupCount > 0) {
+            showCashupPopup  = true
+            showCashupBanner = true
+        }
+    }
 
     LaunchedEffect(uiState.navigateTo) {
         uiState.navigateTo?.let {
@@ -66,6 +83,7 @@ fun SupervisorDashboardScreen(
         deviceSerial           = uiState.deviceSerial,
         isFiscalLinked         = uiState.isFiscalLinked,
         isFiscalizationEnabled = false,
+        pendingCashupCount     = uiState.pendingCashupCount,
         onLogout               = viewModel::logout
     ) {
         if (uiState.isLoading && uiState.supervisorData == null) {
@@ -130,9 +148,31 @@ fun SupervisorDashboardScreen(
                     }
                 }
 
+                // ── Pending Cashup Reviews Banner ────────────────────────
+                // Popup balloon dialog on first detection
+                if (showCashupPopup) {
+                    CashupPendingPopup(
+                        count         = uiState.pendingCashupCount,
+                        navController = navController,
+                        onDismiss     = { showCashupPopup = false }
+                    )
+                }
+
+                // Persistent banner
+                if (uiState.pendingCashupCount > 0 && showCashupBanner) {
+                    PendingCashupReviewsBanner(
+                        count         = uiState.pendingCashupCount,
+                        navController = navController,
+                        onDismiss     = { showCashupBanner = false }
+                    )
+                }
+
                 uiState.supervisorData?.let { data ->
-//                    StationOverviewCard(data)
-                    PendingActionsCard(navController = navController, data = data)
+                    PendingActionsCard(
+                        navController      = navController,
+                        data               = data,
+                        pendingCashupCount = uiState.pendingCashupCount
+                    )
                     ActiveOperatorsCard(data.activeOperators)
                     RevenueBreakdownCard(data)
                 }
@@ -182,7 +222,7 @@ fun StationOverviewCard(data: SupervisorDashboardData) {
 // ─── Pending Actions Card ─────────────────────────────────────────────────────
 
 @Composable
-fun PendingActionsCard(navController: NavController, data: SupervisorDashboardData) {
+fun PendingActionsCard(navController: NavController, data: SupervisorDashboardData, pendingCashupCount: Int = 0) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -204,6 +244,18 @@ fun PendingActionsCard(navController: NavController, data: SupervisorDashboardDa
             tileColor = ZimBlue,
             textColor = Color.White,
             onClick = { navController.navigate(NavRoutes.TRANSACTION_HISTORY) }
+        )
+    }
+    // Cashup Reviews tile
+    if (pendingCashupCount > 0) {
+        StatTile(
+            modifier  = Modifier.fillMaxWidth(),
+            icon      = Icons.Default.AccountBalance,
+            label     = "Cashup Reviews",
+            value     = "$pendingCashupCount pending",
+            tileColor = ZimOrange,
+            textColor = Color.White,
+            onClick   = { navController.navigate(NavRoutes.SUPERVISOR_CASHUP) }
         )
     }
     Row(
@@ -366,6 +418,117 @@ private fun StatTile(
             }
             Text(text = value, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = textColor)
             Text(text = label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.75f))
+        }
+    }
+}
+
+// ─── Pending Cashup Reviews Banner ───────────────────────────────────────────
+
+@Composable
+fun PendingCashupReviewsBanner(
+    count        : Int,
+    navController: NavController,
+    onDismiss    : () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable {
+            navController.navigate(NavRoutes.SUPERVISOR_CASHUP)
+        },
+        shape  = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = ZimOrange)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment   = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = androidx.compose.ui.Modifier
+                    .size(44.dp)
+                    .background(Color.White.copy(alpha = 0.2f),
+                        RoundedCornerShape(22.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("📋", fontSize = 20.sp)
+            }
+            Column(modifier = androidx.compose.ui.Modifier.weight(1f)) {
+                Text(
+                    "$count Cashup ${if (count == 1) "Review" else "Reviews"} Pending",
+                    fontWeight = FontWeight.Bold,
+                    fontSize   = 15.sp,
+                    color      = Color.White
+                )
+                Text(
+                    "Tap to review operator cashup submissions",
+                    fontSize = 12.sp,
+                    color    = Color.White.copy(alpha = 0.85f)
+                )
+            }
+            Icon(
+                Icons.Default.ChevronRight, null,
+                tint = Color.White, modifier = androidx.compose.ui.Modifier.size(20.dp))
+        }
+    }
+}
+// ─── Cashup Pending Popup Dialog ─────────────────────────────────────────────
+
+@Composable
+private fun CashupPendingPopup(
+    count        : Int,
+    navController: NavController,
+    onDismiss    : () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Card(shape = RoundedCornerShape(20.dp), elevation = CardDefaults.cardElevation(8.dp)) {
+            Column(
+                modifier            = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text("📋", fontSize = 44.sp)
+
+                Text(
+                    "$count Cashup ${if (count == 1) "Submission" else "Submissions"} Pending",
+                    fontSize   = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color      = ZimOrange,
+                    textAlign  = androidx.compose.ui.text.style.TextAlign.Center
+                )
+
+                Card(
+                    shape  = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E1))
+                ) {
+                    Text(
+                        "Operator${if (count == 1) "" else "s"} ${if (count == 1) "has" else "have"} submitted " +
+                                "${if (count == 1) "a cashup" else "cashups"} for your review. " +
+                                "Please review the declared amounts against system records.",
+                        fontSize = 13.sp,
+                        color    = Color(0xFF5D4037),
+                        modifier = Modifier.padding(14.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        onDismiss()
+                        navController.navigate(NavRoutes.SUPERVISOR_CASHUP)
+                    },
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape    = RoundedCornerShape(12.dp),
+                    colors   = ButtonDefaults.buttonColors(containerColor = ZimOrange)
+                ) {
+                    Icon(Icons.Default.AccountBalance, null,
+                        modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Review Now", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+
+                TextButton(onClick = onDismiss) {
+                    Text("Review Later", color = ZimTextSecondary)
+                }
+            }
         }
     }
 }

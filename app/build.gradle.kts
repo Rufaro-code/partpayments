@@ -33,6 +33,8 @@ android {
         buildConfigField("String", "DB_NAME", "\"${localProperties.getProperty("DB_NAME", "zimparks_fiscal.db")}\"")
         buildConfigField("String", "FISCAL_CODE", "\"${localProperties.getProperty("FISCAL_CODE", "")}\"")
         buildConfigField("String", "ZIMRA_INVOICE_NO", "\"${localProperties.getProperty("ZIMRA_INVOICE_NO", "")}\"")
+        buildConfigField("String", "BLIND_CASHUP", "\"${localProperties.getProperty("BLIND_CASHUP", "true")}\"")
+        buildConfigField("String", "CASHUP_HISTORY_ENABLED", "\"${localProperties.getProperty("CASHUP_HISTORY_ENABLED", "true")}\"")
     }
 
     buildTypes {

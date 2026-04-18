@@ -5,7 +5,7 @@ import com.zimparkspos.mobile.core.network.AuthInterceptor
 import com.zimparkspos.mobile.core.network.SessionExpiredInterceptor
 import com.zimparkspos.mobile.data.remote.api.AuthApiService
 import com.zimparkspos.mobile.data.remote.api.BankApiService
-import com.zimparkspos.mobile.data.remote.api.QuotationApiService
+import com.zimparkspos.mobile.data.remote.api.CashupApiService
 import com.zimparkspos.mobile.data.remote.api.CreditNoteApiService
 import com.zimparkspos.mobile.data.remote.api.CurrencyApiService
 import com.zimparkspos.mobile.data.remote.api.CustomerApiService
@@ -13,6 +13,7 @@ import com.zimparkspos.mobile.data.remote.api.DashboardApiService
 import com.zimparkspos.mobile.data.remote.api.DeviceApiService
 import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
 import com.zimparkspos.mobile.data.remote.api.ProductApiService
+import com.zimparkspos.mobile.data.remote.api.QuotationApiService
 import com.zimparkspos.mobile.data.remote.api.ShiftApiService
 import com.zimparkspos.mobile.data.remote.api.TransactionApiService
 import com.zimparkspos.mobile.data.remote.api.UserApiService
@@ -42,9 +43,9 @@ object NetworkModule {
 
     @Provides @Singleton
     fun provideOkHttpClient(
+        loggingInterceptor: HttpLoggingInterceptor,
         authInterceptor: AuthInterceptor,
-        sessionExpiredInterceptor: SessionExpiredInterceptor,
-        loggingInterceptor: HttpLoggingInterceptor
+        sessionExpiredInterceptor: SessionExpiredInterceptor
     ): OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(authInterceptor)
         .addInterceptor(sessionExpiredInterceptor)
@@ -74,16 +75,16 @@ object NetworkModule {
         retrofit.create(ShiftApiService::class.java)
 
     @Provides @Singleton
+    fun provideCashupApiService(retrofit: Retrofit): CashupApiService =
+        retrofit.create(CashupApiService::class.java)
+
+    @Provides @Singleton
     fun provideCreditNoteApiService(retrofit: Retrofit): CreditNoteApiService =
         retrofit.create(CreditNoteApiService::class.java)
 
     @Provides @Singleton
     fun provideTransactionApiService(retrofit: Retrofit): TransactionApiService =
         retrofit.create(TransactionApiService::class.java)
-
-    @Provides @Singleton
-    fun provideUserApiService(retrofit: Retrofit): UserApiService =
-        retrofit.create(UserApiService::class.java)
 
     @Provides @Singleton
     fun provideProductApiService(retrofit: Retrofit): ProductApiService =

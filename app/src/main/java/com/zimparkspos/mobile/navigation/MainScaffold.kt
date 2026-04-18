@@ -31,6 +31,7 @@ fun MainScaffold(
     deviceSerial: String    = "",
     isFiscalLinked: Boolean = false,
     isFiscalizationEnabled: Boolean = true,
+    pendingCashupCount: Int = 0,
     onLogout: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     content: @Composable () -> Unit
@@ -65,7 +66,8 @@ fun MainScaffold(
                 deviceId       = deviceId,
                 deviceSerial   = deviceSerial,
                 isFiscalLinked         = isFiscalLinked,
-                isFiscalizationEnabled = isFiscalizationEnabled
+                isFiscalizationEnabled = isFiscalizationEnabled,
+                pendingCashupCount     = pendingCashupCount
             )
         }
     ) {

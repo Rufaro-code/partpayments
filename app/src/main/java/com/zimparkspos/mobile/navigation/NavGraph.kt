@@ -8,6 +8,7 @@ import com.zimparkspos.mobile.presentation.auth.forgot.ForgotPasswordScreen
 import com.zimparkspos.mobile.presentation.auth.forgot.OtpVerificationScreen
 import com.zimparkspos.mobile.presentation.auth.forgot.ResetPasswordScreen
 import com.zimparkspos.mobile.presentation.auth.login.LoginScreen
+import com.zimparkspos.mobile.presentation.operator.cashup.CashupScreen
 import com.zimparkspos.mobile.presentation.operator.device.LinkFiscalDeviceScreen
 import com.zimparkspos.mobile.presentation.operator.fiscal.FiscalDetailsScreen
 import com.zimparkspos.mobile.presentation.operator.accounts.AccountDetailScreen
@@ -21,6 +22,7 @@ import com.zimparkspos.mobile.presentation.operator.transaction.CreateTransactio
 import com.zimparkspos.mobile.presentation.operator.transaction.TransactionDetailScreen
 import com.zimparkspos.mobile.presentation.operator.transaction.TransactionHistoryScreen
 import com.zimparkspos.mobile.presentation.shared.creditnote.CreditNoteScreen
+import com.zimparkspos.mobile.presentation.supervisor.cashup.SupervisorCashupScreen
 import com.zimparkspos.mobile.presentation.supervisor.dashboard.SupervisorDashboardScreen
 import com.zimparkspos.mobile.presentation.supervisor.settings.SettingsScreen
 import com.zimparkspos.mobile.presentation.supervisor.settings.banks.ManageBanksScreen
@@ -83,6 +85,19 @@ fun NavGraph(
                 username      = backStackEntry.arguments?.getString("username") ?: ""
             )
         }
+
+        // ── Cashup declaration (operator — embedded in close shift flow) ──────
+        composable(NavRoutes.CASHUP_DECLARATION) { backStackEntry ->
+            CashupScreen(
+                navController   = navController,
+                shiftId         = backStackEntry.arguments?.getString("shiftId") ?: "",
+                shiftTime       = backStackEntry.arguments?.getString("shiftTime") ?: "",
+                duration        = backStackEntry.arguments?.getString("duration") ?: "",
+                totalTxns       = backStackEntry.arguments?.getString("totalTxns")?.toIntOrNull() ?: 0,
+                totalBaseAmount = backStackEntry.arguments?.getString("totalBaseAmount")?.toDoubleOrNull() ?: 0.0
+            )
+        }
+
         composable(NavRoutes.ACCOUNTS) {
             AccountsScreen(navController = navController)
         }
@@ -104,12 +119,9 @@ fun NavGraph(
         }
 
         // ── Device setup ──────────────────────────────────────────────────────
-        // Reached via the "Register / Reconfigure Device" button in DeviceSettingsDialog.
-        // No auth required — must be accessible before login.
         composable(NavRoutes.LINK_FISCAL_DEVICE) {
             LinkFiscalDeviceScreen(navController = navController)
         }
-
         composable(NavRoutes.FISCAL_DETAILS) {
             FiscalDetailsScreen(navController = navController)
         }
@@ -160,6 +172,11 @@ fun NavGraph(
         }
         composable(NavRoutes.CREATE_QUOTATION) {
             CreateQuotationScreen(navController = navController)
+        }
+
+        // ── Cashup review (supervisor) ────────────────────────────────────────
+        composable(NavRoutes.SUPERVISOR_CASHUP) {
+            SupervisorCashupScreen(navController = navController)
         }
     }
 }

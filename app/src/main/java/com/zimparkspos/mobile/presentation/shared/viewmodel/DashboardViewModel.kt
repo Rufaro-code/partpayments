@@ -59,7 +59,11 @@ data class DashboardUiState(
     val isFiscalLinked: Boolean         = false,
     val isFiscalizationEnabled: Boolean = true,
     val isInitialized: Boolean          = false,
-    val isDashboardLoaded: Boolean      = false
+    val isDashboardLoaded: Boolean      = false,
+    val cashupStatus: String?           = null,
+    val cashupShiftId: String           = "",
+    val cashupWaiverNotes: String       = "",
+    val pendingCashupCount: Int         = 0
 )
 
 @HiltViewModel
@@ -74,7 +78,8 @@ class DashboardViewModel @Inject constructor(
     private val fiscalizationApi: FiscalizationApiService,
     private val localRepo: FiscalDeviceLocalRepository,
     private val deviceMonitor: DeviceMonitorManager,
-    private val printerManager: PrinterManager
+    private val printerManager: PrinterManager,
+    private val cashupPreferences: com.zimparkspos.mobile.core.device.CashupPreferences
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
@@ -208,16 +213,59 @@ class DashboardViewModel @Inject constructor(
         when (val result = shiftRepository.getShift(username)) {
             is ShiftResult.Success -> {
                 sessionManager.saveShiftId(result.shift.id)
+                val shiftId = result.shift.id
+
+                // Check cashup status for this shift first
+                var cashupStatus = cashupPreferences.getCashupStatus(shiftId)
+                var activeShiftId = shiftId
+
+                // If no cashup status on current shift, check DataStore active shift
+                if (cashupStatus == null) {
+                    val activeId = cashupPreferences.getActiveShiftId()
+                    if (!activeId.isNullOrBlank()) {
+                        val activeStatus = cashupPreferences.getCashupStatus(activeId)
+                        if (activeStatus != null) {
+                            cashupStatus  = activeStatus
+                            activeShiftId = activeId
+                        }
+                    }
+                }
+
+                val waiverNotes  = if (cashupStatus == "WAIVED")
+                    cashupPreferences.getCashupNotes(activeShiftId) else ""
+                val pendingCount = cashupPreferences.getPendingShiftIds().size
+
                 _uiState.value = _uiState.value.copy(
-                    shiftData     = result.shift,
-                    isShiftOpen   = result.shift.status == "Open",
-                    isInitialized = _uiState.value.isDashboardLoaded
+                    shiftData          = result.shift,
+                    // Keep dashboard visible when cashup is pending/waived
+                    isShiftOpen        = result.shift.status == "Open"
+                            || cashupStatus == "PENDING"
+                            || cashupStatus == "WAIVED",
+                    isInitialized      = _uiState.value.isDashboardLoaded,
+                    cashupStatus       = cashupStatus,
+                    cashupShiftId      = activeShiftId,
+                    cashupWaiverNotes  = waiverNotes,
+                    pendingCashupCount = pendingCount
                 )
             }
-            is ShiftResult.Error -> _uiState.value = _uiState.value.copy(
-                isShiftOpen   = false,
-                isInitialized = _uiState.value.isDashboardLoaded
-            )
+            is ShiftResult.Error -> {
+                // Even if no open shift, check DataStore for pending/waived cashup
+                val activeId     = cashupPreferences.getActiveShiftId()
+                val cashupStatus = if (!activeId.isNullOrBlank())
+                    cashupPreferences.getCashupStatus(activeId) else null
+                val waiverNotes  = if (cashupStatus == "WAIVED" && !activeId.isNullOrBlank())
+                    cashupPreferences.getCashupNotes(activeId) else ""
+                val pendingCount = cashupPreferences.getPendingShiftIds().size
+
+                _uiState.value = _uiState.value.copy(
+                    isShiftOpen       = cashupStatus == "PENDING" || cashupStatus == "WAIVED",
+                    isInitialized     = _uiState.value.isDashboardLoaded,
+                    cashupStatus      = cashupStatus,
+                    cashupShiftId     = activeId ?: "",
+                    cashupWaiverNotes = waiverNotes,
+                    pendingCashupCount = pendingCount
+                )
+            }
             else -> {}
         }
     }
@@ -228,6 +276,9 @@ class DashboardViewModel @Inject constructor(
                 fetchDashboard()
                 val username = _uiState.value.username
                 if (username.isNotBlank()) fetchShift(username)
+                // Always refresh pending cashup count for supervisor notifications
+                val pendingCount = cashupPreferences.getPendingShiftIds().size
+                _uiState.value   = _uiState.value.copy(pendingCashupCount = pendingCount)
                 delay(15_000L)
             }
         }
@@ -336,7 +387,14 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    fun refreshDashboard()  { viewModelScope.launch { fetchDashboard() } }
+    fun refreshDashboard()  {
+        viewModelScope.launch {
+            fetchDashboard()
+            // Refresh pending cashup count for supervisor
+            val pendingCount = cashupPreferences.getPendingShiftIds().size
+            _uiState.value   = _uiState.value.copy(pendingCashupCount = pendingCount)
+        }
+    }
     fun stopPolling()        { pollingJob?.cancel() }
 
     fun logout() {

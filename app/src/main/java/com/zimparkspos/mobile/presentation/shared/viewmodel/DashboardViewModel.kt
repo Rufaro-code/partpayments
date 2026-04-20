@@ -15,6 +15,7 @@ import com.zimparkspos.mobile.core.printer.TransactionReceiptData
 import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
 import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
 import com.zimparkspos.mobile.data.repository.DashboardRepository
+import com.zimparkspos.mobile.data.repository.CashupRepository
 import com.zimparkspos.mobile.data.repository.ShiftRepository
 import com.zimparkspos.mobile.data.repository.TransactionRepository
 import com.zimparkspos.mobile.domain.model.ActiveOperatorData
@@ -79,7 +80,7 @@ class DashboardViewModel @Inject constructor(
     private val localRepo: FiscalDeviceLocalRepository,
     private val deviceMonitor: DeviceMonitorManager,
     private val printerManager: PrinterManager,
-    private val cashupPreferences: com.zimparkspos.mobile.core.device.CashupPreferences
+    private val cashupRepository: CashupRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
@@ -154,10 +155,12 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             // STEP 1 — always returns non-blank (UUID auto-generated if needed)
             val phoneSerial = devicePreferences.getPhoneSerial()
+            android.util.Log.d("FiscalResolve", "Resolving fiscal device for phone: $phoneSerial")
 
             // STEP 2
             runCatching { fiscalizationApi.getLinkedDeviceByPhoneSerial(phoneSerial) }
                 .onSuccess { device ->
+                    android.util.Log.d("FiscalResolve", "Got device: ${device.deviceID} serial=${device.deviceSerialNo}")
                     // STEP 3 — preserve existing station data, only update FDMS fields
                     devicePreferences.saveLinkedDevice(
                         deviceSerial  = device.deviceSerialNo,
@@ -198,8 +201,10 @@ class DashboardViewModel @Inject constructor(
                         fiscalStatus   = liveStatus
                     )
                 }
-                .onFailure {
+                .onFailure { err ->
+                    android.util.Log.e("FiscalResolve", "Failed to resolve fiscal device: ${err.message}")
                     // FDMS unreachable — fall back to cached local config
+                    android.util.Log.w("FiscalResolve", "Falling back to cached serial: ${devicePreferences.getDeviceSerial()}")
                     val cachedSerial = devicePreferences.getDeviceSerial()
                     if (!cachedSerial.isNullOrBlank()) {
                         runCatching { fiscalizationApi.getLocalConfig(cachedSerial) }
@@ -215,34 +220,26 @@ class DashboardViewModel @Inject constructor(
                 sessionManager.saveShiftId(result.shift.id)
                 val shiftId = result.shift.id
 
-                // Check cashup status for this shift first
-                var cashupStatus = cashupPreferences.getCashupStatus(shiftId)
-                var activeShiftId = shiftId
+                // Check cashup status via backend API
+                val cashup       = cashupRepository.getCashupByShift(shiftId)
+                val cashupStatus = cashup?.status  // PENDING_REVIEW | APPROVED | WAIVED | null
+                val pendingCount = cashupRepository.getPendingCashups().size
 
-                // If no cashup status on current shift, check DataStore active shift
-                if (cashupStatus == null) {
-                    val activeId = cashupPreferences.getActiveShiftId()
-                    if (!activeId.isNullOrBlank()) {
-                        val activeStatus = cashupPreferences.getCashupStatus(activeId)
-                        if (activeStatus != null) {
-                            cashupStatus  = activeStatus
-                            activeShiftId = activeId
-                        }
-                    }
+                // Normalize backend status to mobile status strings
+                val mobileStatus = when (cashupStatus) {
+                    "PENDING_REVIEW" -> "PENDING"
+                    "APPROVED"       -> "APPROVED"
+                    "WAIVED"         -> "WAIVED"
+                    else             -> null
                 }
 
-                val waiverNotes  = if (cashupStatus == "WAIVED")
-                    cashupPreferences.getCashupNotes(activeShiftId) else ""
-                val pendingCount = cashupPreferences.getPendingShiftIds().size
-
-                // If APPROVED — clear DataStore and logout operator
-                if (cashupStatus == "APPROVED") {
-                    cashupPreferences.clearCashup(activeShiftId)
+                // If APPROVED or WAIVED — show confirmation then logout
+                if (mobileStatus == "APPROVED" || mobileStatus == "WAIVED") {
                     _uiState.value = _uiState.value.copy(
                         isInitialized = true,
-                        cashupStatus  = "APPROVED"  // briefly show approved state
+                        cashupStatus  = mobileStatus
                     )
-                    kotlinx.coroutines.delay(2000)  // show approved for 2 seconds
+                    kotlinx.coroutines.delay(2500)
                     logoutUseCase()
                     _uiState.value = _uiState.value.copy(navigateTo = "login")
                     return
@@ -250,45 +247,21 @@ class DashboardViewModel @Inject constructor(
 
                 _uiState.value = _uiState.value.copy(
                     shiftData          = result.shift,
-                    // Keep dashboard visible when cashup is pending/waived
-                    isShiftOpen        = result.shift.status == "Open"
-                            || cashupStatus == "PENDING"
-                            || cashupStatus == "WAIVED",
+                    isShiftOpen        = result.shift.status == "Open",
                     isInitialized      = _uiState.value.isDashboardLoaded,
-                    cashupStatus       = cashupStatus,
-                    cashupShiftId      = activeShiftId,
-                    cashupWaiverNotes  = waiverNotes,
+                    cashupStatus       = mobileStatus,
+                    cashupShiftId      = shiftId,
+                    cashupWaiverNotes  = "",
                     pendingCashupCount = pendingCount
                 )
             }
             is ShiftResult.Error -> {
-                // Even if no open shift, check DataStore for pending/waived cashup
-                val activeId     = cashupPreferences.getActiveShiftId()
-                val cashupStatus = if (!activeId.isNullOrBlank())
-                    cashupPreferences.getCashupStatus(activeId) else null
-                val waiverNotes  = if (cashupStatus == "WAIVED" && !activeId.isNullOrBlank())
-                    cashupPreferences.getCashupNotes(activeId) else ""
-                val pendingCount = cashupPreferences.getPendingShiftIds().size
-
-                // If APPROVED — clear and logout
-                if (cashupStatus == "APPROVED") {
-                    if (!activeId.isNullOrBlank()) cashupPreferences.clearCashup(activeId)
-                    _uiState.value = _uiState.value.copy(
-                        isInitialized = true,
-                        cashupStatus  = "APPROVED"
-                    )
-                    kotlinx.coroutines.delay(2000)
-                    logoutUseCase()
-                    _uiState.value = _uiState.value.copy(navigateTo = "login")
-                    return
-                }
-
+                // No open shift — load pending count for supervisor
+                val pendingCount = cashupRepository.getPendingCashups().size
                 _uiState.value = _uiState.value.copy(
-                    isShiftOpen       = cashupStatus == "PENDING" || cashupStatus == "WAIVED",
-                    isInitialized     = _uiState.value.isDashboardLoaded,
-                    cashupStatus      = cashupStatus,
-                    cashupShiftId     = activeId ?: "",
-                    cashupWaiverNotes = waiverNotes,
+                    isShiftOpen        = false,
+                    isInitialized      = _uiState.value.isDashboardLoaded,
+                    cashupStatus       = null,
                     pendingCashupCount = pendingCount
                 )
             }
@@ -302,8 +275,8 @@ class DashboardViewModel @Inject constructor(
                 fetchDashboard()
                 val username = _uiState.value.username
                 if (username.isNotBlank()) fetchShift(username)
-                // Always refresh pending cashup count for supervisor notifications
-                val pendingCount = cashupPreferences.getPendingShiftIds().size
+                // Refresh pending cashup count for supervisor notifications
+                val pendingCount = cashupRepository.getPendingCashups().size
                 _uiState.value   = _uiState.value.copy(pendingCashupCount = pendingCount)
                 delay(15_000L)
             }
@@ -416,8 +389,7 @@ class DashboardViewModel @Inject constructor(
     fun refreshDashboard()  {
         viewModelScope.launch {
             fetchDashboard()
-            // Refresh pending cashup count for supervisor
-            val pendingCount = cashupPreferences.getPendingShiftIds().size
+            val pendingCount = cashupRepository.getPendingCashups().size
             _uiState.value   = _uiState.value.copy(pendingCashupCount = pendingCount)
         }
     }

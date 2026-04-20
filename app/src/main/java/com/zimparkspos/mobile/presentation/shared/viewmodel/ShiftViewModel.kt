@@ -32,6 +32,7 @@ data class ShiftUiState(
     val shiftTime: String                   = "",
     val totalTxns: Int                      = 0,
     val totalBaseAmount: Double             = 0.0,
+    val duration: String                    = "",
     val showCloseConfirmation: Boolean      = false,
     val navigateTo: String?                 = null
 )
@@ -70,11 +71,18 @@ class ShiftViewModel @Inject constructor(
                     val summary = repository.getShiftSummary(username)
                     val txns    = if (summary is ShiftResult.CloseSuccess) summary.shift.totalTxns else 0
                     val revenue = if (summary is ShiftResult.CloseSuccess) summary.shift.totalBaseAmount else 0.0
+                    val duration = try {
+                        val start = java.time.LocalDateTime.parse(shift.startFull.take(19))
+                        val end   = java.time.LocalDateTime.now()
+                        val mins  = java.time.Duration.between(start, end).toMinutes()
+                        "${mins / 60}h ${mins % 60}m"
+                    } catch (e: Exception) { "" }
                     _uiState.value = _uiState.value.copy(
                         shiftId         = shift.id,
                         shiftTime       = shift.startTime,
                         totalTxns       = txns,
-                        totalBaseAmount = revenue
+                        totalBaseAmount = revenue,
+                        duration        = duration
                     )
                 }
                 else -> {}

@@ -34,7 +34,6 @@ import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimRedLight
 import androidx.compose.ui.window.Dialog
-import com.zimparkspos.mobile.core.device.CashupPreferences
 import com.zimparkspos.mobile.ui.theme.ZimBackground
 import com.zimparkspos.mobile.ui.theme.ZimBorder
 import com.zimparkspos.mobile.ui.theme.ZimGreenSurface
@@ -58,7 +57,6 @@ fun OperatorDashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var showCashupDialog by remember { mutableStateOf(true) }
 
     LaunchedEffect(uiState.navigateTo) {
         uiState.navigateTo?.let {
@@ -67,8 +65,8 @@ fun OperatorDashboardScreen(
         }
     }
 
-    // ── Approved — shift fully closed, logging out ────────────────────────────
-    if (uiState.cashupStatus == "APPROVED") {
+    // ── Cashup reviewed — shift fully closed ─────────────────────────────────
+    if (uiState.cashupStatus == "APPROVED" || uiState.cashupStatus == "WAIVED") {
         Box(
             modifier = Modifier.fillMaxSize()
                 .background(Brush.verticalGradient(listOf(ZimGreen, ZimGreenLight))),
@@ -80,10 +78,12 @@ fun OperatorDashboardScreen(
                 modifier = Modifier.padding(32.dp)
             ) {
                 Text("✅", fontSize = 72.sp)
-                Text("Cashup Approved!", fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold, color = Color.White)
+                Text(
+                    if (uiState.cashupStatus == "APPROVED") "Cashup Approved! ✓"
+                    else "Cashup Reviewed ✓",
+                    fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text("Your shift has been fully closed.\nLogging you out...",
-                        fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 CircularProgressIndicator(color = Color.White,
                     modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
@@ -172,35 +172,11 @@ fun OperatorDashboardScreen(
                     isRefreshing = uiState.isLoading
                 )
 
-                // ── Cashup status banner (shown on dashboard) ─────────────────
-                when (uiState.cashupStatus) {
-                    "PENDING" -> CashupPendingBanner()
-                    "WAIVED"  -> CashupWaivedBanner(
-                        notes   = uiState.cashupWaiverNotes,
-                        shiftId = uiState.cashupShiftId,
-                        navController = navController
-                    )
-                }
-
-                // ── Cashup status popup dialog (shown once on login) ───────────
-                if (showCashupDialog && uiState.cashupStatus != null) {
-                    CashupStatusDialog(
-                        status       = uiState.cashupStatus!!,
-                        notes        = uiState.cashupWaiverNotes,
-                        shiftId      = uiState.cashupShiftId,
-                        navController = navController,
-                        onDismiss    = { showCashupDialog = false }
-                    )
-                }
-
                 // ── Shift summary banner ───────────────────────────────────────
                 uiState.shiftData?.let { shift ->
                     ShiftBannerCard(
-                        shift         = shift,
-                        cashupStatus  = uiState.cashupStatus,
-                        cashupShiftId = uiState.cashupShiftId,
-                        navController = navController,
-                        onCloseShift  = { navController.navigate(NavRoutes.closeShift(uiState.username)) }
+                        shift        = shift,
+                        onCloseShift = { navController.navigate(NavRoutes.closeShift(uiState.username)) }
                     )
                 }
 
@@ -210,14 +186,10 @@ fun OperatorDashboardScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        StatTile(
-                            modifier = Modifier.weight(1f),
-                            icon = Icons.Default.AttachMoney,
-                            label = "Revenue",
-                            value = "USD ${String.format("%.2f", data.totalRevenue)}",
-                            tileColor = ZimGreen,
-                            textColor = ZimYellow,
-                            onClick = { navController.navigate(NavRoutes.REVENUE_DETAIL) }
+                        RevenueTile(
+                            modifier    = Modifier.weight(1f),
+                            byeCurrency = data.revenueByCurrency,
+                            onClick     = { navController.navigate(NavRoutes.REVENUE_DETAIL) }
                         )
                         StatTile(
                             modifier = Modifier.weight(1f),
@@ -329,13 +301,7 @@ private fun DashboardHeader(
 // ─── Shift Banner Card ────────────────────────────────────────────────────────
 
 @Composable
-private fun ShiftBannerCard(
-    shift        : ShiftData,
-    cashupStatus : String?,
-    cashupShiftId: String,
-    navController: NavController,
-    onCloseShift : () -> Unit
-) {
+private fun ShiftBannerCard(shift: ShiftData, onCloseShift: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -379,6 +345,60 @@ private fun ShiftBannerCard(
                     Text("Close Shift", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
+        }
+    }
+}
+
+
+// ─── Revenue Tile ─────────────────────────────────────────────────────────────
+
+@Composable
+private fun RevenueTile(
+    modifier   : Modifier = Modifier,
+    byeCurrency: Map<String, Double>,
+    onClick    : () -> Unit
+) {
+    Card(
+        modifier  = modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+        shape     = RoundedCornerShape(16.dp),
+        colors    = CardDefaults.cardColors(containerColor = ZimGreen),
+        elevation = CardDefaults.cardElevation(4.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
+                    .background(Color.White.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.AttachMoney, null,
+                        tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+                Icon(Icons.Default.ChevronRight, null,
+                    tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
+            }
+            // Show each currency on its own line
+            val entries = byeCurrency.filter { it.value > 0 }.entries.toList()
+            if (entries.isEmpty()) {
+                Text("0.00", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = ZimYellow)
+            } else {
+                entries.forEach { (ccy, amt) ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.Bottom) {
+                        Text(ccy, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                            color = Color.White.copy(alpha = 0.8f),
+                            modifier = Modifier.padding(bottom = 2.dp))
+                        Text(String.format("%.2f", amt),
+                            fontSize = 18.sp, fontWeight = FontWeight.ExtraBold,
+                            color = ZimYellow)
+                    }
+                }
+            }
+            Text("Shift Revenue", fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                color = Color.White.copy(alpha = 0.75f))
         }
     }
 }

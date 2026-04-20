@@ -118,7 +118,8 @@ class CreateTransactionViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val quotationRepository: QuotationRepository,
     private val printerManager: PrinterManager,
-    private val devicePreferences: com.zimparkspos.mobile.core.device.DevicePreferences
+    private val devicePreferences: com.zimparkspos.mobile.core.device.DevicePreferences,
+    private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CreateTransactionUiState())
@@ -370,6 +371,15 @@ class CreateTransactionViewModel @Inject constructor(
         }
     }
 
+    fun refreshBanks() {
+        viewModelScope.launch {
+            val stationBanks = sessionManager.getStationBanks()
+            if (stationBanks.isNotEmpty()) {
+                _uiState.value = _uiState.value.copy(stationBanks = stationBanks)
+            }
+        }
+    }
+
     fun onStationBankChange(bank: StationBank) {
         _uiState.value = _uiState.value.copy(currentStationBank = bank.code)
     }
@@ -577,9 +587,19 @@ class CreateTransactionViewModel @Inject constructor(
     }
 
     fun resetTransaction() {
-        _uiState.value = CreateTransactionUiState()  // isFromQuotation resets to false
+        // Preserve banks and currencies when resetting
+        val currentBanks      = _uiState.value.stationBanks
+        val currentCurrencies = _uiState.value.currencies
+        val currentVat        = _uiState.value.vatRate
+        _uiState.value = CreateTransactionUiState(
+            stationBanks = currentBanks,
+            currencies   = currentCurrencies,
+            vatRate      = currentVat
+        )
         loadProducts()
         loadCustomers()
+        // Refresh banks in case they were empty
+        if (currentBanks.isEmpty()) loadCurrencies()
     }
 
     // ─── Submit Transaction ───────────────────────────────────────────────────
@@ -613,7 +633,10 @@ class CreateTransactionViewModel @Inject constructor(
             val stationId       = sessionManager.getStationId() ?: ""
             val fullName        = sessionManager.getFullName() ?: ""
             val shiftId         = sessionManager.getShiftId() ?: ""
-            val virtualDeviceId = sessionManager.getVirtualDeviceId() ?: "DEVICE-001"
+            val phoneSerial  = devicePreferences.getPhoneSerial()
+            val fiscalDevice = localRepo.getByPhoneSerial(phoneSerial)
+            val deviceIdLong = fiscalDevice?.deviceId ?: devicePreferences.getDeviceId()
+            val virtualDeviceId = if ((deviceIdLong ?: 0L) > 0L) deviceIdLong.toString() else null
 
             val paymentCurrency = state.paymentLines.firstOrNull()?.currency ?: "USD"
             val vatRateValue = state.vatRate?.let {
@@ -646,7 +669,7 @@ class CreateTransactionViewModel @Inject constructor(
                 vatRate         = vatRateValue,
                 vatAmount       = vatAmount,
                 shiftId         = shiftId,
-                virtualDeviceId = virtualDeviceId,
+                virtualDeviceId = virtualDeviceId ?: "",
                 hasEntry        = true,
                 itemsList = state.cartItems.map {
                     TransactionItem(

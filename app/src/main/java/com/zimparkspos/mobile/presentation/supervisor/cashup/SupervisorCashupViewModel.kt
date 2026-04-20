@@ -2,11 +2,11 @@ package com.zimparkspos.mobile.presentation.supervisor.cashup
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.zimparkspos.mobile.core.device.CashupPreferences
-import com.zimparkspos.mobile.core.session.SessionManager
-import com.zimparkspos.mobile.data.remote.dto.ShiftResponse
+import com.zimparkspos.mobile.data.remote.dto.CashupComparisonRow
+import com.zimparkspos.mobile.data.remote.dto.CashupLineDto
+import com.zimparkspos.mobile.data.remote.dto.PendingCashupResponse
+import com.zimparkspos.mobile.data.repository.CashupRepository
 import com.zimparkspos.mobile.data.repository.ShiftRepository
-import com.zimparkspos.mobile.domain.model.ShiftResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,66 +14,35 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class PendingCashupItem(
-    val shiftId     : String,
-    val operatorName: String,
-    val startTime   : String,
-    val endTime     : String?,
-    val date        : String
-)
-
-data class CashupReviewRow(
-    val type    : String,
-    val currency: String,
-    val actual  : Double,   // from transactions
-    val declared: Double    // from DataStore
-) {
-    val shortfall: Double get() = actual - declared  // positive = short
-}
-
 data class SupervisorCashupUiState(
-    val pendingItems   : List<PendingCashupItem> = emptyList(),
-    val isLoadingList  : Boolean                 = true,
-    val selectedShift  : PendingCashupItem?      = null,
-    val reviewRows     : List<CashupReviewRow>   = emptyList(),
-    val isLoadingDetail: Boolean                 = false,
-    val editedDeclared : Map<String, String>     = emptyMap(),
-    val supervisorNotes: String                  = "",
-    val isSubmitting   : Boolean                 = false,
-    val errorMessage   : String?                 = null,
-    val successMessage : String?                 = null
+    val pendingItems   : List<PendingCashupResponse> = emptyList(),
+    val isLoadingList  : Boolean                     = true,
+    val selectedItem   : PendingCashupResponse?      = null,
+    val reviewRows     : List<CashupComparisonRow>   = emptyList(),
+    val isLoadingDetail: Boolean                     = false,
+    val editedDeclared : Map<String, String>         = emptyMap(), // "type|currency" → edited value
+    val supervisorNotes: String                      = "",
+    val isSubmitting   : Boolean                     = false,
+    val errorMessage   : String?                     = null,
+    val successMessage : String?                     = null
 )
 
 @HiltViewModel
 class SupervisorCashupViewModel @Inject constructor(
-    private val shiftRepository  : ShiftRepository,
-    private val cashupPreferences: CashupPreferences,
-    private val sessionManager   : SessionManager
+    private val cashupRepository: CashupRepository,
+    private val shiftRepository: ShiftRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SupervisorCashupUiState())
     val uiState: StateFlow<SupervisorCashupUiState> = _uiState
 
+    // ── Pending list ──────────────────────────────────────────────────────────
+
     fun loadPending() {
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.value = _uiState.value.copy(isLoadingList = true, errorMessage = null)
 
-            val stationId  = sessionManager.getStationId() ?: ""
-            val shifts     = shiftRepository.getStationShifts(stationId)
-            val pendingIds = cashupPreferences.getPendingShiftIds().toSet()
-
-            val pending = shifts
-                .filter { it.id in pendingIds }
-                .map { shift ->
-                    PendingCashupItem(
-                        shiftId      = shift.id,
-                        operatorName = shift.operator,
-                        startTime    = shift.startTime,
-                        endTime      = shift.endTime,
-                        date         = shift.startFull.take(10)
-                    )
-                }
-                .sortedByDescending { it.date }
+            val pending = cashupRepository.getPendingCashups()
 
             _uiState.value = _uiState.value.copy(
                 pendingItems  = pending,
@@ -82,63 +51,67 @@ class SupervisorCashupViewModel @Inject constructor(
         }
     }
 
-    fun loadDetail(item: PendingCashupItem) {
+    // ── Detail (comparison table) ─────────────────────────────────────────────
+
+    fun loadDetail(item: PendingCashupResponse) {
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.value = _uiState.value.copy(
-                isLoadingDetail = true, selectedShift = item,
-                errorMessage = null, successMessage = null
+                isLoadingDetail = true,
+                selectedItem    = item,
+                errorMessage    = null,
+                successMessage  = null
             )
 
-            // Build actuals from shift transactions
+            val detail = cashupRepository.getCashupDetail(item.id)
+            if (detail == null) {
+                _uiState.value = _uiState.value.copy(
+                    isLoadingDetail = false,
+                    errorMessage    = "Failed to load cashup detail."
+                )
+                return@launch
+            }
+
+            // Recalculate actuals from transactions using receipt.originalAmount (sale amount)
+            // Backend uses tendered amount which is wrong for cashup
             val transactions = shiftRepository.getShiftTransactions(item.shiftId)
-            val actualsMap   = mutableMapOf<String, Double>()
+            val correctedActuals = mutableMapOf<String, Double>()
             transactions.forEach { txn ->
                 txn.breakdown.forEach { b ->
                     val key = "${b.type}|${b.originalCurrency}"
-                    actualsMap[key] = (actualsMap[key] ?: 0.0) + b.originalAmount
+                    val saleAmount = if (b.originalCurrency == b.currency) {
+                        txn.amount
+                    } else {
+                        txn.receipt?.originalAmount ?: txn.amount
+                    }
+                    correctedActuals[key] = (correctedActuals[key] ?: 0.0) + saleAmount
                 }
             }
 
-            // Get operator declared amounts from DataStore
-            val declared = cashupPreferences.getDeclared(item.shiftId)
-
-            // Build rows from ALL keys — actuals + declared
-            // If transactions failed, still show declared-only rows
-            val allKeys = (actualsMap.keys + declared.keys).toSet()
-            val rows = if (allKeys.isEmpty()) {
-                // Last resort: create a single row from pending shift info
-                emptyList()
-            } else {
-                allKeys.map { key ->
-                    val parts    = key.split("|", limit = 2)
-                    val type     = parts.getOrElse(0) { key }
-                    val currency = parts.getOrElse(1) { "USD" }
-                    CashupReviewRow(
-                        type     = type,
-                        currency = currency,
-                        actual   = actualsMap[key] ?: 0.0,
-                        declared = declared[key] ?: 0.0  // 0.0 means not declared
-                    )
-                }.sortedWith(compareBy({ it.type }, { it.currency }))
+            // Merge corrected actuals into comparison rows
+            val correctedComparison = detail.comparison.map { row ->
+                val key = "${row.type}|${row.currency}"
+                row.copy(actual = correctedActuals[key] ?: row.actual)
             }
 
-            val edited = rows.associate { row ->
-                "${row.type}|${row.currency}" to String.format("%.2f", row.declared)
+            // Pre-fill editedDeclared with operator's submitted amounts
+            val edited = correctedComparison.associate { row ->
+                "${row.type}|${row.currency}" to String.format("%.2f", row.submitted)
             }
-            val savedNotes = cashupPreferences.getCashupNotes(item.shiftId)
 
             _uiState.value = _uiState.value.copy(
-                reviewRows      = rows,
+                reviewRows      = correctedComparison,
                 editedDeclared  = edited,
-                supervisorNotes = savedNotes,
+                supervisorNotes = detail.reviewerNotes ?: "",
                 isLoadingDetail = false
             )
         }
     }
 
+    // ── Editing ───────────────────────────────────────────────────────────────
+
     fun onEditDeclared(key: String, value: String) {
         _uiState.value = _uiState.value.copy(
-            editedDeclared = _uiState.value.editedDeclared + (key to value)
+            editedDeclared = _uiState.value.editedDeclared + (key to value.replace(",", "."))
         )
     }
 
@@ -146,64 +119,105 @@ class SupervisorCashupViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(supervisorNotes = value)
     }
 
+    // ── Shortfall check (live — recalculates as supervisor edits declared) ────
+
     val hasShortfalls: Boolean
         get() = _uiState.value.reviewRows.any { row ->
             val key      = "${row.type}|${row.currency}"
-            val declared = _uiState.value.editedDeclared[key]?.toDoubleOrNull() ?: row.declared
+            val declared = _uiState.value.editedDeclared[key]
+                ?.replace(",", ".")?.toDoubleOrNull() ?: row.submitted
             row.actual - declared > 0.01
         }
+
+    // ── APPROVE ───────────────────────────────────────────────────────────────
+    // Only enabled when no shortfalls remain (either no discrepancy or supervisor
+    // has edited declared amounts to match actual — i.e. "waiving" the shortfall)
 
     fun approve() {
         if (hasShortfalls) {
             _uiState.value = _uiState.value.copy(
-                errorMessage = "Cannot approve while shortfalls remain. Edit declared amounts or use Waive.")
+                errorMessage = "Edit declared amounts to match actual before approving.")
             return
         }
-        submitDecision("APPROVED")
+        submitReview("APPROVED")
     }
+
+    // ── WAIVE ─────────────────────────────────────────────────────────────────
+    // Supervisor accepts discrepancy as-is — closes shift regardless of shortfalls.
+    // Notes required when shortfalls exist.
 
     fun waive() {
         val state = _uiState.value
-        if (state.supervisorNotes.isBlank() && hasShortfalls) {
+        if (hasShortfalls && state.supervisorNotes.isBlank()) {
             _uiState.value = state.copy(
-                errorMessage = "Notes are required when waiving a shortfall.")
+                errorMessage = "Please add notes explaining the shortfall before waiving.")
             return
         }
-        submitDecision("WAIVED")
+        submitReview("WAIVED")
     }
 
-    private fun submitDecision(decision: String) {
-        val state   = _uiState.value
-        val shiftId = state.selectedShift?.shiftId ?: return
+    // ── Submit review to backend ──────────────────────────────────────────────
+
+    private fun submitReview(decision: String) {
+        val state = _uiState.value
+        val item  = state.selectedItem ?: return
 
         viewModelScope.launch {
             _uiState.value = state.copy(isSubmitting = true, errorMessage = null)
 
-            // Save to DataStore so operator sees the result
-            if (decision == "APPROVED") {
-                cashupPreferences.approveCashup(shiftId, state.supervisorNotes)
-            } else {
-                cashupPreferences.waiveCashup(shiftId, state.supervisorNotes)
+            // Build corrected lines from supervisor-edited declared amounts
+            val correctedLines = state.reviewRows.map { row ->
+                val key      = "${row.type}|${row.currency}"
+                val declared = state.editedDeclared[key]
+                    ?.replace(",", ".")?.toDoubleOrNull() ?: row.submitted
+                CashupLineDto(
+                    type            = row.type,
+                    currency        = row.currency,
+                    submittedAmount = declared
+                )
             }
 
-            val successMsg = when (decision) {
-                "APPROVED" -> "✓ Cashup approved — shift fully closed"
-                else       -> "⚠ Cashup waived — operator must resubmit"
-            }
-
-            _uiState.value = _uiState.value.copy(
-                isSubmitting  = false,
-                successMessage = successMsg,
-                selectedShift = null,
-                reviewRows    = emptyList()
+            val result = cashupRepository.review(
+                id             = item.id,
+                decision       = decision,
+                notes          = state.supervisorNotes.ifBlank { null },
+                correctedLines = correctedLines
             )
-            loadPending()
+
+            result.fold(
+                onSuccess = {
+                    val msg = when (decision) {
+                        "APPROVED" -> "✓ Cashup approved — shift fully closed"
+                        else       -> "✓ Cashup waived — shift closed"
+                    }
+                    _uiState.value = _uiState.value.copy(
+                        isSubmitting   = false,
+                        successMessage = msg,
+                        selectedItem   = null,
+                        reviewRows     = emptyList(),
+                        editedDeclared = emptyMap(),
+                        supervisorNotes = ""
+                    )
+                    loadPending()
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        isSubmitting = false,
+                        errorMessage = error.message ?: "Review failed. Please try again."
+                    )
+                }
+            )
         }
     }
 
     fun clearDetail() {
         _uiState.value = _uiState.value.copy(
-            selectedShift = null, reviewRows = emptyList(), errorMessage = null)
+            selectedItem    = null,
+            reviewRows      = emptyList(),
+            editedDeclared  = emptyMap(),
+            supervisorNotes = "",
+            errorMessage    = null
+        )
     }
 
     fun clearMessages() {

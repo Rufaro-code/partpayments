@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.device.DevicePreferences
 import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
+import com.zimparkspos.mobile.data.repository.CashupRepository
+import com.zimparkspos.mobile.data.repository.ShiftRepository
+import com.zimparkspos.mobile.domain.model.ShiftResult
 import com.zimparkspos.mobile.data.remote.dto.LoginRequest
 import com.zimparkspos.mobile.data.repository.AuthRepository
 import com.zimparkspos.mobile.domain.model.AuthResult
@@ -26,7 +29,9 @@ data class LoginUiState(
 class LoginViewModel @Inject constructor(
     private val repository: AuthRepository,
     private val devicePreferences: DevicePreferences,
-    private val localRepo: FiscalDeviceLocalRepository
+    private val localRepo: FiscalDeviceLocalRepository,
+    private val shiftRepository: ShiftRepository,
+    private val cashupRepository: CashupRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -60,10 +65,45 @@ class LoginViewModel @Inject constructor(
                     deviceSerial = phoneSerial
                 )
             )) {
-                is AuthResult.Success -> _uiState.value = _uiState.value.copy(
-                    isLoading  = false,
-                    navigateTo = NavRoutes.startDestinationForRole(result.role)
-                )
+                is AuthResult.Success -> {
+                    val role = result.role
+                    // Block operator login if shift is closed (cashup submitted)
+                    if (role.uppercase() == "OPERATOR") {
+                        val username = state.username.trim()
+                        val shiftResult = shiftRepository.getShift(username)
+                        val shiftClosed = when (shiftResult) {
+                            is ShiftResult.Success -> shiftResult.shift.status == "Closed"
+                            is ShiftResult.Error   -> true  // no open shift
+                            else -> true
+                        }
+                        if (shiftClosed) {
+                            // Check if cashup is pending review
+                            val shiftId = when (shiftResult) {
+                                is ShiftResult.Success -> shiftResult.shift.id
+                                else -> ""
+                            }
+                            val cashup = if (shiftId.isNotBlank())
+                                cashupRepository.getCashupByShift(shiftId) else null
+                            val isPending = cashup?.status == "PENDING_REVIEW"
+
+                            val msg = if (isPending)
+                                "Your cashup is pending supervisor review. You cannot login until it is approved."
+                            else
+                                "Your shift is closed. Please contact your supervisor to open a new shift."
+
+                            // Logout and show error
+                            _uiState.value = _uiState.value.copy(
+                                isLoading    = false,
+                                errorMessage = msg
+                            )
+                            return@launch
+                        }
+                    }
+                    _uiState.value = _uiState.value.copy(
+                        isLoading  = false,
+                        navigateTo = NavRoutes.startDestinationForRole(role)
+                    )
+                }
                 is AuthResult.Error -> _uiState.value = _uiState.value.copy(
                     isLoading    = false,
                     errorMessage = result.message

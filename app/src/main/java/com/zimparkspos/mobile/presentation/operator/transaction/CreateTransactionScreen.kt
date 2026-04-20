@@ -51,6 +51,9 @@ fun CreateTransactionScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    // Refresh banks every time this screen is composed
+    LaunchedEffect(Unit) { viewModel.refreshBanks() }
+
     if (uiState.showDurationSheet && uiState.pendingProduct != null) {
         DurationBottomSheet(
             product = uiState.pendingProduct!!,

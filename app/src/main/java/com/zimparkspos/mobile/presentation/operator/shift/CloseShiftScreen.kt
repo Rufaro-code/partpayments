@@ -129,7 +129,7 @@ fun CloseShiftScreen(
                                     NavRoutes.cashupDeclaration(
                                         shiftId         = uiState.shiftId,
                                         shiftTime       = uiState.shiftTime.ifBlank { "—" },
-                                        duration        = "—",
+                                        duration        = uiState.duration.ifBlank { "—" },
                                         totalTxns       = uiState.totalTxns,
                                         totalBaseAmount = uiState.totalBaseAmount
                                     )

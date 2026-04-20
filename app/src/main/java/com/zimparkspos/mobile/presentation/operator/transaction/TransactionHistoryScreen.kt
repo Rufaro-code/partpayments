@@ -201,13 +201,7 @@ fun TransactionHistoryCard(
             ) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = run {
-                            val b = transaction.breakdown.firstOrNull()
-                            if (b != null)
-                                "${b.originalCurrency} ${String.format("%.2f", b.originalAmount)}"
-                            else
-                                "${transaction.currency} ${String.format("%.2f", transaction.amount)}"
-                        },
+                        text = "USD ${String.format("%.2f", transaction.amount)}",
                         fontWeight = FontWeight.Bold,
                         color = ZimGreen,
                         fontSize = 15.sp

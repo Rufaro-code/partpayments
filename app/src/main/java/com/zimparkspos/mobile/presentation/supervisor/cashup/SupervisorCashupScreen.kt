@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.zimparkspos.mobile.data.remote.dto.PendingCashupResponse
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.ui.theme.*
 import com.zimparkspos.mobile.ui.theme.ZimTextPrimary
@@ -174,7 +176,7 @@ fun SupervisorCashupScreen(
             }
 
             // ── Review dialog ─────────────────────────────────────────────────
-            if (uiState.selectedShift != null && !uiState.isLoadingDetail) {
+            if (uiState.selectedItem != null && !uiState.isLoadingDetail) {
                 ReviewDialog(uiState = uiState, viewModel = viewModel,
                     onDismiss = { viewModel.clearDetail() })
             }
@@ -185,7 +187,7 @@ fun SupervisorCashupScreen(
 // ─── Pending card ─────────────────────────────────────────────────────────────
 
 @Composable
-private fun PendingCard(item: PendingCashupItem, onReview: () -> Unit) {
+private fun PendingCard(item: PendingCashupResponse, onReview: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
         elevation = CardDefaults.cardElevation(2.dp)) {
         Row(modifier = Modifier.padding(16.dp),
@@ -198,9 +200,9 @@ private fun PendingCard(item: PendingCashupItem, onReview: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("Shift ${item.shiftId}",
                     fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text("Operator: ${item.operatorName}",
+                Text("Operator: ${item.submittedBy}",
                     fontSize = 13.sp, color = ZimTextSecondary)
-                Text("${item.date} · ${item.startTime}",
+                Text("${item.submittedAt?.take(10) ?: ""} ",
                     fontSize = 11.sp, color = ZimTextHint)
             }
             Button(onClick = onReview, shape = RoundedCornerShape(10.dp),
@@ -222,7 +224,7 @@ private fun ReviewDialog(
     viewModel: SupervisorCashupViewModel,
     onDismiss: () -> Unit
 ) {
-    val shift     = uiState.selectedShift ?: return
+    val shift     = uiState.selectedItem ?: return
     val hasShorts = viewModel.hasShortfalls
 
     Dialog(onDismissRequest = { if (!uiState.isSubmitting) onDismiss() }) {
@@ -242,7 +244,7 @@ private fun ReviewDialog(
                             Icon(Icons.Default.AccountBalance, null,
                                 tint = Color.White.copy(alpha = 0.8f),
                                 modifier = Modifier.size(16.dp))
-                            Text("Shift ${shift.shiftId} · ${shift.operatorName}",
+                            Text("Shift ${shift.shiftId} · ${shift.submittedBy}",
                                 fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
                         }
                         Text("Cashup Review", fontSize = 22.sp,
@@ -290,8 +292,8 @@ private fun ReviewDialog(
                             uiState.reviewRows.forEach { row ->
                                 val key       = "${row.type}|${row.currency}"
                                 val decStr    = uiState.editedDeclared[key]
-                                    ?: String.format("%.2f", row.declared)
-                                val dec       = decStr.replace(",", ".").toDoubleOrNull() ?: row.declared
+                                    ?: String.format("%.2f", row.submitted)
+                                val dec       = decStr.replace(",", ".").toDoubleOrNull() ?: row.submitted
                                 val shortfall = row.actual - dec
                                 val cardBg = when {
                                     shortfall > 0.01  -> Color(0xFFFFEBEE)
@@ -448,7 +450,10 @@ private fun ReviewDialog(
                             modifier = Modifier.weight(1f).height(48.dp),
                             enabled = !uiState.isSubmitting,
                             shape = RoundedCornerShape(12.dp)
-                        ) { Text("Cancel") }
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Cancel",
+                                modifier = Modifier.size(22.dp))
+                        }
 
                         Button(
                             onClick = { viewModel.approve() },
@@ -465,7 +470,8 @@ private fun ReviewDialog(
                             } else {
                                 Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Approve", color = Color.White, fontWeight = FontWeight.Bold)
+                                Icon(Icons.Default.CheckCircle, contentDescription = "Approve",
+                                    tint = Color.White, modifier = Modifier.size(24.dp))
                             }
                         }
 
@@ -478,7 +484,8 @@ private fun ReviewDialog(
                         ) {
                             Icon(Icons.Default.Warning, null, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Waive", color = Color.White, fontWeight = FontWeight.Bold)
+                            Icon(Icons.Default.Handshake, contentDescription = "Waive",
+                                tint = Color.White, modifier = Modifier.size(24.dp))
                         }
                     }
 

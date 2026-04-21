@@ -233,12 +233,17 @@ class DashboardViewModel @Inject constructor(
                     else             -> null
                 }
 
-                // If APPROVED or WAIVED — show confirmation then logout
-                if (mobileStatus == "APPROVED" || mobileStatus == "WAIVED") {
+                // Shift is closed — block dashboard access and auto-logout.
+                // PENDING_REVIEW: cashup submitted, awaiting supervisor → logout immediately.
+                // APPROVED / WAIVED: cashup reviewed, shift fully closed → brief confirmation then logout.
+                // WAIVED is NOT shown here (operator must resubmit) — handled on login via CashupScreen.
+                if (mobileStatus == "PENDING" || mobileStatus == "APPROVED" || mobileStatus == "WAIVED") {
                     _uiState.value = _uiState.value.copy(
                         isInitialized = true,
+                        isShiftOpen   = false,
                         cashupStatus  = mobileStatus
                     )
+                    // Brief display so the operator sees the screen before being redirected
                     kotlinx.coroutines.delay(2500)
                     logoutUseCase()
                     _uiState.value = _uiState.value.copy(navigateTo = "login")
@@ -460,22 +465,12 @@ class DashboardViewModel @Inject constructor(
             try {
                 val status    = printerManager.getPrinterStatus()
                 val lastPrint = devicePreferences.getLastPrintTime()
-                // Get real device IP
-                val ip = try {
-                    val wifiMgr = context.applicationContext
-                        .getSystemService(android.content.Context.WIFI_SERVICE) as android.net.wifi.WifiManager
-                    @Suppress("DEPRECATION")
-                    val ipInt = wifiMgr.connectionInfo.ipAddress
-                    if (ipInt != 0) {
-                        val bytes = byteArrayOf(
-                            (ipInt and 0xFF).toByte(),
-                            (ipInt shr 8 and 0xFF).toByte(),
-                            (ipInt shr 16 and 0xFF).toByte(),
-                            (ipInt shr 24 and 0xFF).toByte()
-                        )
-                        java.net.Inet4Address.getByAddress(bytes).hostAddress ?: "N910 Pro"
-                    } else "N910 Pro"
-                } catch (e: Exception) { "N910 Pro" }
+
+                // Resolve device IP via DeviceMonitorManager — uses Wi-Fi first,
+                // falls back to NetworkInterface enumeration, never hardcoded.
+                val ip = deviceMonitor.getLocalIpAddress()
+                    .takeIf { it.isNotBlank() }
+                    ?: android.os.Build.MODEL  // last resort: show the actual device model
 
                 _uiState.value = _uiState.value.copy(
                     printerData = PrinterData(
@@ -488,7 +483,7 @@ class DashboardViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(
                     printerData = PrinterData(
                         status        = "OFFLINE",
-                        address       = "N910 Pro",
+                        address       = android.os.Build.MODEL,  // device model, not hardcoded string
                         lastPrintTime = null
                     )
                 )

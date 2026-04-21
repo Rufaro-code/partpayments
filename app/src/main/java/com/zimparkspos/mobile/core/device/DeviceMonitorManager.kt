@@ -120,7 +120,7 @@ class DeviceMonitorManager @Inject constructor(
         }
     }
 
-    private fun getLocalIpAddress(): String {
+    fun getLocalIpAddress(): String {
         return try {
             // Try Wi-Fi IP first
             @Suppress("DEPRECATION")

@@ -22,7 +22,8 @@ data class LoginUiState(
     val password: String      = "",
     val isLoading: Boolean    = false,
     val errorMessage: String? = null,
-    val navigateTo: String?   = null
+    val navigateTo: String?   = null,
+    val shiftClosed: Boolean  = false
 )
 
 @HiltViewModel
@@ -73,28 +74,15 @@ class LoginViewModel @Inject constructor(
                         val shiftResult = shiftRepository.getShift(username)
                         val shiftClosed = when (shiftResult) {
                             is ShiftResult.Success -> shiftResult.shift.status == "Closed"
-                            is ShiftResult.Error   -> true  // no open shift
-                            else -> true
+                            is ShiftResult.Error   -> false  // no shift found — let them in
+                            else -> false
                         }
+                        android.util.Log.d("LoginVM", "shiftClosed=$shiftClosed shiftResult=$shiftResult")
+                        android.util.Log.d("LoginVM", "shiftClosed=$shiftClosed shiftResult=$shiftResult")
                         if (shiftClosed) {
-                            // Check if cashup is pending review
-                            val shiftId = when (shiftResult) {
-                                is ShiftResult.Success -> shiftResult.shift.id
-                                else -> ""
-                            }
-                            val cashup = if (shiftId.isNotBlank())
-                                cashupRepository.getCashupByShift(shiftId) else null
-                            val isPending = cashup?.status == "PENDING_REVIEW"
-
-                            val msg = if (isPending)
-                                "Your cashup is pending supervisor review. You cannot login until it is approved."
-                            else
-                                "Your shift is closed. Please contact your supervisor to open a new shift."
-
-                            // Logout and show error
                             _uiState.value = _uiState.value.copy(
-                                isLoading    = false,
-                                errorMessage = msg
+                                isLoading   = false,
+                                shiftClosed = true
                             )
                             return@launch
                         }
@@ -114,5 +102,9 @@ class LoginViewModel @Inject constructor(
 
     fun onNavigationHandled() {
         _uiState.value = _uiState.value.copy(navigateTo = null)
+    }
+
+    fun resetShiftClosed() {
+        _uiState.value = _uiState.value.copy(shiftClosed = false)
     }
 }

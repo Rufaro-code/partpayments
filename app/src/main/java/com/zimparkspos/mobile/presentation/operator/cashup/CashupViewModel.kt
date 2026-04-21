@@ -32,18 +32,19 @@ enum class CashupScreenState {
 }
 
 data class CashupUiState(
-    val shiftId        : String                     = "",
-    val shiftTime      : String                     = "",
-    val duration       : String                     = "",
-    val totalTxns      : Int                        = 0,
-    val totalBaseAmount: Double                     = 0.0,
-    val isBlind        : Boolean                    = BuildConfig.BLIND_CASHUP == "true",
-    val rows           : List<CashupDeclarationRow> = emptyList(),
-    val screenState    : CashupScreenState          = CashupScreenState.LOADING,
-    val isSubmitting   : Boolean                    = false,
-    val errorMessage   : String?                    = null,
-    val isLoadingActuals: Boolean                   = false,
-    val waiverNotes    : String                     = ""  // supervisor notes shown to operator
+    val shiftId         : String                     = "",
+    val shiftTime       : String                     = "",
+    val duration        : String                     = "",
+    val totalTxns       : Int                        = 0,
+    val totalBaseAmount : Double                     = 0.0,
+    val isBlind         : Boolean                    = BuildConfig.BLIND_CASHUP == "true",
+    val rows            : List<CashupDeclarationRow> = emptyList(),
+    val screenState     : CashupScreenState          = CashupScreenState.LOADING,
+    val isSubmitting    : Boolean                    = false,
+    val errorMessage    : String?                    = null,
+    val isLoadingActuals: Boolean                    = false,
+    val waiverNotes     : String                     = "",
+    val navigateToLogin : Boolean                    = false   // ← triggers immediate logout navigation
 )
 
 @HiltViewModel
@@ -69,7 +70,6 @@ class CashupViewModel @Inject constructor(
             errorMessage    = null
         )
         viewModelScope.launch(Dispatchers.IO) {
-            // Check existing cashup status from backend API
             val existing = cashupRepository.getCashupByShift(shiftId)
             when (existing?.status) {
                 "PENDING_REVIEW" -> {
@@ -92,7 +92,6 @@ class CashupViewModel @Inject constructor(
                     return@launch
                 }
             }
-            // Fresh cashup — load from transactions
             val rows = buildRows(shiftId)
             _uiState.value = _uiState.value.copy(
                 rows        = rows,
@@ -107,9 +106,6 @@ class CashupViewModel @Inject constructor(
         transactions.forEach { txn ->
             txn.breakdown.forEach { b ->
                 val key = "${b.type}|${b.originalCurrency}"
-                // Sale amount in original currency:
-                // Same currency → txn.amount
-                // Different currency → txn.amount × (b.originalAmount / b.amount)
                 val netInOriginal = if (b.amount > 0 && b.originalCurrency != b.currency) {
                     val rate = b.originalAmount / b.amount
                     txn.amount * rate
@@ -127,7 +123,7 @@ class CashupViewModel @Inject constructor(
                 type     = type,
                 currency = currency,
                 actual   = amount,
-                declared = ""  // always blank — operator must physically count and declare
+                declared = ""
             )
         }.sortedWith(compareBy({ it.type }, { it.currency }))
     }
@@ -140,11 +136,10 @@ class CashupViewModel @Inject constructor(
         }
     }
 
-    fun submitCashup() = doSubmit(isResubmit = false)
+    fun submitCashup()   = doSubmit()
+    fun resubmitCashup() = doSubmit()
 
-    fun resubmitCashup() = doSubmit(isResubmit = true)
-
-    private fun doSubmit(isResubmit: Boolean) {
+    private fun doSubmit() {
         val state = _uiState.value
         if (state.rows.isEmpty()) {
             _uiState.value = state.copy(errorMessage = "No payment activity found.")
@@ -158,6 +153,7 @@ class CashupViewModel @Inject constructor(
                 errorMessage = "Please enter at least one declared amount.")
             return
         }
+
         viewModelScope.launch {
             val username = sessionManager.getUsername() ?: run {
                 _uiState.value = _uiState.value.copy(errorMessage = "Session expired.")
@@ -176,12 +172,12 @@ class CashupViewModel @Inject constructor(
             when (val result = shiftRepository.closeShift(username, cashupLines)) {
                 is ShiftResult.CloseSuccess,
                 is ShiftResult.Success -> {
-                    _uiState.value = _uiState.value.copy(
-                        isSubmitting = false,
-                        screenState  = CashupScreenState.PENDING
-                    )
-                    kotlinx.coroutines.delay(3000)
+                    // Clear session immediately — no delay, no PENDING screen
                     logoutUseCase()
+                    _uiState.value = _uiState.value.copy(
+                        isSubmitting    = false,
+                        navigateToLogin = true
+                    )
                 }
                 is ShiftResult.Error -> {
                     _uiState.value = _uiState.value.copy(
@@ -197,6 +193,15 @@ class CashupViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** Called by PENDING screen's manual logout button */
+    fun logout() {
+        viewModelScope.launch { logoutUseCase() }
+    }
+
+    fun onNavigationHandled() {
+        _uiState.value = _uiState.value.copy(navigateToLogin = false)
     }
 
     fun clearError() {

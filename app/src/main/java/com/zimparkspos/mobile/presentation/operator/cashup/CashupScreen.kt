@@ -43,6 +43,18 @@ fun CashupScreen(
         viewModel.load(shiftId, shiftTime, duration, totalTxns, totalBaseAmount)
     }
 
+    // ── Immediate logout navigation ──────────────────────────────────────────
+    // Fires as soon as the ViewModel sets navigateToLogin = true after cashup submit.
+    // No delay — session is already cleared by logoutUseCase() in the ViewModel.
+    LaunchedEffect(uiState.navigateToLogin) {
+        if (uiState.navigateToLogin) {
+            viewModel.onNavigationHandled()
+            navController.navigate(NavRoutes.LOGIN) {
+                popUpTo(0) { inclusive = true }
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -74,25 +86,17 @@ fun CashupScreen(
             modifier = Modifier.fillMaxSize().padding(padding)
         ) { state ->
             when (state) {
-                CashupScreenState.LOADING   -> LoadingState()
-                CashupScreenState.FORM      -> FormState(uiState, viewModel)
-                CashupScreenState.PENDING   -> PendingState(uiState.shiftId) {
+                CashupScreenState.LOADING  -> LoadingState()
+                CashupScreenState.FORM     -> FormState(uiState, viewModel)
+                CashupScreenState.PENDING  -> PendingState(uiState.shiftId) {
+                    // Manual logout button on pending screen (fallback only)
+                    viewModel.logout()
                     navController.navigate(NavRoutes.LOGIN) {
                         popUpTo(0) { inclusive = true }
                     }
                 }
-                // PENDING — waiting for supervisor review
-                CashupScreenState.WAIVED    -> ApprovedState(
-                    shiftId    = uiState.shiftId,
-                    message    = "Cashup Reviewed ✓",
-                    subMessage = "Your shift has been closed by the supervisor.",
-                    onDone     = {
-                        navController.navigate(NavRoutes.LOGIN) {
-                            popUpTo(0) { inclusive = true }
-                        }
-                    }
-                )
-                CashupScreenState.APPROVED  -> ApprovedState(uiState.shiftId) {
+                CashupScreenState.WAIVED   -> WaivedState(uiState, viewModel)
+                CashupScreenState.APPROVED -> ApprovedState(uiState.shiftId) {
                     navController.navigate(NavRoutes.LOGIN) {
                         popUpTo(0) { inclusive = true }
                     }
@@ -186,7 +190,7 @@ private fun FormState(uiState: CashupUiState, viewModel: CashupViewModel) {
                     Spacer(Modifier.height(4.dp))
 
                     when {
-                        uiState.isLoadingActuals == true -> {
+                        uiState.isLoadingActuals -> {
                             Box(Modifier.fillMaxWidth().padding(24.dp),
                                 contentAlignment = Alignment.Center) {
                                 CircularProgressIndicator(color = ZimGreen,
@@ -268,14 +272,13 @@ private fun FormState(uiState: CashupUiState, viewModel: CashupViewModel) {
 }
 
 // ─── Pending State ────────────────────────────────────────────────────────────
+// This state is only reached if an operator opens the cashup screen and a
+// previous submission is already PENDING_REVIEW (e.g. they re-open the app
+// before logout completes). The auto-redirect delay has been removed — logout
+// is now driven by navigateToLogin in the ViewModel immediately after submit.
 
 @Composable
 fun PendingState(shiftId: String, onDone: () -> Unit) {
-    // Auto-redirect to login after 3 seconds
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(3000)
-        onDone()
-    }
     Box(Modifier.fillMaxSize().background(ZimBackground),
         contentAlignment = Alignment.Center) {
         Column(
@@ -286,7 +289,6 @@ fun PendingState(shiftId: String, onDone: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Pulsing icon
             Box(
                 modifier = Modifier.size(100.dp)
                     .background(Color(0xFFE8F5E9), RoundedCornerShape(50.dp)),
@@ -318,6 +320,15 @@ fun PendingState(shiftId: String, onDone: () -> Unit) {
                 }
             }
 
+            // Manual logout button — shown as fallback if auto-navigation didn't fire
+            Button(
+                onClick  = onDone,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape    = RoundedCornerShape(12.dp),
+                colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+            ) {
+                Text("Done — Log Out", fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -333,7 +344,6 @@ private fun WaivedState(uiState: CashupUiState, viewModel: CashupViewModel) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Waiver notice
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0))) {
             Column(modifier = Modifier.padding(20.dp),
@@ -365,7 +375,6 @@ private fun WaivedState(uiState: CashupUiState, viewModel: CashupViewModel) {
             }
         }
 
-        // Resubmission form
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
             elevation = CardDefaults.cardElevation(2.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -385,7 +394,6 @@ private fun WaivedState(uiState: CashupUiState, viewModel: CashupViewModel) {
             }
         }
 
-        // Error
         uiState.errorMessage?.let { msg ->
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(
@@ -395,7 +403,6 @@ private fun WaivedState(uiState: CashupUiState, viewModel: CashupViewModel) {
             }
         }
 
-        // Resubmit button
         Button(onClick = { viewModel.resubmitCashup() },
             modifier = Modifier.fillMaxWidth().height(54.dp),
             enabled = !uiState.isSubmitting && uiState.rows.isNotEmpty(),
@@ -478,7 +485,6 @@ private fun DeclarationRow(
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Left: type + currency badge
         Column(modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(row.type.replace("_", " "),
@@ -497,7 +503,6 @@ private fun DeclarationRow(
                 }
             }
         }
-        // Right: compact input
         OutlinedTextField(
             value         = row.declared,
             onValueChange = { onChanged(it.replace(",", ".")) },

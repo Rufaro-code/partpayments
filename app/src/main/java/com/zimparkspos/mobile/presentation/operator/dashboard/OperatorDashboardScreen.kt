@@ -65,33 +65,6 @@ fun OperatorDashboardScreen(
         }
     }
 
-    // ── Cashup reviewed — shift fully closed ─────────────────────────────────
-    if (uiState.cashupStatus == "APPROVED" || uiState.cashupStatus == "WAIVED") {
-        Box(
-            modifier = Modifier.fillMaxSize()
-                .background(Brush.verticalGradient(listOf(ZimGreen, ZimGreenLight))),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.padding(32.dp)
-            ) {
-                Text("✅", fontSize = 72.sp)
-                Text(
-                    if (uiState.cashupStatus == "APPROVED") "Cashup Approved! ✓"
-                    else "Cashup Reviewed ✓",
-                    fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("Your shift has been fully closed.\nLogging you out...",
-                    fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                CircularProgressIndicator(color = Color.White,
-                    modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
-            }
-        }
-        return@OperatorDashboardScreen
-    }
-
     // ── Block ALL rendering until first load completes ────────────────────────
     if (!uiState.isInitialized) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -100,9 +73,24 @@ fun OperatorDashboardScreen(
         return@OperatorDashboardScreen
     }
 
-    // ── No active shift screen — but show dashboard if cashup pending/waived ──
-    val hasPendingCashup = uiState.cashupStatus == "PENDING" || uiState.cashupStatus == "WAIVED"
-    if (!uiState.isShiftOpen && !hasPendingCashup) {
+    // ── Shift closed / cashup submitted — show status screen and auto-redirect ─
+    // Covers all post-cashup states: PENDING (submitted, awaiting review),
+    // APPROVED (supervisor approved), WAIVED (supervisor waived).
+    // In all cases the shift is closed — operator must not access the dashboard.
+    if (!uiState.isShiftOpen) {
+        val (icon, headline, body) = when (uiState.cashupStatus) {
+            "PENDING"  -> Triple("⏳", "Cashup Pending Review",
+                "Your cashup has been submitted and is awaiting supervisor review.\nLogging you out...")
+            "APPROVED" -> Triple("✅", "Cashup Approved ✓",
+                "Your shift has been fully closed.\nLogging you out...")
+            "WAIVED"   -> Triple("✅", "Cashup Reviewed ✓",
+                "Your shift has been closed by the supervisor.\nLogging you out...")
+            else       -> Triple("🔒", "No Active Shift",
+                "You don't have an active shift.\nPlease contact your supervisor to open one.\nLogging you out...")
+        }
+
+        // Auto-redirect is driven by DashboardViewModel — this screen just shows
+        // the status message while the ViewModel's 2.5s delay + logoutUseCase() runs.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -112,25 +100,16 @@ fun OperatorDashboardScreen(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.padding(32.dp)
             ) {
-                Text("🔒", fontSize = 64.sp)
-                Text("No Active Shift", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(
-                    "You don't have an active shift.\nPlease contact your supervisor to open one.",
-                    fontSize = 14.sp, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = viewModel::logout,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ZimRed)
-                ) {
-                    Icon(Icons.Default.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Logout", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
+                Text(icon, fontSize = 72.sp)
+                Text(headline, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(body, fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f),
+                    textAlign = TextAlign.Center)
+                Spacer(Modifier.height(4.dp))
+                CircularProgressIndicator(color = Color.White,
+                    modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
             }
         }
         return@OperatorDashboardScreen

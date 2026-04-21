@@ -61,6 +61,11 @@ fun LoginScreen(
     }
 
     // Navigate after successful login
+    if (uiState.shiftClosed) {
+        ShiftClosedScreen(onBack = { viewModel.resetShiftClosed() })
+        return@LoginScreen
+    }
+
     LaunchedEffect(uiState.navigateTo) {
         uiState.navigateTo?.let { destination ->
             navController.navigate(destination) {
@@ -252,6 +257,54 @@ fun LoginScreen(
                 color     = Color.White.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center
             )
+        }
+    }
+}
+
+@Composable
+private fun ShiftClosedScreen(onBack: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(
+                        com.zimparkspos.mobile.ui.theme.ZimGreen,
+                        com.zimparkspos.mobile.ui.theme.ZimGreenLight
+                    )
+                )
+            ),
+        contentAlignment = androidx.compose.ui.Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.padding(32.dp),
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("🔒", fontSize = 64.sp)
+            Text(
+                "Shift Closed",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = androidx.compose.ui.graphics.Color.White
+            )
+            Text(
+                "Your cashup is pending supervisor review.\nYou cannot access the dashboard until approved.",
+                fontSize = 14.sp,
+                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f),
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = onBack,
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = com.zimparkspos.mobile.ui.theme.ZimRed
+                )
+            ) {
+                Text("Back", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

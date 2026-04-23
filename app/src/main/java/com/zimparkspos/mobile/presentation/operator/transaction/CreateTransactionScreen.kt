@@ -439,7 +439,6 @@ fun CounterRow(count: Int, onDecrement: () -> Unit, onIncrement: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionViewModel) {
-    var showCustomerDropdown by remember { mutableStateOf(false) }
     var showVehicleForm by remember { mutableStateOf(uiState.addVehicle) }
 
     Column(

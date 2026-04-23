@@ -43,6 +43,7 @@ data class CreateTransactionRequest(
     val shiftId: String,
     val virtualDeviceId: String,
     val hasEntry: Boolean,
+    val quotationRef: String? = null,
     val itemsList: List<TransactionItem>,
     val breakdown: List<TransactionBreakdown>,
     val vehicle: TransactionVehicle? = null

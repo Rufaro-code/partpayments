@@ -89,6 +89,7 @@ data class CreateTransactionUiState(
 
     // Quotations
     val isFromQuotation: Boolean = false,  // locks cart editing when loaded from quotation
+    val quotationRef: String? = null,      // ref of the source quotation, if any
     val quotations: List<QuotationDto> = emptyList(),
     val filteredQuotations: List<QuotationDto> = emptyList(),
     val quotationSearch: String = "",
@@ -312,7 +313,7 @@ class CreateTransactionViewModel @Inject constructor(
                 totalPrice  = item.totalPrice.toDouble()
             )
         }
-        _uiState.value = _uiState.value.copy(cartItems = cartItems, isFromQuotation = true)
+        _uiState.value = _uiState.value.copy(cartItems = cartItems, isFromQuotation = true, quotationRef = quotation.ref)
         goToStep(1)
     }
 
@@ -390,12 +391,7 @@ class CreateTransactionViewModel @Inject constructor(
     }
 
     fun onPaymentTypeChange(type: String) {
-        // Clear bank selection when switching to a type that doesn't need one
-        val requiresBank = type in listOf("CARD", "BANK_TRANSFER")
-        _uiState.value = _uiState.value.copy(
-            currentPaymentType = type,
-            currentStationBank = if (requiresBank) _uiState.value.currentStationBank else ""
-        )
+        _uiState.value = _uiState.value.copy(currentPaymentType = type)
     }
 
     fun onPaymentAmountChange(amount: String) {
@@ -670,7 +666,8 @@ class CreateTransactionViewModel @Inject constructor(
                 vatAmount       = vatAmount,
                 shiftId         = shiftId,
                 virtualDeviceId = virtualDeviceId ?: "",
-                hasEntry        = true,
+                hasEntry        = state.cartItems.any { it.isEntry },
+                quotationRef    = state.quotationRef,
                 itemsList = state.cartItems.map {
                     TransactionItem(
                         productCode = it.productCode,

@@ -233,32 +233,59 @@ class DashboardViewModel @Inject constructor(
                     else             -> null
                 }
 
-                // Shift is closed — block dashboard access and auto-logout.
-                // PENDING_REVIEW: cashup submitted, awaiting supervisor → logout immediately.
-                // APPROVED / WAIVED: cashup reviewed, shift fully closed → brief confirmation then logout.
-                // WAIVED is NOT shown here (operator must resubmit) — handled on login via CashupScreen.
+                val shiftIsOpen = result.shift.status == "Open"
+
+                // Shift is still open → normal dashboard, cashup status is informational only
+                if (shiftIsOpen) {
+                    _uiState.value = _uiState.value.copy(
+                        shiftData          = result.shift,
+                        isShiftOpen        = true,
+                        isInitialized      = _uiState.value.isDashboardLoaded,
+                        cashupStatus       = mobileStatus,
+                        cashupShiftId      = shiftId,
+                        cashupWaiverNotes  = "",
+                        pendingCashupCount = pendingCount
+                    )
+                    return
+                }
+
+                // Shift is closed. Two sub-cases:
+                //
+                // A) Fresh login to an already-closed shift (e.g. next morning, previous shift
+                //    was closed by supervisor). Cashup may or may not exist. Either way the
+                //    operator has no active shift — show "No Active Shift", not a cashup screen.
+                //    Logout is NOT automatic here; the operator may need to wait for a supervisor
+                //    to open a new shift.
+                //
+                // B) Cashup was just submitted in this session (PENDING/APPROVED/WAIVED) and
+                //    the operator was redirected here. Show the cashup confirmation briefly,
+                //    then auto-logout.
+                //
+                // We distinguish A from B by checking whether the cashup was submitted in
+                // THIS session — the CashupScreen already logged the operator out immediately
+                // after submit (navigateToLogin flag), so in practice case B never reaches
+                // this code path anymore. This block handles only the residual edge case where
+                // the operator somehow lands back on the dashboard after cashup.
                 if (mobileStatus == "PENDING" || mobileStatus == "APPROVED" || mobileStatus == "WAIVED") {
+                    // Cashup exists for this closed shift — show brief confirmation then logout
                     _uiState.value = _uiState.value.copy(
                         isInitialized = true,
                         isShiftOpen   = false,
                         cashupStatus  = mobileStatus
                     )
-                    // Brief display so the operator sees the screen before being redirected
                     kotlinx.coroutines.delay(2500)
                     logoutUseCase()
                     _uiState.value = _uiState.value.copy(navigateTo = "login")
                     return
                 }
 
+                // Case A — closed shift, no cashup record, fresh login → no active shift
                 _uiState.value = _uiState.value.copy(
-                    shiftData          = result.shift,
-                    isShiftOpen        = result.shift.status == "Open",
-                    isInitialized      = _uiState.value.isDashboardLoaded,
-                    cashupStatus       = mobileStatus,
-                    cashupShiftId      = shiftId,
-                    cashupWaiverNotes  = "",
-                    pendingCashupCount = pendingCount
+                    isInitialized = true,
+                    isShiftOpen   = false,
+                    cashupStatus  = null
                 )
+                return
             }
             is ShiftResult.Error -> {
                 // No open shift — load pending count for supervisor

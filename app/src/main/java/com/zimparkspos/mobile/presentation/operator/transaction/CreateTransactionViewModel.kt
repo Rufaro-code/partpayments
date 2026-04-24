@@ -13,6 +13,7 @@ import com.zimparkspos.mobile.core.utils.ApiResult
 import com.zimparkspos.mobile.data.remote.dto.*
 import com.zimparkspos.mobile.data.remote.dto.QuotationDto
 import com.zimparkspos.mobile.data.repository.*
+import com.zimparkspos.mobile.data.repository.BankRepository
 import com.zimparkspos.mobile.domain.model.CartItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,6 +117,7 @@ class CreateTransactionViewModel @Inject constructor(
     private val vatRepository: VatRepository,
     private val transactionRepository: TransactionRepository,
     private val currencyRepository: CurrencyRepository,
+    private val bankRepository: BankRepository,
     private val sessionManager: SessionManager,
     private val quotationRepository: QuotationRepository,
     private val printerManager: PrinterManager,
@@ -361,22 +363,50 @@ class CreateTransactionViewModel @Inject constructor(
 
     private fun loadCurrencies() {
         viewModelScope.launch {
-            val stationBanks = sessionManager.getStationBanks()
-            when (val result = currencyRepository.getCurrencies()) {
-                is ApiResult.Success -> _uiState.value = _uiState.value.copy(
-                    currencies = result.data,
-                    stationBanks = stationBanks
+            val stationId = sessionManager.getStationId() ?: ""
+
+            // Fetch currencies and live station banks concurrently
+            val currencyResult = currencyRepository.getCurrencies()
+            val banksResult = if (stationId.isNotBlank()) {
+                bankRepository.getStationBanks(stationId)
+            } else null
+
+            val freshBanks = when (banksResult) {
+                is ApiResult.Success -> {
+                    // Keep session cache in sync
+                    sessionManager.saveStationBanks(banksResult.data)
+                    banksResult.data
+                }
+                else -> sessionManager.getStationBanks()  // fallback to cached
+            }
+
+            if (currencyResult is ApiResult.Success) {
+                _uiState.value = _uiState.value.copy(
+                    currencies = currencyResult.data,
+                    stationBanks = freshBanks
                 )
-                else -> {}
+            } else {
+                // Still update banks even if currencies failed
+                _uiState.value = _uiState.value.copy(stationBanks = freshBanks)
             }
         }
     }
 
     fun refreshBanks() {
         viewModelScope.launch {
-            val stationBanks = sessionManager.getStationBanks()
-            if (stationBanks.isNotEmpty()) {
-                _uiState.value = _uiState.value.copy(stationBanks = stationBanks)
+            val stationId = sessionManager.getStationId() ?: return@launch
+            when (val result = bankRepository.getStationBanks(stationId)) {
+                is ApiResult.Success -> {
+                    sessionManager.saveStationBanks(result.data)  // keep cache in sync
+                    _uiState.value = _uiState.value.copy(stationBanks = result.data)
+                }
+                else -> {
+                    // Fallback to session cache if API call fails
+                    val cached = sessionManager.getStationBanks()
+                    if (cached.isNotEmpty()) {
+                        _uiState.value = _uiState.value.copy(stationBanks = cached)
+                    }
+                }
             }
         }
     }

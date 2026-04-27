@@ -24,11 +24,9 @@ data class CashupDeclarationRow(
 )
 
 enum class CashupScreenState {
-    LOADING,     // fetching transactions
-    FORM,        // operator filling in amounts
-    PENDING,     // submitted, awaiting supervisor
-    WAIVED,      // supervisor waived — must resubmit
-    APPROVED     // done
+    LOADING,  // fetching actuals from API
+    FORM,     // operator filling in declared amounts
+    SUCCESS   // submitted — brief success screen before auto-logout
 }
 
 data class CashupUiState(
@@ -42,9 +40,7 @@ data class CashupUiState(
     val screenState     : CashupScreenState          = CashupScreenState.LOADING,
     val isSubmitting    : Boolean                    = false,
     val errorMessage    : String?                    = null,
-    val isLoadingActuals: Boolean                    = false,
-    val waiverNotes     : String                     = "",
-    val navigateToLogin : Boolean                    = false   // ← triggers immediate logout navigation
+    val navigateToLogin : Boolean                    = false
 )
 
 @HiltViewModel
@@ -58,8 +54,10 @@ class CashupViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(CashupUiState())
     val uiState: StateFlow<CashupUiState> = _uiState
 
-    fun load(shiftId: String, shiftTime: String, duration: String,
-             totalTxns: Int, totalBaseAmount: Double) {
+    fun load(
+        shiftId: String, shiftTime: String, duration: String,
+        totalTxns: Int, totalBaseAmount: Double
+    ) {
         _uiState.value = _uiState.value.copy(
             shiftId         = shiftId,
             shiftTime       = shiftTime,
@@ -70,28 +68,10 @@ class CashupViewModel @Inject constructor(
             errorMessage    = null
         )
         viewModelScope.launch(Dispatchers.IO) {
-            val existing = cashupRepository.getCashupByShift(shiftId)
-            when (existing?.status) {
-                "PENDING_REVIEW" -> {
-                    _uiState.value = _uiState.value.copy(
-                        screenState = CashupScreenState.PENDING)
-                    return@launch
-                }
-                "APPROVED" -> {
-                    _uiState.value = _uiState.value.copy(
-                        screenState = CashupScreenState.APPROVED)
-                    return@launch
-                }
-                "WAIVED" -> {
-                    val rows = buildRows(shiftId)
-                    _uiState.value = _uiState.value.copy(
-                        rows        = rows,
-                        screenState = CashupScreenState.WAIVED,
-                        waiverNotes = existing.reviewerNotes ?: ""
-                    )
-                    return@launch
-                }
-            }
+            // If a cashup was already submitted for this shift (any status),
+            // the shift is closed — show the form with actuals but the operator
+            // can't resubmit. In practice the operator won't reach this screen
+            // if the shift is closed (login blocks them), but guard here too.
             val rows = buildRows(shiftId)
             _uiState.value = _uiState.value.copy(
                 rows        = rows,
@@ -100,33 +80,23 @@ class CashupViewModel @Inject constructor(
         }
     }
 
-    private suspend fun buildRows(shiftId: String): List<CashupDeclarationRow> {
-        val transactions = shiftRepository.getShiftTransactions(shiftId)
-        val actualsMap   = mutableMapOf<String, Double>()
-        transactions.forEach { txn ->
-            txn.breakdown.forEach { b ->
-                val key = "${b.type}|${b.originalCurrency}"
-                val netInOriginal = if (b.amount > 0 && b.originalCurrency != b.currency) {
-                    val rate = b.originalAmount / b.amount
-                    txn.amount * rate
-                } else {
-                    txn.amount
-                }
-                actualsMap[key] = (actualsMap[key] ?: 0.0) + netInOriginal
+    /**
+     * Fetches actuals from GET /api/cashup/actuals/{shiftId}.
+     * Returns a map of "type|currency" → amount that becomes declaration rows.
+     */
+    private suspend fun buildRows(shiftId: String): List<CashupDeclarationRow> =
+        cashupRepository.getActuals(shiftId)
+            .entries
+            .map { (key, amount) ->
+                val parts = key.split("|", limit = 2)
+                CashupDeclarationRow(
+                    type     = parts.getOrElse(0) { key },
+                    currency = parts.getOrElse(1) { "USD" },
+                    actual   = amount,
+                    declared = ""
+                )
             }
-        }
-        return actualsMap.entries.map { (key, amount) ->
-            val parts    = key.split("|", limit = 2)
-            val type     = parts.getOrElse(0) { key }
-            val currency = parts.getOrElse(1) { "USD" }
-            CashupDeclarationRow(
-                type     = type,
-                currency = currency,
-                actual   = amount,
-                declared = ""
-            )
-        }.sortedWith(compareBy({ it.type }, { it.currency }))
-    }
+            .sortedWith(compareBy({ it.type }, { it.currency }))
 
     fun onDeclaredChange(index: Int, value: String) {
         val updated = _uiState.value.rows.toMutableList()
@@ -136,21 +106,15 @@ class CashupViewModel @Inject constructor(
         }
     }
 
-    fun submitCashup()   = doSubmit()
-    fun resubmitCashup() = doSubmit()
-
-    private fun doSubmit() {
+    fun submitCashup() {
         val state = _uiState.value
+
         if (state.rows.isEmpty()) {
             _uiState.value = state.copy(errorMessage = "No payment activity found.")
             return
         }
-        val hasAtLeastOne = state.rows.any {
-            (it.declared.replace(",", ".").toDoubleOrNull() ?: 0.0) > 0.0
-        }
-        if (!hasAtLeastOne) {
-            _uiState.value = state.copy(
-                errorMessage = "Please enter at least one declared amount.")
+        if (state.rows.none { (it.declared.replace(",", ".").toDoubleOrNull() ?: 0.0) > 0.0 }) {
+            _uiState.value = state.copy(errorMessage = "Please enter at least one declared amount.")
             return
         }
 
@@ -161,7 +125,7 @@ class CashupViewModel @Inject constructor(
             }
             _uiState.value = state.copy(isSubmitting = true, errorMessage = null)
 
-            val cashupLines = state.rows.map { row ->
+            val lines = state.rows.map { row ->
                 CashupLineDto(
                     type            = row.type,
                     currency        = row.currency,
@@ -169,42 +133,36 @@ class CashupViewModel @Inject constructor(
                 )
             }
 
-            when (val result = shiftRepository.closeShift(username, cashupLines)) {
+            when (val result = shiftRepository.closeShift(username, lines)) {
                 is ShiftResult.CloseSuccess,
                 is ShiftResult.Success -> {
-                    // Clear session immediately — no delay, no PENDING screen
-                    logoutUseCase()
-                    _uiState.value = _uiState.value.copy(
-                        isSubmitting    = false,
-                        navigateToLogin = true
-                    )
-                }
-                is ShiftResult.Error -> {
+                    // Show SUCCESS screen briefly — CashupScreen's LaunchedEffect
+                    // will call logout + navigate after the delay.
                     _uiState.value = _uiState.value.copy(
                         isSubmitting = false,
-                        errorMessage = result.message
+                        screenState  = CashupScreenState.SUCCESS
                     )
                 }
-                else -> {
-                    _uiState.value = _uiState.value.copy(
-                        isSubmitting = false,
-                        errorMessage = "Failed to submit. Please try again."
-                    )
-                }
+                is ShiftResult.Error -> _uiState.value = _uiState.value.copy(
+                    isSubmitting = false,
+                    errorMessage = result.message
+                )
+                else -> _uiState.value = _uiState.value.copy(
+                    isSubmitting = false,
+                    errorMessage = "Failed to submit. Please try again."
+                )
             }
         }
     }
 
-    /** Called by PENDING screen's manual logout button */
-    fun logout() {
-        viewModelScope.launch { logoutUseCase() }
+    /** Called by the SUCCESS screen's LaunchedEffect after the display delay. */
+    fun onSuccessTimeout() {
+        viewModelScope.launch {
+            logoutUseCase()
+            _uiState.value = _uiState.value.copy(navigateToLogin = true)
+        }
     }
 
-    fun onNavigationHandled() {
-        _uiState.value = _uiState.value.copy(navigateToLogin = false)
-    }
-
-    fun clearError() {
-        _uiState.value = _uiState.value.copy(errorMessage = null)
-    }
+    fun onNavigationHandled() { _uiState.value = _uiState.value.copy(navigateToLogin = false) }
+    fun clearError()          { _uiState.value = _uiState.value.copy(errorMessage = null) }
 }

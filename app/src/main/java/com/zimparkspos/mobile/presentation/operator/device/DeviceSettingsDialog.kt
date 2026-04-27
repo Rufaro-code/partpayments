@@ -76,199 +76,209 @@ fun DeviceSettingsDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Card(
-            modifier  = Modifier.fillMaxWidth(0.95f).wrapContentHeight(),
+            modifier  = Modifier
+                .fillMaxWidth(0.95f)
+                .fillMaxHeight(0.92f),   // never taller than 92% of screen height
             shape     = RoundedCornerShape(16.dp),
             colors    = CardDefaults.cardColors(containerColor = ZimSurface),
             elevation = CardDefaults.cardElevation(8.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+            // Scrollable content takes remaining space; action buttons are pinned at bottom
+            Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
 
-                // ── Title ────────────────────────────────────────────────────
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Device Settings", fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold, color = ZimGreen)
-                    Text("Configure this device. Tap logo 5× for device info.",
-                        color = ZimTextSecondary, fontSize = 11.sp)
-                }
+                    // ── Title ────────────────────────────────────────────────────
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Device Settings", fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold, color = ZimGreen)
+                        Text("Configure this device. Tap logo 5× for device info.",
+                            color = ZimTextSecondary, fontSize = 11.sp)
+                    }
 
-                // ── Backend URL ──────────────────────────────────────────────
-                SettingsCard {
-                    UrlRow("BACKEND URL", uiState.backendUrl, viewModel::onBackendUrlChange)
-                    Text(
-                        "Fiscal API uses the same server — no separate URL needed.",
-                        fontSize = 10.sp, color = ZimTextHint,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
+                    // ── Backend URL ──────────────────────────────────────────────
+                    SettingsCard {
+                        UrlRow("BACKEND URL", uiState.backendUrl, viewModel::onBackendUrlChange)
+                        Text(
+                            "Fiscal API uses the same server — no separate URL needed.",
+                            fontSize = 10.sp, color = ZimTextHint,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
 
-                // ── Fiscalization toggle ─────────────────────────────────────
-                SettingsCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("FISCALIZATION", fontSize = 11.sp,
+                    // ── Fiscalization toggle ─────────────────────────────────────
+                    SettingsCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("FISCALIZATION", fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ZimTextSecondary, letterSpacing = 0.8.sp)
+                                Text(
+                                    if (uiState.isFiscalizationEnabled) "Enabled" else "Disabled",
+                                    fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                                    color = if (uiState.isFiscalizationEnabled) ZimGreen else ZimTextHint
+                                )
+                            }
+                            Switch(
+                                checked         = uiState.isFiscalizationEnabled,
+                                onCheckedChange = viewModel::onFiscalizationToggled,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor   = Color.White,
+                                    checkedTrackColor   = ZimGreen,
+                                    uncheckedThumbColor = Color.White,
+                                    uncheckedTrackColor = ZimBorder
+                                )
+                            )
+                        }
+                    }
+
+                    // ── Fiscal Device section ────────────────────────────────────
+                    SettingsCard {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        ) {
+                            Icon(Icons.Default.PhoneAndroid, null,
+                                tint = ZimTextSecondary, modifier = Modifier.size(13.dp))
+                            Text("FISCAL DEVICE", fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = ZimTextSecondary, letterSpacing = 0.8.sp)
+                        }
+
+                        // Phone serial auto-detected on open via READ_PHONE_STATE permission.
+                        // Badge shows quality: green = hardware serial, amber/red = fallback.
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("PHONE SERIAL", color = ZimTextSecondary,
+                                fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.5.sp)
+                            OutlinedTextField(
+                                value         = uiState.phoneSerial,
+                                onValueChange = viewModel::onPhoneSerialChange,
+                                trailingIcon  = {
+                                    when (uiState.serialType) {
+                                        "serial"            -> Icon(Icons.Default.CheckCircle,
+                                            null, tint = ZimGreen,  modifier = Modifier.size(18.dp))
+                                        "androidid", "uuid" -> Icon(Icons.Default.Warning,
+                                            null, tint = ZimOrange, modifier = Modifier.size(18.dp))
+                                        else -> {}
+                                    }
+                                },
+                                modifier        = Modifier.fillMaxWidth(),
+                                singleLine      = true,
+                                shape           = RoundedCornerShape(8.dp),
+                                textStyle       = LocalTextStyle.current.copy(fontSize = 12.sp),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                                placeholder     = { Text("Detecting...", color = ZimTextHint, fontSize = 12.sp) },
+                                colors          = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor   = ZimGreen,
+                                    unfocusedBorderColor = ZimBorder
+                                )
+                            )
+                            val (badgeColor, badgeMsg) = when (uiState.serialType) {
+                                "serial"    -> Pair(ZimGreen,    "✓ Hardware serial (Build.getSerial)")
+                                "androidid" -> Pair(ZimOrange,   "⚠ Android ID — tap Allow on permission prompt for hardware serial")
+                                "uuid"      -> Pair(ZimRed,      "⚠ Generated ID — grant permission for stable serial")
+                                else        -> Pair(ZimTextHint, "Detecting...")
+                            }
+                            Text(badgeMsg, fontSize = 10.sp, color = badgeColor)
+                        }
+
+                        // Linked device info (shown once registered)
+                        if (uiState.deviceConfig.isLinked) {
+                            HorizontalDivider(color = ZimDivider,
+                                modifier = Modifier.padding(vertical = 4.dp))
+                            DeviceInfoRow("Device ID",
+                                if (uiState.deviceConfig.deviceId > 0)
+                                    uiState.deviceConfig.deviceId.toString() else "—")
+                            DeviceInfoRow("Device Serial",
+                                uiState.deviceConfig.deviceSerial.ifBlank { "—" })
+                            DeviceInfoRow("Cert Valid Till",
+                                uiState.deviceConfig.certValidTill.ifBlank { "—" })
+                            DeviceInfoRow("Station",
+                                uiState.deviceConfig.stationName.ifBlank { "—" })
+                        }
+
+                        // Paired Bluetooth devices (shown when operator taps Scan)
+                        if (uiState.showAvailableDevices && uiState.availableDevices.isNotEmpty()) {
+                            HorizontalDivider(color = ZimDivider,
+                                modifier = Modifier.padding(vertical = 4.dp))
+                            Text("PAIRED DEVICES", fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ZimTextSecondary, letterSpacing = 0.5.sp)
+                            Spacer(Modifier.height(4.dp))
+                            AvailableDevicesDropdown(uiState.availableDevices)
                             Text(
-                                if (uiState.isFiscalizationEnabled) "Enabled" else "Disabled",
-                                fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                                color = if (uiState.isFiscalizationEnabled) ZimGreen else ZimTextHint
+                                "Tap a device to populate the serial field.",
+                                fontSize = 10.sp, color = ZimTextHint,
+                                modifier = Modifier.padding(top = 4.dp)
                             )
                         }
-                        Switch(
-                            checked         = uiState.isFiscalizationEnabled,
-                            onCheckedChange = viewModel::onFiscalizationToggled,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor   = Color.White,
-                                checkedTrackColor   = ZimGreen,
-                                uncheckedThumbColor = Color.White,
-                                uncheckedTrackColor = ZimBorder
+
+                        Spacer(Modifier.height(6.dp))
+
+                        OutlinedButton(
+                            onClick  = onRegisterDevice,
+                            modifier = Modifier.fillMaxWidth().height(38.dp),
+                            enabled  = uiState.isFiscalizationEnabled,
+                            shape    = RoundedCornerShape(8.dp),
+                            border   = BorderStroke(
+                                1.dp,
+                                if (uiState.isFiscalizationEnabled)
+                                    ZimGreen.copy(alpha = 0.5f) else ZimBorder
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor         = if (uiState.isFiscalizationEnabled)
+                                    ZimGreen else ZimTextHint,
+                                disabledContentColor = ZimTextHint
                             )
-                        )
-                    }
-                }
-
-                // ── Fiscal Device section ────────────────────────────────────
-                SettingsCard {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier.padding(bottom = 6.dp)
-                    ) {
-                        Icon(Icons.Default.PhoneAndroid, null,
-                            tint = ZimTextSecondary, modifier = Modifier.size(13.dp))
-                        Text("FISCAL DEVICE", fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = ZimTextSecondary, letterSpacing = 0.8.sp)
+                        ) {
+                            Icon(Icons.Default.Settings, null, modifier = Modifier.size(13.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                if (uiState.deviceConfig.isLinked)
+                                    "Register / Reconfigure Device" else "Register Device",
+                                fontSize = 12.sp
+                            )
+                        }
                     }
 
-                    // Phone serial auto-detected on open via READ_PHONE_STATE permission.
-                    // Badge shows quality: green = hardware serial, amber/red = fallback.
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("PHONE SERIAL", color = ZimTextSecondary,
-                            fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.5.sp)
-                        OutlinedTextField(
-                            value         = uiState.phoneSerial,
-                            onValueChange = viewModel::onPhoneSerialChange,
-                            trailingIcon  = {
-                                when (uiState.serialType) {
-                                    "serial"            -> Icon(Icons.Default.CheckCircle,
-                                        null, tint = ZimGreen,  modifier = Modifier.size(18.dp))
-                                    "androidid", "uuid" -> Icon(Icons.Default.Warning,
-                                        null, tint = ZimOrange, modifier = Modifier.size(18.dp))
-                                    else -> {}
-                                }
+                    // ── Sync feedback ────────────────────────────────────────────
+                    uiState.syncMessage?.let { msg ->
+                        Text(
+                            text      = msg,
+                            color     = when {
+                                msg.startsWith("✓") -> ZimGreen
+                                msg.startsWith("⚠") || msg.contains("not found", ignoreCase = true) -> ZimOrange
+                                else -> ZimRed
                             },
-                            modifier        = Modifier.fillMaxWidth(),
-                            singleLine      = true,
-                            shape           = RoundedCornerShape(8.dp),
-                            textStyle       = LocalTextStyle.current.copy(fontSize = 12.sp),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                            placeholder     = { Text("Detecting...", color = ZimTextHint, fontSize = 12.sp) },
-                            colors          = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor   = ZimGreen,
-                                unfocusedBorderColor = ZimBorder
-                            )
-                        )
-                        val (badgeColor, badgeMsg) = when (uiState.serialType) {
-                            "serial"    -> Pair(ZimGreen,    "✓ Hardware serial (Build.getSerial)")
-                            "androidid" -> Pair(ZimOrange,   "⚠ Android ID — tap Allow on permission prompt for hardware serial")
-                            "uuid"      -> Pair(ZimRed,      "⚠ Generated ID — grant permission for stable serial")
-                            else        -> Pair(ZimTextHint, "Detecting...")
-                        }
-                        Text(badgeMsg, fontSize = 10.sp, color = badgeColor)
-                    }
-
-                    // Linked device info (shown once registered)
-                    if (uiState.deviceConfig.isLinked) {
-                        HorizontalDivider(color = ZimDivider,
-                            modifier = Modifier.padding(vertical = 4.dp))
-                        DeviceInfoRow("Device ID",
-                            if (uiState.deviceConfig.deviceId > 0)
-                                uiState.deviceConfig.deviceId.toString() else "—")
-                        DeviceInfoRow("Device Serial",
-                            uiState.deviceConfig.deviceSerial.ifBlank { "—" })
-                        DeviceInfoRow("Cert Valid Till",
-                            uiState.deviceConfig.certValidTill.ifBlank { "—" })
-                        DeviceInfoRow("Station",
-                            uiState.deviceConfig.stationName.ifBlank { "—" })
-                    }
-
-                    // Paired Bluetooth devices (shown when operator taps Scan)
-                    if (uiState.showAvailableDevices && uiState.availableDevices.isNotEmpty()) {
-                        HorizontalDivider(color = ZimDivider,
-                            modifier = Modifier.padding(vertical = 4.dp))
-                        Text("PAIRED DEVICES", fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = ZimTextSecondary, letterSpacing = 0.5.sp)
-                        Spacer(Modifier.height(4.dp))
-                        AvailableDevicesDropdown(uiState.availableDevices)
-                        Text(
-                            "Tap a device to populate the serial field.",
-                            fontSize = 10.sp, color = ZimTextHint,
-                            modifier = Modifier.padding(top = 4.dp)
+                            fontSize  = 11.sp,
+                            lineHeight = 16.sp
                         )
                     }
 
-                    Spacer(Modifier.height(6.dp))
+                }  // end scrollable Column
 
-                    OutlinedButton(
-                        onClick  = onRegisterDevice,
-                        modifier = Modifier.fillMaxWidth().height(38.dp),
-                        enabled  = uiState.isFiscalizationEnabled,
-                        shape    = RoundedCornerShape(8.dp),
-                        border   = BorderStroke(
-                            1.dp,
-                            if (uiState.isFiscalizationEnabled)
-                                ZimGreen.copy(alpha = 0.5f) else ZimBorder
-                        ),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor         = if (uiState.isFiscalizationEnabled)
-                                ZimGreen else ZimTextHint,
-                            disabledContentColor = ZimTextHint
-                        )
-                    ) {
-                        Icon(Icons.Default.Settings, null, modifier = Modifier.size(13.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            if (uiState.deviceConfig.isLinked)
-                                "Register / Reconfigure Device" else "Register Device",
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-
-                // ── Sync feedback ────────────────────────────────────────────
-                uiState.syncMessage?.let { msg ->
-                    Text(
-                        text      = msg,
-                        color     = when {
-                            msg.startsWith("✓") -> ZimGreen
-                            msg.startsWith("⚠") || msg.contains("not found", ignoreCase = true) -> ZimOrange
-                            else -> ZimRed
-                        },
-                        fontSize  = 11.sp,
-                        lineHeight = 16.sp
-                    )
-                }
-
-                // ── Action buttons ───────────────────────────────────────────
+                // ── Action buttons — pinned at bottom, always visible ─────────────
+                HorizontalDivider(color = ZimDivider)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     OutlinedButton(
                         onClick  = { viewModel.clearSyncMessage(); viewModel.syncFiscal() },
-                        modifier = Modifier.weight(1f).height(40.dp),
+                        modifier = Modifier.weight(1f).height(44.dp),
                         enabled  = uiState.isFiscalizationEnabled && !uiState.isSyncing,
                         shape    = RoundedCornerShape(8.dp),
                         border   = BorderStroke(1.dp,
@@ -284,7 +294,7 @@ fun DeviceSettingsDialog(
                                 tint = if (uiState.isFiscalizationEnabled)
                                     ZimTextSecondary else ZimTextHint)
                             Spacer(Modifier.width(3.dp))
-                            Text("Sync", fontSize = 10.sp,
+                            Text("Sync", fontSize = 11.sp,
                                 color = if (uiState.isFiscalizationEnabled)
                                     ZimTextSecondary else ZimTextHint)
                         }
@@ -292,14 +302,14 @@ fun DeviceSettingsDialog(
 
                     OutlinedButton(
                         onClick  = onDismiss,
-                        modifier = Modifier.weight(1f).height(40.dp),
+                        modifier = Modifier.weight(1f).height(44.dp),
                         shape    = RoundedCornerShape(8.dp),
                         border   = BorderStroke(1.dp, ZimBorder)
                     ) { Text("Cancel", fontSize = 11.sp) }
 
                     Button(
                         onClick  = viewModel::save,
-                        modifier = Modifier.weight(1f).height(40.dp),
+                        modifier = Modifier.weight(1f).height(44.dp),
                         enabled  = !uiState.isSaving,
                         shape    = RoundedCornerShape(8.dp),
                         colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
@@ -308,12 +318,12 @@ fun DeviceSettingsDialog(
                             CircularProgressIndicator(color = Color.White,
                                 modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                         } else {
-                            Text("Save", fontSize = 11.sp,
+                            Text("Save", fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold, color = Color.White)
                         }
                     }
                 }
-            }
+            }  // end outer Column
         }
     }
 }

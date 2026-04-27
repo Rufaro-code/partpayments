@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.zimparkspos.mobile.presentation.operator.device.AvailableDevice
 import com.zimparkspos.mobile.ui.theme.*
 
 @Composable
@@ -47,9 +49,7 @@ fun DeviceSettingsDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Card(
-            modifier  = Modifier
-                .fillMaxWidth(0.95f)
-                .wrapContentHeight(),
+            modifier  = Modifier.fillMaxWidth(0.95f).wrapContentHeight(),
             shape     = RoundedCornerShape(16.dp),
             colors    = CardDefaults.cardColors(containerColor = ZimSurface),
             elevation = CardDefaults.cardElevation(8.dp)
@@ -61,7 +61,7 @@ fun DeviceSettingsDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
 
-                // ── Title ─────────────────────────────────────────────────
+                // ── Title ───────────────────────────────────────────────────
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Device Settings", fontSize = 16.sp,
                         fontWeight = FontWeight.Bold, color = ZimGreen)
@@ -69,14 +69,19 @@ fun DeviceSettingsDialog(
                         color = ZimTextSecondary, fontSize = 11.sp)
                 }
 
-                // ── URLs section ──────────────────────────────────────────
+                // ── Backend URL ──────────────────────────────────────────────
+                // Fix 3: only one URL — fiscal API is on the same backend server
                 SettingsCard {
                     UrlRow("BACKEND URL", uiState.backendUrl, viewModel::onBackendUrlChange)
-                    HorizontalDivider(color = ZimDivider, modifier = Modifier.padding(vertical = 4.dp))
-                    UrlRow("FISCAL API URL", uiState.fiscalUrl, viewModel::onFiscalUrlChange)
+//                    Text(
+//                        "Fiscal API uses the same server — no separate URL needed.",
+//                        fontSize = 10.sp,
+//                        color = ZimTextHint,
+//                        modifier = Modifier.padding(top = 2.dp)
+//                    )
                 }
 
-                // ── Fiscalization toggle ──────────────────────────────────
+                // ── Fiscalization toggle ─────────────────────────────────────
                 SettingsCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -106,9 +111,8 @@ fun DeviceSettingsDialog(
                     }
                 }
 
-                // ── Fiscal Device section ─────────────────────────────────
+                // ── Fiscal Device section ────────────────────────────────────
                 SettingsCard {
-                    // Heading
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -121,7 +125,7 @@ fun DeviceSettingsDialog(
                             color = ZimTextSecondary, letterSpacing = 0.8.sp)
                     }
 
-                    // Phone Serial — editable, uses default text keyboard (not custom PIN buttons)
+                    // Fix 1: phoneSerial is pre-populated from IMEI on first launch via init{}
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("PHONE SERIAL (IMEI)", color = ZimTextSecondary,
                             fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
@@ -134,14 +138,19 @@ fun DeviceSettingsDialog(
                             shape         = RoundedCornerShape(8.dp),
                             textStyle     = LocalTextStyle.current.copy(fontSize = 12.sp),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            placeholder   = { Text("Device IMEI / serial", color = ZimTextHint, fontSize = 12.sp) },
+                            placeholder   = { Text("Detecting IMEI...", color = ZimTextHint, fontSize = 12.sp) },
                             colors        = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor   = ZimGreen,
                                 unfocusedBorderColor = ZimBorder
                             )
                         )
+                        Text(
+                            "Auto-detected from device IMEI. Edit if incorrect.",
+                            fontSize = 10.sp, color = ZimTextHint
+                        )
                     }
 
+                    // Linked device details (shown when registered)
                     if (uiState.deviceConfig.isLinked) {
                         HorizontalDivider(color = ZimDivider,
                             modifier = Modifier.padding(vertical = 4.dp))
@@ -154,6 +163,23 @@ fun DeviceSettingsDialog(
                             uiState.deviceConfig.certValidTill.ifBlank { "—" })
                         DeviceInfoRow("Station",
                             uiState.deviceConfig.stationName.ifBlank { "—" })
+                    }
+
+                    // Fix 2: show available devices when sync returns 404
+                    // so the operator knows what's available before going to Register
+                    if (uiState.showAvailableDevices && uiState.availableDevices.isNotEmpty()) {
+                        HorizontalDivider(color = ZimDivider,
+                            modifier = Modifier.padding(vertical = 4.dp))
+                        Text("AVAILABLE DEVICES", fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ZimTextSecondary, letterSpacing = 0.5.sp)
+                        Spacer(Modifier.height(4.dp))
+                        AvailableDevicesDropdown(uiState.availableDevices)
+                        Text(
+                            "Tap 'Register Device' below to claim one of these devices.",
+                            fontSize = 10.sp, color = ZimTextHint,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
                     }
 
                     Spacer(Modifier.height(6.dp))
@@ -184,16 +210,19 @@ fun DeviceSettingsDialog(
                     }
                 }
 
-                // ── Sync feedback ─────────────────────────────────────────
+                // ── Sync feedback ────────────────────────────────────────────
                 uiState.syncMessage?.let { msg ->
                     Text(
                         text     = msg,
-                        color    = if (msg.startsWith("✓")) ZimGreen else ZimRed,
-                        fontSize = 11.sp
+                        color    = if (msg.startsWith("✓")) ZimGreen
+                        else if (msg.startsWith("No device linked") || msg.startsWith("No device")) ZimOrange
+                        else ZimRed,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
                     )
                 }
 
-                // ── Action buttons ────────────────────────────────────────
+                // ── Action buttons ───────────────────────────────────────────
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -216,7 +245,7 @@ fun DeviceSettingsDialog(
                                 tint = if (uiState.isFiscalizationEnabled)
                                     ZimTextSecondary else ZimTextHint)
                             Spacer(Modifier.width(3.dp))
-                            Text("SyncFiscal", fontSize = 10.sp,
+                            Text("Sync Fiscal", fontSize = 10.sp,
                                 color = if (uiState.isFiscalizationEnabled)
                                     ZimTextSecondary else ZimTextHint)
                         }
@@ -250,7 +279,49 @@ fun DeviceSettingsDialog(
     }
 }
 
-// ── Reusable components ───────────────────────────────────────────────────────
+// ── Read-only available devices list (shown after sync returns 404) ─────────
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AvailableDevicesDropdown(devices: List<AvailableDevice>) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = "${devices.size} paired device(s) available",
+            onValueChange = {},
+            readOnly     = true,
+            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, tint = ZimTextSecondary) },
+            modifier     = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+            shape        = RoundedCornerShape(8.dp),
+            textStyle    = LocalTextStyle.current.copy(fontSize = 12.sp, color = ZimTextSecondary),
+            colors       = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor   = ZimOrange.copy(alpha = 0.5f),
+                unfocusedBorderColor = ZimOrange.copy(alpha = 0.3f)
+            )
+        )
+        ExposedDropdownMenu(
+            expanded         = expanded,
+            onDismissRequest = { expanded = false },
+            modifier         = Modifier.heightIn(max = 200.dp)
+        ) {
+            devices.forEach { device ->
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(device.name, fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp, color = ZimTextPrimary)
+                            Text(device.address,
+                                fontSize = 11.sp, color = ZimTextSecondary)
+                        }
+                    },
+                    onClick = { expanded = false }  // read-only — just for visibility
+                )
+            }
+        }
+    }
+}
+
+// ── Reusable components ────────────────────────────────────────────────────────
 
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
@@ -304,14 +375,14 @@ private fun DeviceInfoRow(label: String, value: String) {
         Text(label, color = ZimTextSecondary, fontSize = 12.sp,
             modifier = Modifier.weight(1f))
         Text(
-            text      = value,
-            color     = ZimTextPrimary,
-            fontSize  = 12.sp,
+            text       = value,
+            color      = ZimTextPrimary,
+            fontSize   = 12.sp,
             fontWeight = FontWeight.Medium,
-            maxLines  = 1,
-            overflow  = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier  = Modifier.weight(1f)
+            maxLines   = 1,
+            overflow   = TextOverflow.Ellipsis,
+            textAlign  = TextAlign.End,
+            modifier   = Modifier.weight(1f)
         )
     }
 }

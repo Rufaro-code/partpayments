@@ -1,7 +1,9 @@
 package com.zimparkspos.mobile.di
 
 import com.zimparkspos.mobile.BuildConfig
+import com.zimparkspos.mobile.core.device.DevicePreferences
 import com.zimparkspos.mobile.core.network.AuthInterceptor
+import com.zimparkspos.mobile.core.network.DynamicUrlInterceptor
 import com.zimparkspos.mobile.core.network.SessionExpiredInterceptor
 import com.zimparkspos.mobile.data.remote.api.AuthApiService
 import com.zimparkspos.mobile.data.remote.api.BankApiService
@@ -42,11 +44,18 @@ object NetworkModule {
         SessionExpiredInterceptor()
 
     @Provides @Singleton
+    fun provideDynamicUrlInterceptor(devicePreferences: DevicePreferences): DynamicUrlInterceptor =
+        DynamicUrlInterceptor(devicePreferences)
+
+    @Provides @Singleton
     fun provideOkHttpClient(
         loggingInterceptor: HttpLoggingInterceptor,
-        authInterceptor: AuthInterceptor,
-        sessionExpiredInterceptor: SessionExpiredInterceptor
+        authInterceptor: AuthInterceptor,              // AuthInterceptor uses Lazy<TokenRefreshManager>
+        sessionExpiredInterceptor: SessionExpiredInterceptor,
+        dynamicUrlInterceptor: DynamicUrlInterceptor
     ): OkHttpClient = OkHttpClient.Builder()
+        // URL rewrite must come first so downstream interceptors see the correct host
+        .addInterceptor(dynamicUrlInterceptor)
         .addInterceptor(authInterceptor)
         .addInterceptor(sessionExpiredInterceptor)
         .addInterceptor(loggingInterceptor)
@@ -57,64 +66,25 @@ object NetworkModule {
 
     @Provides @Singleton
     fun provideRetrofit(okHttpClient: OkHttpClient): Retrofit = Retrofit.Builder()
+        // BuildConfig.BASE_URL is the compile-time placeholder.
+        // DynamicUrlInterceptor swaps in the device-configured URL at request time.
         .baseUrl(BuildConfig.BASE_URL)
         .client(okHttpClient)
         .addConverterFactory(GsonConverterFactory.create())
         .build()
 
-    @Provides @Singleton
-    fun provideAuthApiService(retrofit: Retrofit): AuthApiService =
-        retrofit.create(AuthApiService::class.java)
-
-    @Provides @Singleton
-    fun provideDashboardApiService(retrofit: Retrofit): DashboardApiService =
-        retrofit.create(DashboardApiService::class.java)
-
-    @Provides @Singleton
-    fun provideShiftApiService(retrofit: Retrofit): ShiftApiService =
-        retrofit.create(ShiftApiService::class.java)
-
-    @Provides @Singleton
-    fun provideCashupApiService(retrofit: Retrofit): CashupApiService =
-        retrofit.create(CashupApiService::class.java)
-
-    @Provides @Singleton
-    fun provideCreditNoteApiService(retrofit: Retrofit): CreditNoteApiService =
-        retrofit.create(CreditNoteApiService::class.java)
-
-    @Provides @Singleton
-    fun provideTransactionApiService(retrofit: Retrofit): TransactionApiService =
-        retrofit.create(TransactionApiService::class.java)
-
-    @Provides @Singleton
-    fun provideProductApiService(retrofit: Retrofit): ProductApiService =
-        retrofit.create(ProductApiService::class.java)
-
-    @Provides @Singleton
-    fun provideCustomerApiService(retrofit: Retrofit): CustomerApiService =
-        retrofit.create(CustomerApiService::class.java)
-
-    @Provides @Singleton
-    fun provideCurrencyApiService(retrofit: Retrofit): CurrencyApiService =
-        retrofit.create(CurrencyApiService::class.java)
-
-    @Provides @Singleton
-    fun provideVatApiService(retrofit: Retrofit): VatApiService =
-        retrofit.create(VatApiService::class.java)
-
-    @Provides @Singleton
-    fun provideFiscalizationApiService(retrofit: Retrofit): FiscalizationApiService =
-        retrofit.create(FiscalizationApiService::class.java)
-
-    @Provides @Singleton
-    fun provideBankApiService(retrofit: Retrofit): BankApiService =
-        retrofit.create(BankApiService::class.java)
-
-    @Provides @Singleton
-    fun provideDeviceApiService(retrofit: Retrofit): DeviceApiService =
-        retrofit.create(DeviceApiService::class.java)
-
-    @Provides @Singleton
-    fun provideQuotationApiService(retrofit: Retrofit): QuotationApiService =
-        retrofit.create(QuotationApiService::class.java)
+    @Provides @Singleton fun provideAuthApiService(r: Retrofit): AuthApiService = r.create(AuthApiService::class.java)
+    @Provides @Singleton fun provideDashboardApiService(r: Retrofit): DashboardApiService = r.create(DashboardApiService::class.java)
+    @Provides @Singleton fun provideShiftApiService(r: Retrofit): ShiftApiService = r.create(ShiftApiService::class.java)
+    @Provides @Singleton fun provideCashupApiService(r: Retrofit): CashupApiService = r.create(CashupApiService::class.java)
+    @Provides @Singleton fun provideCreditNoteApiService(r: Retrofit): CreditNoteApiService = r.create(CreditNoteApiService::class.java)
+    @Provides @Singleton fun provideTransactionApiService(r: Retrofit): TransactionApiService = r.create(TransactionApiService::class.java)
+    @Provides @Singleton fun provideProductApiService(r: Retrofit): ProductApiService = r.create(ProductApiService::class.java)
+    @Provides @Singleton fun provideCustomerApiService(r: Retrofit): CustomerApiService = r.create(CustomerApiService::class.java)
+    @Provides @Singleton fun provideCurrencyApiService(r: Retrofit): CurrencyApiService = r.create(CurrencyApiService::class.java)
+    @Provides @Singleton fun provideVatApiService(r: Retrofit): VatApiService = r.create(VatApiService::class.java)
+    @Provides @Singleton fun provideFiscalizationApiService(r: Retrofit): FiscalizationApiService = r.create(FiscalizationApiService::class.java)
+    @Provides @Singleton fun provideBankApiService(r: Retrofit): BankApiService = r.create(BankApiService::class.java)
+    @Provides @Singleton fun provideDeviceApiService(r: Retrofit): DeviceApiService = r.create(DeviceApiService::class.java)
+    @Provides @Singleton fun provideQuotationApiService(r: Retrofit): QuotationApiService = r.create(QuotationApiService::class.java)
 }

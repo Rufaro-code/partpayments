@@ -38,11 +38,14 @@ class DevicePreferences @Inject constructor(
         val KEY_FISCAL_DAY_STATUS     = stringPreferencesKey("fiscal_day_status")
         val KEY_FISCALIZATION_ENABLED = booleanPreferencesKey("fiscalization_enabled")
         val KEY_LAST_PRINT_TIME       = stringPreferencesKey("last_print_time")
-        val KEY_PRINTED_RECEIPTS      = stringPreferencesKey("printed_receipts")     // comma-separated refs
-        val KEY_PRINTED_TICKETS       = stringPreferencesKey("printed_tickets")      // comma-separated refs
+        val KEY_PRINTED_RECEIPTS      = stringPreferencesKey("printed_receipts")
+        val KEY_PRINTED_TICKETS       = stringPreferencesKey("printed_tickets")
 
         val DEFAULT_BACKEND_URL: String get() = BuildConfig.BASE_URL
-        val DEFAULT_FISCAL_URL: String  get() = BuildConfig.BASE_URL.replace(":8080", ":8087")
+
+        // Fix 3: fiscal API is now on the same server as the backend.
+        // No longer using a separate port — mirror the backend URL.
+        val DEFAULT_FISCAL_URL: String get() = DEFAULT_BACKEND_URL
     }
 
     /**
@@ -51,71 +54,58 @@ class DevicePreferences @Inject constructor(
      * Priority:
      *   1. Manually saved value (operator override in Device Settings)
      *   2. IMEI via TelephonyManager (requires READ_PHONE_STATE in manifest)
-     *      — Works on physical devices, returns null on Android 10+ without privilege
      *   3. ANDROID_ID fallback — stable per device, no permission needed
-     *   4. UUID last resort fallback
+     *   4. UUID last resort
      *
      * Always returns a non-blank String — never null.
      */
     suspend fun getPhoneSerial(): String {
-        // 1. Use manually saved value if operator set one
         val existing = context.deviceDataStore.data.first()[KEY_PHONE_SERIAL]
         if (!existing.isNullOrBlank()) return existing
 
-        // 2. Try IMEI — requires READ_PHONE_STATE permission in AndroidManifest.xml
         val imei = getDeviceImei()
         if (!imei.isNullOrBlank()) {
             savePhoneSerial(imei)
             return imei
         }
 
-        // 3. ANDROID_ID fallback — stable, no permission needed
         val androidId = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ANDROID_ID
+            context.contentResolver, Settings.Secure.ANDROID_ID
         )
         if (!androidId.isNullOrBlank() && androidId != "9774d56d682e549c") {
             savePhoneSerial(androidId)
             return androidId
         }
 
-        // 4. UUID last resort
         val generated = UUID.randomUUID().toString()
         savePhoneSerial(generated)
         return generated
     }
 
-    /**
-     * Reads IMEI from TelephonyManager.
-     * Returns null if permission not granted or device doesn't support it (emulator).
-     * Add <uses-permission android:name="android.permission.READ_PHONE_STATE"/> to manifest.
-     */
     private fun getDeviceImei(): String? {
         return try {
             val hasPermission = ContextCompat.checkSelfPermission(
                 context, Manifest.permission.READ_PHONE_STATE
             ) == PackageManager.PERMISSION_GRANTED
-
             if (!hasPermission) return null
 
             val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
             val imei = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                tm.getImei(0) ?: tm.getImei(1)  // try slot 0, then slot 1
+                tm.getImei(0) ?: tm.getImei(1)
             } else {
                 @Suppress("DEPRECATION")
                 tm.deviceId
             }
             imei?.takeIf { it.isNotBlank() && it != "000000000000000" }
-        } catch (e: Exception) {
-            null  // SecurityException or unsupported device — fall through to ANDROID_ID
-        }
+        } catch (e: Exception) { null }
     }
 
     suspend fun getBackendUrl(): String =
         context.deviceDataStore.data.first()[KEY_BACKEND_URL] ?: DEFAULT_BACKEND_URL
 
     suspend fun getFiscalUrl(): String =
-        context.deviceDataStore.data.first()[KEY_FISCAL_URL] ?: DEFAULT_FISCAL_URL
+        // Always return the backend URL — fiscal API is on the same server
+        context.deviceDataStore.data.first()[KEY_BACKEND_URL] ?: DEFAULT_BACKEND_URL
 
     suspend fun getDeviceSerial(): String? =
         context.deviceDataStore.data.first()[KEY_DEVICE_SERIAL]
@@ -138,10 +128,14 @@ class DevicePreferences @Inject constructor(
     suspend fun isDeviceLinked(): Boolean =
         !context.deviceDataStore.data.first()[KEY_DEVICE_SERIAL].isNullOrBlank()
 
+    /**
+     * Saves backend URL. The fiscal URL is always kept in sync — same server.
+     */
     suspend fun saveUrls(backendUrl: String, fiscalUrl: String) {
         context.deviceDataStore.edit { prefs ->
             prefs[KEY_BACKEND_URL] = backendUrl
-            prefs[KEY_FISCAL_URL]  = fiscalUrl
+            // Fiscal URL is always the same as backend URL
+            prefs[KEY_FISCAL_URL]  = backendUrl
         }
     }
 
@@ -224,10 +218,11 @@ class DevicePreferences @Inject constructor(
     }
 
     val deviceConfigFlow: Flow<DeviceConfig> = context.deviceDataStore.data.map { prefs ->
+        val backendUrl = prefs[KEY_BACKEND_URL] ?: DEFAULT_BACKEND_URL
         DeviceConfig(
             phoneSerial            = prefs[KEY_PHONE_SERIAL]          ?: "",
-            backendUrl             = prefs[KEY_BACKEND_URL]           ?: DEFAULT_BACKEND_URL,
-            fiscalUrl              = prefs[KEY_FISCAL_URL]            ?: DEFAULT_FISCAL_URL,
+            backendUrl             = backendUrl,
+            fiscalUrl              = backendUrl, // always same as backend
             deviceSerial           = prefs[KEY_DEVICE_SERIAL]         ?: "",
             deviceId               = prefs[KEY_DEVICE_ID]             ?: 0L,
             stationId              = prefs[KEY_STATION_ID]            ?: "",

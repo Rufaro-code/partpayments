@@ -204,8 +204,18 @@ fun DeviceSettingsDialog(
                                 uiState.deviceConfig.deviceSerial.ifBlank { "—" })
                             DeviceInfoRow("Cert Valid Till",
                                 uiState.deviceConfig.certValidTill.ifBlank { "—" })
-                            DeviceInfoRow("Station",
-                                uiState.deviceConfig.stationName.ifBlank { "—" })
+                            // Station — highlight in orange when not assigned so operator
+                            // knows to tap Register Device to associate a station
+                            if (uiState.deviceConfig.stationName.isBlank()) {
+                                DeviceInfoRow("Station", "Not assigned", valueColor = ZimOrange)
+                                Text(
+                                    "Tap Register / Reconfigure Device to assign a station.",
+                                    fontSize = 10.sp, color = ZimOrange,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            } else {
+                                DeviceInfoRow("Station", uiState.deviceConfig.stationName)
+                            }
                         }
 
                         // Paired Bluetooth devices (shown when operator taps Scan)
@@ -415,7 +425,11 @@ private fun UrlRow(label: String, value: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun DeviceInfoRow(label: String, value: String) {
+private fun DeviceInfoRow(
+    label      : String,
+    value      : String,
+    valueColor : androidx.compose.ui.graphics.Color = ZimTextPrimary
+) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -425,7 +439,7 @@ private fun DeviceInfoRow(label: String, value: String) {
             modifier = Modifier.weight(1f))
         Text(
             text       = value,
-            color      = ZimTextPrimary,
+            color      = valueColor,
             fontSize   = 12.sp,
             fontWeight = FontWeight.Medium,
             maxLines   = 1,

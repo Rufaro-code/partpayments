@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.device.DeviceConfig
 import com.zimparkspos.mobile.core.device.DevicePreferences
 import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
+import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +36,8 @@ data class DeviceSettingsUiState(
 class DeviceSettingsViewModel @Inject constructor(
     private val devicePreferences : DevicePreferences,
     private val fiscalizationApi  : FiscalizationApiService,
-    private val localRepo         : FiscalDeviceLocalRepository
+    private val localRepo         : FiscalDeviceLocalRepository,
+    private val sessionManager    : SessionManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DeviceSettingsUiState())
@@ -151,18 +153,21 @@ class DeviceSettingsViewModel @Inject constructor(
                     runCatching { fiscalizationApi.getLocalConfig(storedSerial) }
                         .onSuccess { localConfig ->
                             localRepo.saveFromLocalConfig(localConfig)
+                            val sId   = localConfig.station?.id   ?: sessionManager.getStationId() ?: ""
+                            val sName = localConfig.station?.name ?: ""
                             applyFromDb(
                                 serial        = storedSerial,
                                 deviceId      = localConfig.deviceId,
-                                stationId     = localConfig.station?.id   ?: "",
-                                stationName   = localConfig.station?.name ?: "",
+                                stationId     = sId,
+                                stationName   = sName,
                                 certValidTill = localConfig.certValidTill ?: "",
                                 registeredAt  = localConfig.linkedAt      ?: localConfig.createdAt ?: "",
                                 fiscalStatus  = localConfig.fiscalDayStatus
                             )
                             _uiState.value = _uiState.value.copy(
                                 isSyncing   = false,
-                                syncMessage = "✓ Restored from device storage: $storedSerial"
+                                syncMessage = "✓ Restored: $storedSerial" +
+                                        if (sName.isNotBlank()) " · $sName" else " · tap Register Device to assign station"
                             )
                             return@launch
                         }
@@ -176,31 +181,44 @@ class DeviceSettingsViewModel @Inject constructor(
             runCatching { fiscalizationApi.getLinkedDeviceByPhoneSerial(phoneSerial) }
                 .onSuccess { device ->
                     localRepo.saveFromExternal(device)
+
+                    // Fetch backend local config FIRST so we have station data
+                    // before saving to DevicePreferences — avoids station showing "—".
+                    var stationId   = ""
+                    var stationName = ""
+                    runCatching { fiscalizationApi.getLocalConfig(device.deviceSerialNo) }
+                        .onSuccess { local ->
+                            localRepo.saveFromLocalConfig(local, liveStatus = device.fiscalDayStatus)
+                            stationId   = local.station?.id   ?: ""
+                            stationName = local.station?.name ?: ""
+                        }
+
+                    // If getLocalConfig() returned no station (device registered in FDMS
+                    // but never through zimparks linkDevice flow), fall back to the
+                    // session station — the operator's own station from their login token.
+                    if (stationId.isBlank()) {
+                        // SessionManager only stores stationId, not the name.
+                        // The name will be empty until the operator uses Register Device.
+                        stationId = sessionManager.getStationId() ?: ""
+                    }
+
                     applyFromDb(
                         serial        = device.deviceSerialNo,
                         deviceId      = device.deviceID,
-                        stationId     = _uiState.value.deviceConfig.stationId,
-                        stationName   = _uiState.value.deviceConfig.stationName,
+                        stationId     = stationId,
+                        stationName   = stationName,
                         certValidTill = device.certValidTill ?: "",
                         registeredAt  = device.linkedAt     ?: "",
                         fiscalStatus  = device.fiscalDayStatus
                     )
-                    // Enrich with backend config for station + banks
-                    runCatching { fiscalizationApi.getLocalConfig(device.deviceSerialNo) }
-                        .onSuccess { local ->
-                            localRepo.saveFromLocalConfig(local, liveStatus = device.fiscalDayStatus)
-                            devicePreferences.saveLinkedDevice(
-                                deviceSerial  = device.deviceSerialNo,
-                                deviceId      = device.deviceID,
-                                stationId     = local.station?.id   ?: "",
-                                stationName   = local.station?.name ?: "",
-                                certValidTill = device.certValidTill ?: "",
-                                registeredAt  = device.linkedAt ?: ""
-                            )
-                        }
+
+                    val stationLabel = when {
+                        stationName.isNotBlank() -> " · $stationName"
+                        else -> " · Station not configured — tap Register Device"
+                    }
                     _uiState.value = _uiState.value.copy(
                         isSyncing   = false,
-                        syncMessage = "✓ Synced: ${device.deviceSerialNo}"
+                        syncMessage = "✓ Synced: ${device.deviceSerialNo}$stationLabel"
                     )
                 }
                 .onFailure { e ->

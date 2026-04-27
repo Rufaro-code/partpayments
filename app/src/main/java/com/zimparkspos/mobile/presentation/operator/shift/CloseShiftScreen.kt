@@ -117,7 +117,7 @@ fun CloseShiftScreen(
                                 Icon(Icons.Default.Warning, contentDescription = null,
                                     tint = ZimOrangeLight, modifier = Modifier.size(20.dp))
                                 Text(
-                                    text = "You will declare your cash totals. Your shift closes only after supervisor approval.",
+                                    text = "You will declare your cash totals. Your shift closes as soon as cashup submission has been successful.",
                                     fontSize = 13.sp, color = ZimOrange
                                 )
                             }

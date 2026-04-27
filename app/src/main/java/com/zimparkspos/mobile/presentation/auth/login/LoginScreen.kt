@@ -60,9 +60,14 @@ fun LoginScreen(
         }
     }
 
-    // Navigate after successful login
+    // Operator has a closed shift — show unified "No Active Shift" screen
+    // then auto-redirect back to login after a short pause.
+    // Same screen for all closed-shift cases (cashup submitted, shift ended, etc.)
+    // — no mention of cashup status, just "contact supervisor".
     if (uiState.shiftClosed) {
-        ShiftClosedScreen(onBack = { viewModel.resetShiftClosed() })
+        NoActiveShiftScreen(
+            onAutoRedirect = { viewModel.resetShiftClosed() }
+        )
         return@LoginScreen
     }
 
@@ -261,8 +266,17 @@ fun LoginScreen(
     }
 }
 
+/**
+ * Shown when an operator tries to login but their shift is closed.
+ * Covers all cases: cashup pending, cashup approved, supervisor closed the shift.
+ * Auto-redirects back to login after 3 seconds — no action needed from the operator.
+ */
 @Composable
-private fun ShiftClosedScreen(onBack: () -> Unit) {
+private fun NoActiveShiftScreen(onAutoRedirect: () -> Unit) {
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(3_000L)
+        onAutoRedirect()
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -281,30 +295,46 @@ private fun ShiftClosedScreen(onBack: () -> Unit) {
             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("🔒", fontSize = 64.sp)
-            Text(
-                "Shift Closed",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = androidx.compose.ui.graphics.Color.White
-            )
-            Text(
-                "Your cashup is pending supervisor review.\nYou cannot access the dashboard until approved.",
-                fontSize = 14.sp,
-                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f),
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = onBack,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = com.zimparkspos.mobile.ui.theme.ZimRed
-                )
+            // Red lock icon to indicate access denied
+            Box(
+                modifier = Modifier
+                    .size(100.dp)
+                    .background(
+                        com.zimparkspos.mobile.ui.theme.ZimRed.copy(alpha = 0.15f),
+                        RoundedCornerShape(50.dp)
+                    ),
+                contentAlignment = androidx.compose.ui.Alignment.Center
             ) {
-                Text("Back", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Icon(
+                    imageVector         = Icons.Default.Lock,
+                    contentDescription  = null,
+                    tint                = com.zimparkspos.mobile.ui.theme.ZimRed,
+                    modifier            = Modifier.size(52.dp)
+                )
             }
+            Text(
+                "No Active Shift",
+                fontSize   = 26.sp,
+                fontWeight = FontWeight.Bold,
+                color      = androidx.compose.ui.graphics.Color.White
+            )
+            Text(
+                "You don't have an active shift.\nContact your supervisor to open one.",
+                fontSize   = 14.sp,
+                color      = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f),
+                textAlign  = TextAlign.Center
+            )
+            Spacer(Modifier.height(4.dp))
+            CircularProgressIndicator(
+                color       = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.7f),
+                strokeWidth = 2.dp,
+                modifier    = Modifier.size(28.dp)
+            )
+            Text(
+                "Redirecting...",
+                fontSize = 12.sp,
+                color    = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f)
+            )
         }
     }
 }

@@ -73,24 +73,10 @@ fun OperatorDashboardScreen(
         return@OperatorDashboardScreen
     }
 
-    // ── Shift closed / cashup submitted — show status screen and auto-redirect ─
-    // Covers all post-cashup states: PENDING (submitted, awaiting review),
-    // APPROVED (supervisor approved), WAIVED (supervisor waived).
-    // In all cases the shift is closed — operator must not access the dashboard.
+    // ── Shift closed — show "No Active Shift" and auto-redirect ─────────────────
+    // Shown for ALL closed-shift states regardless of cashup status.
+    // No cashup-specific messaging — just redirect to login.
     if (!uiState.isShiftOpen) {
-        val (icon, headline, body) = when (uiState.cashupStatus) {
-            "PENDING"  -> Triple("⏳", "Cashup Pending Review",
-                "Your cashup has been submitted and is awaiting supervisor review.\nLogging you out...")
-            "APPROVED" -> Triple("✅", "Cashup Approved ✓",
-                "Your shift has been fully closed.\nLogging you out...")
-            "WAIVED"   -> Triple("✅", "Cashup Reviewed ✓",
-                "Your shift has been closed by the supervisor.\nLogging you out...")
-            else       -> Triple("🔒", "No Active Shift",
-                "You don't have an active shift.\nPlease contact your supervisor to open one.\nLogging you out...")
-        }
-
-        // Auto-redirect is driven by DashboardViewModel — this screen just shows
-        // the status message while the ViewModel's 2.5s delay + logoutUseCase() runs.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -103,13 +89,31 @@ fun OperatorDashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.padding(32.dp)
             ) {
-                Text(icon, fontSize = 72.sp)
-                Text(headline, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(body, fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f),
-                    textAlign = TextAlign.Center)
+                Box(
+                    modifier = Modifier
+                        .size(100.dp)
+                        .background(ZimRed.copy(alpha = 0.2f), RoundedCornerShape(50.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector        = Icons.Default.Lock,
+                        contentDescription = null,
+                        tint               = ZimRed,
+                        modifier           = Modifier.size(52.dp)
+                    )
+                }
+                Text("No Active Shift",
+                    fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(
+                    "You don't have an active shift.\nContact your supervisor to open one.",
+                    fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f),
+                    textAlign = TextAlign.Center
+                )
                 Spacer(Modifier.height(4.dp))
-                CircularProgressIndicator(color = Color.White,
-                    modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
+                CircularProgressIndicator(color = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
+                Text("Logging out...", fontSize = 12.sp,
+                    color = Color.White.copy(alpha = 0.6f))
             }
         }
         return@OperatorDashboardScreen

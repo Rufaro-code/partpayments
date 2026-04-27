@@ -23,7 +23,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 
-// ─── Print result ─────────────────────────────────────────────────────────────
 sealed class PrintResult {
     object Success      : PrintResult()
     object NoPaper      : PrintResult()
@@ -33,7 +32,6 @@ sealed class PrintResult {
     data class Error(val message: String) : PrintResult()
 }
 
-// ─── Printer Manager ──────────────────────────────────────────────────────────
 @Singleton
 class PrinterManager @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -48,11 +46,17 @@ class PrinterManager @Inject constructor(
         private const val GAP        = 8f
         private const val LOGO_URL   = "https://www.zimparks.org.zw/media/2020/04/ZimParks_Logo.png"
         private const val LOGO_W     = 120
+
+        /** Minimum milliseconds between successive print jobs. */
+        private const val PRINT_COOLDOWN_MS = 3_000L
     }
 
     private var moduleManager : NSDKModuleManager? = null
     private var printer       : Printer?           = null
     private var initialized   = false
+
+    /** Epoch millis of when the last print job was started. 0 = never printed. */
+    @Volatile private var lastPrintStartedAt: Long = 0L
 
     // ── Lifecycle ─────────────────────────────────────────────────────────────
 
@@ -91,9 +95,7 @@ class PrinterManager @Inject constructor(
 
     suspend fun printTransactionReceipt(receipt: TransactionReceiptData): PrintResult =
         withContext(Dispatchers.IO) {
-            // Download logo on IO thread — same thread as print
             val logo = downloadLogo()
-            Log.d(TAG, "Logo for receipt: ${if (logo != null) "${logo.width}x${logo.height}" else "null (fallback)"}")
             print(buildReceiptBitmap(receipt, logo))
         }
 
@@ -104,20 +106,28 @@ class PrinterManager @Inject constructor(
 
     private fun downloadLogo(): Bitmap? = try {
         val conn = (java.net.URL(LOGO_URL).openConnection() as java.net.HttpURLConnection).apply {
-            connectTimeout          = 8000
-            readTimeout             = 8000
-            instanceFollowRedirects = true
-            connect()
+            connectTimeout = 8000; readTimeout = 8000; instanceFollowRedirects = true; connect()
         }
-        Log.d(TAG, "Logo HTTP ${conn.responseCode}")
         if (conn.responseCode == 200) BitmapFactory.decodeStream(conn.inputStream) else null
     } catch (e: Exception) { Log.w(TAG, "Logo error: ${e.message}"); null }
 
-    // ── Core bitmap print ─────────────────────────────────────────────────────
+    // ── Core print with cooldown guard ────────────────────────────────────────
 
     private suspend fun print(bitmap: Bitmap): PrintResult {
         val p = printer
         if (!initialized || p == null) return PrintResult.NotAvailable
+
+        // ── Cooldown: reject if a job was started less than PRINT_COOLDOWN_MS ago ──
+        // This prevents operators from double-tapping Print and queueing two jobs.
+        val now     = System.currentTimeMillis()
+        val elapsed = now - lastPrintStartedAt
+        if (lastPrintStartedAt > 0L && elapsed < PRINT_COOLDOWN_MS) {
+            val remaining = ((PRINT_COOLDOWN_MS - elapsed) / 1000) + 1
+            Log.d(TAG, "Print rejected — cooldown active (${remaining}s remaining)")
+            return PrintResult.Error("Please wait ${remaining}s before printing again.")
+        }
+        lastPrintStartedAt = now
+
         return try {
             Log.d(TAG, "Printing ${bitmap.width}x${bitmap.height}")
             when (p.getStatus().name) {
@@ -145,13 +155,18 @@ class PrinterManager @Inject constructor(
                     })
                 } catch (e: Exception) { cont.resume(PrintResult.Error(e.message ?: "Unknown")) }
             }
-            if (result is PrintResult.Success) {
+            // Reset cooldown if print failed — allow immediate retry for hardware errors
+            if (result !is PrintResult.Success) {
+                lastPrintStartedAt = 0L
+            } else {
                 devicePreferences.saveLastPrintTime(
                     java.time.LocalDateTime.now()
-                        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm  dd/MM/yyyy")))
+                        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm  dd/MM/yyyy"))
+                )
             }
             result
         } catch (e: Exception) {
+            lastPrintStartedAt = 0L   // allow retry after unexpected exception
             Log.e(TAG, "Print exception: ${e.message}")
             PrintResult.Error(e.message ?: "Print failed")
         }
@@ -161,15 +176,11 @@ class PrinterManager @Inject constructor(
 
     private fun buildReceiptBitmap(d: TransactionReceiptData, logo: Bitmap?): Bitmap {
         val lines = mutableListOf<L>()
-
-        // ── Header (matches preview exactly) ──────────────────────────────────
-        lines += L.Logo(logo)                                          // logo 80dp centered
+        lines += L.Logo(logo)
         lines += L.BigCenter("Zimbabwe National Parks")
         lines += L.SmallCenter("Official Receipt")
         lines += L.SmallCenter("VAT ${d.vatRate}% Inclusive")
         lines += L.Divider
-
-        // ── Transaction meta ──────────────────────────────────────────────────
         lines += L.Row("Ref :",      d.ref)
         lines += L.Row("Operator :", d.operatorName)
         lines += L.Row("Shift :",    d.shiftId)
@@ -177,48 +188,29 @@ class PrinterManager @Inject constructor(
         lines += L.Row("Time :",     d.time)
         lines += L.Row("Customer :", d.customerName ?: "Walk-in")
         lines += L.Divider
-
-        // ── Items ─────────────────────────────────────────────────────────────
         d.items.forEach { lines += L.Item(it.description, it.qty, it.unitPrice, it.total) }
         lines += L.Divider
-
-        // ── Totals ────────────────────────────────────────────────────────────
-        lines += L.Row("Sub Total",               "${d.currency} ${d.subTotal}")
-        lines += L.Row("VAT (${d.vatRate}% Inc)",  "${d.currency} ${d.vatAmount}")
+        lines += L.Row("Sub Total",              "${d.currency} ${d.subTotal}")
+        lines += L.Row("VAT (${d.vatRate}% Inc)", "${d.currency} ${d.vatAmount}")
         lines += L.Divider
-        lines += L.Bold("TOTAL",                   "${d.currency} ${d.total}")
-
-        // ── Payments ──────────────────────────────────────────────────────────
-        d.payments.forEach { p ->
-            lines += L.Row(p.type.replace("_", " "), "${p.currency} ${p.amount}")
-        }
+        lines += L.Bold("TOTAL",                 "${d.currency} ${d.total}")
+        d.payments.forEach { pmt -> lines += L.Row(pmt.type.replace("_", " "), "${pmt.currency} ${pmt.amount}") }
         lines += L.Row("PAID", "${d.currency} ${d.total}")
         if (d.changeAmount.isNotBlank()) lines += L.Row("CHANGE", "${d.currency} ${d.changeAmount}")
         lines += L.Divider
-
-        // ── QR code ───────────────────────────────────────────────────────────
         if (d.qrContent.isNotBlank()) {
             lines += L.QR(d.qrContent)
             lines += L.SmallCenter("Verify receipt manually at")
             lines += L.SmallCenter("https://fdms.zimra.co.zw")
         }
-
-        // ── Fiscal block
         lines += L.Divider
-        if (d.zimraInvoiceNo.isNotBlank())
-            lines += L.Row("Zimra Invoice No :", d.zimraInvoiceNo)
-        if (d.fiscalDeviceId.isNotBlank())
-            lines += L.Row("Device ID :",        d.fiscalDeviceId)
-        if (d.fiscalDayNo.isNotBlank())
-            lines += L.Row("Fiscal Day :",       d.fiscalDayNo)
-        if (d.fiscalCode.isNotBlank())
-            lines += L.Row("Code :",             d.fiscalCode)
+        if (d.zimraInvoiceNo.isNotBlank()) lines += L.Row("Zimra Invoice No :", d.zimraInvoiceNo)
+        if (d.fiscalDeviceId.isNotBlank()) lines += L.Row("Device ID :",        d.fiscalDeviceId)
+        if (d.fiscalDayNo.isNotBlank())    lines += L.Row("Fiscal Day :",       d.fiscalDayNo)
+        if (d.fiscalCode.isNotBlank())     lines += L.Row("Code :",             d.fiscalCode)
         lines += L.Divider
-
-        // ── Footer ────────────────────────────────────────────────────────────
         lines += L.SmallCenter("Thank you for visiting Zimbabwe National Parks!")
         lines += L.Spacer
-
         return render(lines)
     }
 
@@ -238,160 +230,71 @@ class PrinterManager @Inject constructor(
         return render(lines)
     }
 
-    // ── Renderer ──────────────────────────────────────────────────────────────
+    // ── Renderer (unchanged) ──────────────────────────────────────────────────
 
     private fun render(lines: List<L>): Bitmap {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-
-        // Height pass
         var h = 24
         lines.forEach { l ->
             h += when (l) {
-                is L.Logo       -> if (l.bm != null) {
-                    val w = minOf(l.bm.width, LOGO_W)
-                    (l.bm.height * w.toFloat() / l.bm.width).toInt() + 16
-                } else 0
-                is L.BigCenter  -> (TXT_LG + GAP).toInt()
-                is L.SmallCenter-> (TXT_SM + GAP).toInt()
-                is L.Row        -> (TXT_MD + GAP).toInt()
-                is L.Bold       -> (TXT_MD + 4 + GAP).toInt()
-                is L.Item       -> ((TXT_SM + GAP) * 2).toInt()
-                is L.Divider        -> 14
-                is L.DashedDivider  -> 14
-                is L.Spacer     -> 16
-                is L.QR         -> 196
+                is L.Logo        -> if (l.bm != null) { val w = minOf(l.bm.width, LOGO_W); (l.bm.height * w.toFloat() / l.bm.width).toInt() + 16 } else 0
+                is L.BigCenter   -> (TXT_LG + GAP).toInt()
+                is L.SmallCenter -> (TXT_SM + GAP).toInt()
+                is L.Row         -> (TXT_MD + GAP).toInt()
+                is L.Bold        -> (TXT_MD + 4 + GAP).toInt()
+                is L.Item        -> ((TXT_SM + GAP) * 2).toInt()
+                is L.Divider, is L.DashedDivider -> 14
+                is L.Spacer      -> 16
+                is L.QR          -> 196
             }
         }
-
         val bmp    = Bitmap.createBitmap(PRINT_W, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.WHITE)
         var y = 16f
-
         lines.forEach { l ->
             when (l) {
-                is L.Logo -> {
-                    if (l.bm != null) {
-                        val w  = minOf(l.bm.width, LOGO_W)
-                        val lh = (l.bm.height * w.toFloat() / l.bm.width).toInt()
-                        canvas.drawBitmap(Bitmap.createScaledBitmap(l.bm, w, lh, true),
-                            ((PRINT_W - w) / 2f), y, paint)
-                        y += lh + 8f
-                    }
-                }
-                is L.BigCenter -> {
-                    paint.textSize = TXT_LG; paint.typeface = Typeface.DEFAULT_BOLD
-                    paint.color = Color.BLACK; paint.textAlign = Paint.Align.CENTER
-                    y += TXT_LG; canvas.drawText(l.text, PRINT_W / 2f, y, paint); y += GAP
-                }
-                is L.SmallCenter -> {
-                    paint.textSize = TXT_SM; paint.typeface = Typeface.DEFAULT
-                    paint.color = Color.BLACK; paint.textAlign = Paint.Align.CENTER
-                    y += TXT_SM; canvas.drawText(l.text, PRINT_W / 2f, y, paint); y += GAP
-                }
-                is L.Row -> {
-                    paint.textSize = TXT_MD; paint.typeface = Typeface.DEFAULT; paint.color = Color.BLACK
-                    y += TXT_MD
-                    paint.textAlign = Paint.Align.LEFT;  canvas.drawText(l.label, 8f, y, paint)
-                    paint.textAlign = Paint.Align.RIGHT; canvas.drawText(l.value, PRINT_W - 8f, y, paint)
-                    y += GAP
-                }
-                is L.Bold -> {
-                    paint.textSize = TXT_MD + 2f; paint.typeface = Typeface.DEFAULT_BOLD; paint.color = Color.BLACK
-                    y += TXT_MD + 2f
-                    paint.textAlign = Paint.Align.LEFT;  canvas.drawText(l.label, 8f, y, paint)
-                    paint.textAlign = Paint.Align.RIGHT; canvas.drawText(l.value, PRINT_W - 8f, y, paint)
-                    y += GAP + 4f
-                }
-                is L.Item -> {
-                    paint.color = Color.BLACK; paint.textSize = TXT_SM
-                    paint.textAlign = Paint.Align.LEFT; paint.typeface = Typeface.DEFAULT_BOLD
-                    y += TXT_SM; canvas.drawText(l.desc, 8f, y, paint); y += GAP
-                    paint.typeface = Typeface.DEFAULT
-                    y += TXT_SM
-                    paint.textAlign = Paint.Align.LEFT;  canvas.drawText("  ${l.qty}x ${l.unit}", 8f, y, paint)
-                    paint.textAlign = Paint.Align.RIGHT; canvas.drawText(l.total, PRINT_W - 8f, y, paint)
-                    y += GAP
-                }
-                is L.Divider -> {
-                    paint.color = Color.BLACK; paint.strokeWidth = 1f
-                    y += 7f; canvas.drawLine(8f, y, PRINT_W - 8f, y, paint); y += 7f
-                }
-                is L.DashedDivider -> {
-                    paint.color = Color.LTGRAY; paint.strokeWidth = 2f
-                    val dash = android.graphics.DashPathEffect(floatArrayOf(10f, 10f), 0f)
-                    paint.pathEffect = dash
-                    y += 7f; canvas.drawLine(8f, y, PRINT_W - 8f, y, paint); y += 7f
-                    paint.pathEffect = null
-                }
+                is L.Logo -> { if (l.bm != null) { val w = minOf(l.bm.width, LOGO_W); val lh = (l.bm.height * w.toFloat() / l.bm.width).toInt(); canvas.drawBitmap(Bitmap.createScaledBitmap(l.bm, w, lh, true), ((PRINT_W - w) / 2f), y, paint); y += lh + 8f } }
+                is L.BigCenter   -> { paint.textSize = TXT_LG; paint.typeface = Typeface.DEFAULT_BOLD; paint.color = Color.BLACK; paint.textAlign = Paint.Align.CENTER; y += TXT_LG; canvas.drawText(l.text, PRINT_W / 2f, y, paint); y += GAP }
+                is L.SmallCenter -> { paint.textSize = TXT_SM; paint.typeface = Typeface.DEFAULT; paint.color = Color.BLACK; paint.textAlign = Paint.Align.CENTER; y += TXT_SM; canvas.drawText(l.text, PRINT_W / 2f, y, paint); y += GAP }
+                is L.Row  -> { paint.textSize = TXT_MD; paint.typeface = Typeface.DEFAULT; paint.color = Color.BLACK; y += TXT_MD; paint.textAlign = Paint.Align.LEFT; canvas.drawText(l.label, 8f, y, paint); paint.textAlign = Paint.Align.RIGHT; canvas.drawText(l.value, PRINT_W - 8f, y, paint); y += GAP }
+                is L.Bold -> { paint.textSize = TXT_MD + 2f; paint.typeface = Typeface.DEFAULT_BOLD; paint.color = Color.BLACK; y += TXT_MD + 2f; paint.textAlign = Paint.Align.LEFT; canvas.drawText(l.label, 8f, y, paint); paint.textAlign = Paint.Align.RIGHT; canvas.drawText(l.value, PRINT_W - 8f, y, paint); y += GAP + 4f }
+                is L.Item -> { paint.color = Color.BLACK; paint.textSize = TXT_SM; paint.textAlign = Paint.Align.LEFT; paint.typeface = Typeface.DEFAULT_BOLD; y += TXT_SM; canvas.drawText(l.desc, 8f, y, paint); y += GAP; paint.typeface = Typeface.DEFAULT; y += TXT_SM; paint.textAlign = Paint.Align.LEFT; canvas.drawText("  ${l.qty}x ${l.unit}", 8f, y, paint); paint.textAlign = Paint.Align.RIGHT; canvas.drawText(l.total, PRINT_W - 8f, y, paint); y += GAP }
+                is L.Divider -> { paint.color = Color.BLACK; paint.strokeWidth = 1f; y += 7f; canvas.drawLine(8f, y, PRINT_W - 8f, y, paint); y += 7f }
+                is L.DashedDivider -> { paint.color = Color.LTGRAY; paint.strokeWidth = 2f; paint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(10f, 10f), 0f); y += 7f; canvas.drawLine(8f, y, PRINT_W - 8f, y, paint); y += 7f; paint.pathEffect = null }
                 is L.Spacer -> { y += 16f }
-                is L.QR -> {
-                    try {
-                        val sz = 180
-                        val hints = java.util.EnumMap<com.google.zxing.EncodeHintType, Any>(
-                            com.google.zxing.EncodeHintType::class.java)
-                        hints[com.google.zxing.EncodeHintType.MARGIN] = 1
-                        val matrix = com.google.zxing.MultiFormatWriter().encode(
-                            l.content, com.google.zxing.BarcodeFormat.QR_CODE, sz, sz, hints)
-                        val qrBm = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
-                        for (x in 0 until sz) for (yy in 0 until sz)
-                            qrBm.setPixel(x, yy, if (matrix[x, yy]) Color.BLACK else Color.WHITE)
-                        canvas.drawBitmap(qrBm, ((PRINT_W - sz) / 2f), y, paint)
-                        y += sz + 8f
-                    } catch (_: Exception) { y += 8f }
-                }
+                is L.QR     -> { try { val sz = 180; val hints = java.util.EnumMap<com.google.zxing.EncodeHintType, Any>(com.google.zxing.EncodeHintType::class.java); hints[com.google.zxing.EncodeHintType.MARGIN] = 1; val matrix = com.google.zxing.MultiFormatWriter().encode(l.content, com.google.zxing.BarcodeFormat.QR_CODE, sz, sz, hints); val qrBm = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888); for (x in 0 until sz) for (yy in 0 until sz) qrBm.setPixel(x, yy, if (matrix[x, yy]) Color.BLACK else Color.WHITE); canvas.drawBitmap(qrBm, ((PRINT_W - sz) / 2f), y, paint); y += sz + 8f } catch (_: Exception) { y += 8f } }
             }
         }
         return bmp
     }
 
-    // ── Line DSL ──────────────────────────────────────────────────────────────
-
     private sealed class L {
-        data class Logo(val bm: Bitmap?)                                   : L()
-        data class BigCenter(val text: String)                             : L()
-        data class SmallCenter(val text: String)                           : L()
-        data class Row(val label: String, val value: String)               : L()
-        data class Bold(val label: String, val value: String)              : L()
-        data class Item(val desc: String, val qty: Int,
-                        val unit: String, val total: String)               : L()
-        data class QR(val content: String)                                 : L()
+        data class Logo(val bm: Bitmap?)                                         : L()
+        data class BigCenter(val text: String)                                   : L()
+        data class SmallCenter(val text: String)                                 : L()
+        data class Row(val label: String, val value: String)                     : L()
+        data class Bold(val label: String, val value: String)                    : L()
+        data class Item(val desc: String, val qty: Int, val unit: String, val total: String) : L()
+        data class QR(val content: String)                                       : L()
         object Divider       : L()
         object DashedDivider : L()
         object Spacer        : L()
     }
 }
 
-// ─── Data models ──────────────────────────────────────────────────────────────
-
 data class TransactionReceiptData(
-    val ref           : String,
-    val date          : String,
-    val time          : String,
-    val stationName   : String,
-    val operatorName  : String,
-    val customerName  : String?,
-    val items         : List<ReceiptItem>,
-    val currency      : String  = "USD",  // tendered currency
-    val subTotal      : String,
-    val vatRate       : String,
-    val vatAmount     : String,
-    val total         : String,
-    val payments      : List<ReceiptPayment>,
-    val shiftId       : String  = "",
-    val qrContent     : String  = "",
-    val fiscalCode    : String  = "",   // BuildConfig.FISCAL_CODE (local.properties)
-    val fiscalDeviceId: String  = "",   // registered device ID
-    val fiscalDayNo   : String  = "",   // current shift ID
-    val zimraInvoiceNo: String  = "",   // from BuildConfig.ZIMRA_INVOICE_NO (local.properties)
-    val changeAmount  : String  = "",   // change given to customer
-    val isFiscalized  : Boolean = false
+    val ref: String, val date: String, val time: String,
+    val stationName: String, val operatorName: String, val customerName: String?,
+    val items: List<ReceiptItem>, val currency: String = "USD",
+    val subTotal: String, val vatRate: String, val vatAmount: String, val total: String,
+    val payments: List<ReceiptPayment>, val shiftId: String = "",
+    val qrContent: String = "", val fiscalCode: String = "",
+    val fiscalDeviceId: String = "", val fiscalDayNo: String = "",
+    val zimraInvoiceNo: String = "", val changeAmount: String = "",
+    val isFiscalized: Boolean = false
 )
-
-data class ReceiptItem(val description: String, val qty: Int,
-                       val unitPrice: String, val total: String)
-
+data class ReceiptItem(val description: String, val qty: Int, val unitPrice: String, val total: String)
 data class ReceiptPayment(val type: String, val currency: String, val amount: String)
-
 data class EntryTicketData(val ticketNo: String, val parkName: String, val date: String,
                            val entryType: String, val vehiclePlate: String? = null)

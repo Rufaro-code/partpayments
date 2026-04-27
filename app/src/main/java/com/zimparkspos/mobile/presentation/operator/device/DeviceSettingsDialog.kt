@@ -1,5 +1,9 @@
 package com.zimparkspos.mobile.presentation.operator.device
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -7,14 +11,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -24,8 +31,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zimparkspos.mobile.presentation.operator.device.AvailableDevice
 import com.zimparkspos.mobile.ui.theme.*
 
 @Composable
@@ -36,6 +43,26 @@ fun DeviceSettingsDialog(
     viewModel: DeviceSettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+
+    // ── Runtime permission: READ_PHONE_STATE ─────────────────────────────────
+    // Required for Build.getSerial() — real hardware serial for fiscal registration.
+    // On grant  → ViewModel replaces any UUID/ANDROID_ID fallback with hardware serial.
+    // On deny   → ANDROID_ID is used; unique per device, just not hardware-linked.
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> if (granted) viewModel.onPhoneStatePermissionGranted() }
+
+    LaunchedEffect(Unit) {
+        val granted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.READ_PHONE_STATE
+        ) == PackageManager.PERMISSION_GRANTED
+        when {
+            !granted -> permLauncher.launch(Manifest.permission.READ_PHONE_STATE)
+            uiState.serialType in listOf("none", "uuid") ->
+                viewModel.onPhoneStatePermissionGranted()
+        }
+    }
 
     LaunchedEffect(uiState.saveSuccess) {
         if (uiState.saveSuccess) {
@@ -61,7 +88,7 @@ fun DeviceSettingsDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
 
-                // ── Title ───────────────────────────────────────────────────
+                // ── Title ────────────────────────────────────────────────────
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Device Settings", fontSize = 16.sp,
                         fontWeight = FontWeight.Bold, color = ZimGreen)
@@ -70,15 +97,13 @@ fun DeviceSettingsDialog(
                 }
 
                 // ── Backend URL ──────────────────────────────────────────────
-                // Fix 3: only one URL — fiscal API is on the same backend server
                 SettingsCard {
                     UrlRow("BACKEND URL", uiState.backendUrl, viewModel::onBackendUrlChange)
-//                    Text(
-//                        "Fiscal API uses the same server — no separate URL needed.",
-//                        fontSize = 10.sp,
-//                        color = ZimTextHint,
-//                        modifier = Modifier.padding(top = 2.dp)
-//                    )
+                    Text(
+                        "Fiscal API uses the same server — no separate URL needed.",
+                        fontSize = 10.sp, color = ZimTextHint,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
                 }
 
                 // ── Fiscalization toggle ─────────────────────────────────────
@@ -125,32 +150,45 @@ fun DeviceSettingsDialog(
                             color = ZimTextSecondary, letterSpacing = 0.8.sp)
                     }
 
-                    // Fix 1: phoneSerial is pre-populated from IMEI on first launch via init{}
+                    // Phone serial auto-detected on open via READ_PHONE_STATE permission.
+                    // Badge shows quality: green = hardware serial, amber/red = fallback.
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("PHONE SERIAL (IMEI)", color = ZimTextSecondary,
+                        Text("PHONE SERIAL", color = ZimTextSecondary,
                             fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.5.sp)
                         OutlinedTextField(
                             value         = uiState.phoneSerial,
                             onValueChange = viewModel::onPhoneSerialChange,
-                            modifier      = Modifier.fillMaxWidth(),
-                            singleLine    = true,
-                            shape         = RoundedCornerShape(8.dp),
-                            textStyle     = LocalTextStyle.current.copy(fontSize = 12.sp),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            placeholder   = { Text("Detecting IMEI...", color = ZimTextHint, fontSize = 12.sp) },
-                            colors        = OutlinedTextFieldDefaults.colors(
+                            trailingIcon  = {
+                                when (uiState.serialType) {
+                                    "serial"            -> Icon(Icons.Default.CheckCircle,
+                                        null, tint = ZimGreen,  modifier = Modifier.size(18.dp))
+                                    "androidid", "uuid" -> Icon(Icons.Default.Warning,
+                                        null, tint = ZimOrange, modifier = Modifier.size(18.dp))
+                                    else -> {}
+                                }
+                            },
+                            modifier        = Modifier.fillMaxWidth(),
+                            singleLine      = true,
+                            shape           = RoundedCornerShape(8.dp),
+                            textStyle       = LocalTextStyle.current.copy(fontSize = 12.sp),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                            placeholder     = { Text("Detecting...", color = ZimTextHint, fontSize = 12.sp) },
+                            colors          = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor   = ZimGreen,
                                 unfocusedBorderColor = ZimBorder
                             )
                         )
-                        Text(
-                            "Auto-detected from device IMEI. Edit if incorrect.",
-                            fontSize = 10.sp, color = ZimTextHint
-                        )
+                        val (badgeColor, badgeMsg) = when (uiState.serialType) {
+                            "serial"    -> Pair(ZimGreen,    "✓ Hardware serial (Build.getSerial)")
+                            "androidid" -> Pair(ZimOrange,   "⚠ Android ID — tap Allow on permission prompt for hardware serial")
+                            "uuid"      -> Pair(ZimRed,      "⚠ Generated ID — grant permission for stable serial")
+                            else        -> Pair(ZimTextHint, "Detecting...")
+                        }
+                        Text(badgeMsg, fontSize = 10.sp, color = badgeColor)
                     }
 
-                    // Linked device details (shown when registered)
+                    // Linked device info (shown once registered)
                     if (uiState.deviceConfig.isLinked) {
                         HorizontalDivider(color = ZimDivider,
                             modifier = Modifier.padding(vertical = 4.dp))
@@ -165,18 +203,17 @@ fun DeviceSettingsDialog(
                             uiState.deviceConfig.stationName.ifBlank { "—" })
                     }
 
-                    // Fix 2: show available devices when sync returns 404
-                    // so the operator knows what's available before going to Register
+                    // Paired Bluetooth devices (shown when operator taps Scan)
                     if (uiState.showAvailableDevices && uiState.availableDevices.isNotEmpty()) {
                         HorizontalDivider(color = ZimDivider,
                             modifier = Modifier.padding(vertical = 4.dp))
-                        Text("AVAILABLE DEVICES", fontSize = 10.sp,
+                        Text("PAIRED DEVICES", fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = ZimTextSecondary, letterSpacing = 0.5.sp)
                         Spacer(Modifier.height(4.dp))
                         AvailableDevicesDropdown(uiState.availableDevices)
                         Text(
-                            "Tap 'Register Device' below to claim one of these devices.",
+                            "Tap a device to populate the serial field.",
                             fontSize = 10.sp, color = ZimTextHint,
                             modifier = Modifier.padding(top = 4.dp)
                         )
@@ -213,11 +250,13 @@ fun DeviceSettingsDialog(
                 // ── Sync feedback ────────────────────────────────────────────
                 uiState.syncMessage?.let { msg ->
                     Text(
-                        text     = msg,
-                        color    = if (msg.startsWith("✓")) ZimGreen
-                        else if (msg.startsWith("No device linked") || msg.startsWith("No device")) ZimOrange
-                        else ZimRed,
-                        fontSize = 11.sp,
+                        text      = msg,
+                        color     = when {
+                            msg.startsWith("✓") -> ZimGreen
+                            msg.startsWith("⚠") || msg.contains("not found", ignoreCase = true) -> ZimOrange
+                            else -> ZimRed
+                        },
+                        fontSize  = 11.sp,
                         lineHeight = 16.sp
                     )
                 }
@@ -245,7 +284,7 @@ fun DeviceSettingsDialog(
                                 tint = if (uiState.isFiscalizationEnabled)
                                     ZimTextSecondary else ZimTextHint)
                             Spacer(Modifier.width(3.dp))
-                            Text("Sync Fiscal", fontSize = 10.sp,
+                            Text("Sync", fontSize = 10.sp,
                                 color = if (uiState.isFiscalizationEnabled)
                                     ZimTextSecondary else ZimTextHint)
                         }
@@ -279,7 +318,7 @@ fun DeviceSettingsDialog(
     }
 }
 
-// ── Read-only available devices list (shown after sync returns 404) ─────────
+// ── Paired Bluetooth devices dropdown ────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -287,14 +326,14 @@ private fun AvailableDevicesDropdown(devices: List<AvailableDevice>) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = "${devices.size} paired device(s) available",
+            value         = "${devices.size} paired device(s) found",
             onValueChange = {},
-            readOnly     = true,
-            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, tint = ZimTextSecondary) },
-            modifier     = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-            shape        = RoundedCornerShape(8.dp),
-            textStyle    = LocalTextStyle.current.copy(fontSize = 12.sp, color = ZimTextSecondary),
-            colors       = OutlinedTextFieldDefaults.colors(
+            readOnly      = true,
+            trailingIcon  = { Icon(Icons.Default.ArrowDropDown, null, tint = ZimTextSecondary) },
+            modifier      = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+            shape         = RoundedCornerShape(8.dp),
+            textStyle     = LocalTextStyle.current.copy(fontSize = 12.sp, color = ZimTextSecondary),
+            colors        = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor   = ZimOrange.copy(alpha = 0.5f),
                 unfocusedBorderColor = ZimOrange.copy(alpha = 0.3f)
             )
@@ -314,14 +353,14 @@ private fun AvailableDevicesDropdown(devices: List<AvailableDevice>) {
                                 fontSize = 11.sp, color = ZimTextSecondary)
                         }
                     },
-                    onClick = { expanded = false }  // read-only — just for visibility
+                    onClick = { expanded = false }
                 )
             }
         }
     }
 }
 
-// ── Reusable components ────────────────────────────────────────────────────────
+// ── Reusable components ───────────────────────────────────────────────────────
 
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {

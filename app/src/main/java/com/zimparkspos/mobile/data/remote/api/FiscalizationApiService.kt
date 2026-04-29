@@ -3,37 +3,50 @@ package com.zimparkspos.mobile.data.remote.api
 import com.zimparkspos.mobile.data.remote.dto.ExternalFiscalDeviceResponse
 import com.zimparkspos.mobile.data.remote.dto.FiscalDeviceResponse
 import com.zimparkspos.mobile.data.remote.dto.LinkDeviceRequest
+import com.zimparkspos.mobile.data.remote.dto.UpdateFiscalConfigRequest
 import com.zimparkspos.mobile.data.remote.dto.StationSimpleResponse
 import retrofit2.http.*
 
 interface FiscalizationApiService {
 
     /**
-     * FDMS lookup by PHONE serial (e.g. "DEV01").
+     * All locally-persisted fiscal devices from the zimparks_pos DB.
+     * Each record includes the @ManyToOne Station with id + name.
      *
-     * This is the starting point for everything. FDMS links phones to fiscal
-     * devices, so giving it the phone serial returns the linked fiscal device
-     * including live fiscalDayStatus, deviceID, and deviceSerialNo.
+     * Used by syncFiscal() to find this device's record by filtering
+     * on phoneSerialNumber — works even after clear app data because
+     * the phoneSerial is always re-detectable from hardware.
      *
-     * Backend route: GET /api/fiscalization/external/device/{phoneSerial}
-     * FDMS route:    GET /api/mobile/fiscal/device/{phoneSerial}
+     * Backend route: GET /api/fiscalization
+     * Auth: required (JWT)
      */
-    @GET("fiscalization/external/device/{phoneSerial}")
-    suspend fun getLinkedDeviceByPhoneSerial(
-        @Path("phoneSerial") phoneSerial: String
-    ): ExternalFiscalDeviceResponse
+    @GET("fiscalization")
+    suspend fun getAllLocalDevices(): List<FiscalDeviceResponse>
 
     /**
      * Local backend config for a fiscal device by fiscal serial (e.g. "parkswild-1").
-     *
-     * Returns station, banks, and region — data FDMS doesn't hold.
-     * Use this AFTER getting fiscalSerial from getLinkedDeviceByPhoneSerial().
+     * Includes station, banks, region.
      *
      * Backend route: GET /api/fiscalization/config/{fiscalSerial}
+     * Auth: required (JWT)
      */
     @GET("fiscalization/config/{fiscalSerial}")
     suspend fun getLocalConfig(
         @Path("fiscalSerial") fiscalSerial: String
+    ): FiscalDeviceResponse
+
+    /**
+     * Get full device config by PHONE serial from the zimparks_pos DB.
+     * PUBLIC endpoint (permitAll) — works from login screen before authentication.
+     * Returns: deviceSerialNo, deviceId, certValidTill, linkedAt, fiscalDayStatus,
+     *          AND @ManyToOne Station (id + name) — everything in one call.
+     *
+     * Backend route: GET /api/fiscalization/config/by-phone/{phoneSerialNumber}
+     * Auth: none (permitAll in SecurityConfig)
+     */
+    @GET("fiscalization/config/by-phone/{phoneSerial}")
+    suspend fun getConfigByPhone(
+        @Path("phoneSerial") phoneSerial: String
     ): FiscalDeviceResponse
 
     /**
@@ -59,4 +72,14 @@ interface FiscalizationApiService {
      */
     @GET("stations")
     suspend fun getStations(): List<StationSimpleResponse>
+
+    /**
+     * Assign (or update) the station for a locally-persisted fiscal device.
+     * Backend route: PUT /api/fiscalization/config/{fiscalSerial}
+     */
+    @PUT("fiscalization/config/{fiscalSerial}")
+    suspend fun updateLocalConfig(
+        @Path("fiscalSerial") fiscalSerial: String,
+        @Body request: UpdateFiscalConfigRequest
+    ): FiscalDeviceResponse
 }

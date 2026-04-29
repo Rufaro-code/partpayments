@@ -43,16 +43,16 @@ data class CreateTransactionRequest(
     val shiftId: String,
     val virtualDeviceId: String,
     val hasEntry: Boolean,
-    val quotationRef: String? = null,
     val itemsList: List<TransactionItem>,
     val breakdown: List<TransactionBreakdown>,
-    val vehicle: TransactionVehicle? = null
+    val vehicle: TransactionVehicle? = null,
+    val quotationRef: String? = null
 )
 
 data class TransactionStation(
     val id: String,
     val name: String,
-    val cluster: String
+    val cluster: String? = null   // nullable — backend Cluster is a strict enum, "" causes parse error
 )
 
 data class TransactionItem(
@@ -62,7 +62,8 @@ data class TransactionItem(
     val descr: String,
     val quantity: Int,
     val unitPrice: Double,
-    val totalPrice: Double
+    val totalPrice: Double,
+    val hsCode: String? = null
 )
 
 data class TransactionBreakdown(
@@ -94,7 +95,13 @@ data class TransactionReceipt(
     val status: String,
     val vatRate: Double,
     val vatAmount: Double,
-    val shiftId: String
+    val shiftId: String,
+    // Populated by the backend after FDMS fiscalization.
+    // Use this as the fiscal day number on printed receipts.
+    val fiscalDay: String? = null,
+    val fiscalReceiptId: Long? = null,
+    val fiscalQrUrl: String? = null,
+    val fiscalStatus: String? = null
 )
 
 data class EntryTransactionResponse(

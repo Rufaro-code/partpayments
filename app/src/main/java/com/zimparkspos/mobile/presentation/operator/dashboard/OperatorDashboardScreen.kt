@@ -73,10 +73,19 @@ fun OperatorDashboardScreen(
         return@OperatorDashboardScreen
     }
 
-    // ── Shift closed — show "No Active Shift" and auto-redirect ─────────────────
-    // Shown for ALL closed-shift states regardless of cashup status.
-    // No cashup-specific messaging — just redirect to login.
+    // ── Shift closed — show "No Active Shift" and navigate directly ──────────
+    // Uses a self-contained LaunchedEffect so navigation doesn't depend on
+    // the ViewModel's navigateTo flag (which polling can reset mid-flight).
     if (!uiState.isShiftOpen) {
+        LaunchedEffect(Unit) {
+            viewModel.stopPolling()          // stop polling so it can't interfere
+            kotlinx.coroutines.delay(2500L)
+            viewModel.logout()               // clear session
+            navController.navigate(NavRoutes.LOGIN) {
+                popUpTo(0) { inclusive = true }
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -95,12 +104,8 @@ fun OperatorDashboardScreen(
                         .background(ZimRed.copy(alpha = 0.2f), RoundedCornerShape(50.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector        = Icons.Default.Lock,
-                        contentDescription = null,
-                        tint               = ZimRed,
-                        modifier           = Modifier.size(52.dp)
-                    )
+                    Icon(Icons.Default.Lock, null,
+                        tint = ZimRed, modifier = Modifier.size(52.dp))
                 }
                 Text("No Active Shift",
                     fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -170,9 +175,11 @@ fun OperatorDashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         RevenueTile(
-                            modifier    = Modifier.weight(1f),
-                            byeCurrency = data.revenueByCurrency,
-                            onClick     = { navController.navigate(NavRoutes.REVENUE_DETAIL) }
+                            modifier      = Modifier.weight(1f),
+                            byeCurrency   = data.revenueByCurrency,
+                            zwgToUsdRate  = uiState.zwgToUsdRate,
+                            zarToUsdRate  = uiState.zarToUsdRate,
+                            onClick       = { navController.navigate(NavRoutes.REVENUE_DETAIL) }
                         )
                         StatTile(
                             modifier = Modifier.weight(1f),
@@ -337,10 +344,28 @@ private fun ShiftBannerCard(shift: ShiftData, onCloseShift: () -> Unit) {
 
 @Composable
 private fun RevenueTile(
-    modifier   : Modifier = Modifier,
-    byeCurrency: Map<String, Double>,
-    onClick    : () -> Unit
+    modifier     : Modifier           = Modifier,
+    byeCurrency  : Map<String, Double>,
+    zwgToUsdRate : Double             = 0.0,   // ZWG per 1 USD
+    zarToUsdRate : Double             = 0.0,   // ZAR per 1 USD
+    onClick      : () -> Unit
 ) {
+    // Consolidate all currencies to USD:
+    //   USD  → as-is
+    //   ZWG  → divide by rate (rate = ZWG per 1 USD)
+    //   ZAR  → divide by rate (rate = ZAR per 1 USD)
+    //   Other → excluded
+    val consolidatedUsd = byeCurrency.entries
+        .filter { it.value > 0 }
+        .sumOf { (ccy, amt) ->
+            when {
+                ccy.equals("USD", ignoreCase = true) -> amt
+                ccy.equals("ZWG", ignoreCase = true) && zwgToUsdRate > 0 -> amt / zwgToUsdRate
+                ccy.equals("ZAR", ignoreCase = true) && zarToUsdRate > 0 -> amt / zarToUsdRate
+                else -> 0.0
+            }
+        }
+
     Card(
         modifier  = modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
         shape     = RoundedCornerShape(16.dp),
@@ -349,7 +374,7 @@ private fun RevenueTile(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -363,24 +388,18 @@ private fun RevenueTile(
                 Icon(Icons.Default.ChevronRight, null,
                     tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
             }
-            // Show each currency on its own line
-            val entries = byeCurrency.filter { it.value > 0 }.entries.toList()
-            if (entries.isEmpty()) {
-                Text("0.00", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = ZimYellow)
-            } else {
-                entries.forEach { (ccy, amt) ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.Bottom) {
-                        Text(ccy, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                            color = Color.White.copy(alpha = 0.8f),
-                            modifier = Modifier.padding(bottom = 2.dp))
-                        Text(String.format("%.2f", amt),
-                            fontSize = 18.sp, fontWeight = FontWeight.ExtraBold,
-                            color = ZimYellow)
-                    }
-                }
+
+            // Total USD only — no per-currency breakdown
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.Bottom) {
+                Text("USD", fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    color = ZimYellow.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(bottom = 3.dp))
+                Text(String.format("%.2f", consolidatedUsd),
+                    fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = ZimYellow)
             }
-            Text("Shift Revenue", fontSize = 12.sp, fontWeight = FontWeight.Bold,
+
+            Text("Shift Revenue", fontSize = 11.sp, fontWeight = FontWeight.Bold,
                 color = Color.White.copy(alpha = 0.75f))
         }
     }

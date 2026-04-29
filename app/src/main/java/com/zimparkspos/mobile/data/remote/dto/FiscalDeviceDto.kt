@@ -57,6 +57,12 @@ data class StationSimpleResponse(
     val cluster: String?
 )
 
+// ── Update local config request ───────────────────────────────────────────────
+data class UpdateFiscalConfigRequest(
+    val stationId: String?    = null,
+    val taxPayerName: String? = null
+)
+
 // ── Link request ──────────────────────────────────────────────────────────────
 data class LinkDeviceRequest(
     val deviceID: Long,

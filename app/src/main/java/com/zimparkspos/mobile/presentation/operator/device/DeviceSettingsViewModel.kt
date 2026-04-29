@@ -7,6 +7,8 @@ import com.zimparkspos.mobile.core.device.DevicePreferences
 import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
 import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
+import com.zimparkspos.mobile.data.remote.dto.FiscalDeviceResponse
+import com.zimparkspos.mobile.data.remote.dto.UpdateFiscalConfigRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +23,7 @@ data class DeviceSettingsUiState(
     val backendUrl            : String                = DevicePreferences.DEFAULT_BACKEND_URL,
     val fiscalUrl             : String                = DevicePreferences.DEFAULT_FISCAL_URL,
     val phoneSerial           : String                = "",
-    val serialType            : String                = "none",   // "serial" | "androidid" | "uuid" | "none"
+    val serialType            : String                = "none",
     val deviceConfig          : DeviceConfig          = DeviceConfig(),
     val isFiscalizationEnabled: Boolean               = true,
     val isSaving              : Boolean               = false,
@@ -59,41 +61,58 @@ class DeviceSettingsViewModel @Inject constructor(
             .launchIn(viewModelScope)
 
         // Auto-detect phone serial on first launch or after app data is cleared.
-        // getPhoneSerial() tries Build.getSerial() → ANDROID_ID → UUID and
-        // persists the result to DataStore, which triggers deviceConfigFlow to
-        // update the UI field automatically.
+        // getPhoneSerial() detects from hardware and persists to DataStore if empty.
+        // deviceConfigFlow above picks up the saved value and populates the field.
         viewModelScope.launch {
-            if (devicePreferences.getPhoneSerial().isNotBlank()) {
-                // Just reading triggers detection + persistence if DataStore was empty
-                // The flow above will pick up the saved value and populate the field
-            }
+            devicePreferences.getPhoneSerial()
         }
     }
 
-    fun onBackendUrlChange(v: String)        { _uiState.value = _uiState.value.copy(backendUrl = v, saveSuccess = false) }
-    fun onFiscalUrlChange(v: String)         { _uiState.value = _uiState.value.copy(fiscalUrl = v, saveSuccess = false) }
-    fun onPhoneSerialChange(v: String)       { _uiState.value = _uiState.value.copy(phoneSerial = v, saveSuccess = false) }
-    fun onFiscalizationToggled(e: Boolean)   { _uiState.value = _uiState.value.copy(isFiscalizationEnabled = e) }
+    fun onBackendUrlChange(v: String)      { _uiState.value = _uiState.value.copy(backendUrl = v, saveSuccess = false) }
+    fun onFiscalUrlChange(v: String)       { _uiState.value = _uiState.value.copy(fiscalUrl = v, saveSuccess = false) }
+    fun onPhoneSerialChange(v: String)     { _uiState.value = _uiState.value.copy(phoneSerial = v, saveSuccess = false) }
+    fun onFiscalizationToggled(e: Boolean) { _uiState.value = _uiState.value.copy(isFiscalizationEnabled = e) }
 
     // ── Bluetooth device picker ───────────────────────────────────────────────
 
-    fun toggleAvailableDevices() {
+    fun toggleAvailableDevices(context: android.content.Context) {
         val showing = _uiState.value.showAvailableDevices
         _uiState.value = _uiState.value.copy(showAvailableDevices = !showing)
-        if (!showing) scanAvailableDevices()
+        if (!showing) scanAvailableDevices(context)
     }
 
     fun dismissAvailableDevices() { _uiState.value = _uiState.value.copy(showAvailableDevices = false) }
 
-    fun scanAvailableDevices() {
+    fun scanAvailableDevices(context: android.content.Context) {
         viewModelScope.launch {
             try {
-                val paired = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
-                    ?.bondedDevices
-                    ?.map { AvailableDevice(it.name ?: "Unknown", it.address) }
-                    ?: emptyList()
+                // BLUETOOTH_CONNECT is required on Android 12+ (API 31+)
+                val hasPermission = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    androidx.core.content.ContextCompat.checkSelfPermission(
+                        context,
+                        android.Manifest.permission.BLUETOOTH_CONNECT
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                } else {
+                    true // Pre-Android 12: BLUETOOTH permission is normal, granted at install
+                }
+
+                val paired = if (hasPermission) {
+                    val mgr = context.getSystemService(android.content.Context.BLUETOOTH_SERVICE)
+                            as? android.bluetooth.BluetoothManager
+                    try {
+                        mgr?.adapter?.bondedDevices
+                            ?.map { AvailableDevice(it.name ?: "Unknown", it.address) }
+                            ?: emptyList()
+                    } catch (se: SecurityException) {
+                        android.util.Log.w("DeviceSettings", "Bluetooth permission denied: ${se.message}")
+                        emptyList()
+                    }
+                } else {
+                    emptyList()
+                }
                 _uiState.value = _uiState.value.copy(availableDevices = paired)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                android.util.Log.w("DeviceSettings", "scanAvailableDevices failed: ${e.message}")
                 _uiState.value = _uiState.value.copy(availableDevices = emptyList())
             }
         }
@@ -108,14 +127,27 @@ class DeviceSettingsViewModel @Inject constructor(
     // ── Fiscal sync ───────────────────────────────────────────────────────────
     //
     // Resolution order (stops at first hit):
-    //   1. Local Room DB by phone serial            — fastest, offline
-    //   2. DataStore KEY_DEVICE_SERIAL fallback     — survives cache clear
-    //      → getLocalConfig(deviceSerial) from backend
-    //   3. FDMS API getLinkedDeviceByPhoneSerial    — only when nothing local exists
     //
-    // forceRefresh = true skips steps 1 & 2 and always calls the API.
+    //   fromButton = false (background auto-load on init):
+    //     1. Local Room DB by phoneSerial — instant, fully offline
+    //     2. Backend API: GET /api/fiscalization (list all) → filter by phoneSerial
+    //
+    //   fromButton = true (operator taps Sync):
+    //     1. Backend API: GET /api/fiscalization (list all) → filter by phoneSerial
+    //        Always fresh from the zimparks_pos DB — includes station
+    //
+    //   forceRefresh = true: same as fromButton = true
+    //
+    // No FDMS external API is ever called. The admin registers devices via the
+    // web portal which writes to fiscal_devices table. This endpoint reads that
+    // table directly and always has station, linkedAt, certValidTill etc.
+    //
+    // After clear app data:
+    //   phoneSerial is re-detected from hardware (ANDROID_ID survives clear).
+    //   GET /api/fiscalization filters on phoneSerialNumber == phoneSerial.
+    //   Station is included in the response via @ManyToOne join.
 
-    fun syncFiscal(forceRefresh: Boolean = false) {
+    fun syncFiscal(forceRefresh: Boolean = false, fromButton: Boolean = true) {
         val phoneSerial = _uiState.value.phoneSerial
         if (phoneSerial.isBlank()) {
             _uiState.value = _uiState.value.copy(syncMessage = "Set phone serial first.")
@@ -124,101 +156,56 @@ class DeviceSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSyncing = true, syncMessage = null)
 
-            if (!forceRefresh) {
-                // ── Step 1: Room DB lookup ────────────────────────────────────
+            // ── Step 1: Local Room DB — only for background auto-load ─────────
+            // Sync button and forceRefresh always go straight to the API.
+            if (!forceRefresh && !fromButton) {
                 val cached = localRepo.getByPhoneSerial(phoneSerial)
                 if (cached != null) {
                     applyFromDb(
                         serial        = cached.deviceSerialNo,
                         deviceId      = cached.deviceId,
-                        stationId     = cached.stationId   ?: _uiState.value.deviceConfig.stationId,
-                        stationName   = cached.stationName ?: _uiState.value.deviceConfig.stationName,
+                        stationId     = cached.stationId   ?: "",
+                        stationName   = cached.stationName ?: "",
                         certValidTill = cached.certValidTill ?: "",
                         registeredAt  = cached.linkedAt      ?: "",
                         fiscalStatus  = cached.fiscalDayStatus
                     )
                     _uiState.value = _uiState.value.copy(
                         isSyncing   = false,
-                        syncMessage = "✓ Loaded from device: ${cached.deviceSerialNo}"
+                        syncMessage = "✓ Loaded from device: ${cached.deviceSerialNo}" +
+                                if (cached.stationName?.isNotBlank() == true) " · ${cached.stationName}" else ""
                     )
                     return@launch
                 }
-
-                // ── Step 2: DataStore fallback (survives cache clear) ─────────
-                // If KEY_DEVICE_SERIAL is set, the device was previously registered.
-                // Re-fetch its config from the backend using the stored serial directly,
-                // bypassing the FDMS phone-serial lookup which would 404.
-                val storedSerial = devicePreferences.getDeviceSerial()
-                if (!storedSerial.isNullOrBlank()) {
-                    runCatching { fiscalizationApi.getLocalConfig(storedSerial) }
-                        .onSuccess { localConfig ->
-                            localRepo.saveFromLocalConfig(localConfig)
-                            val sId   = localConfig.station?.id   ?: sessionManager.getStationId() ?: ""
-                            val sName = localConfig.station?.name ?: ""
-                            applyFromDb(
-                                serial        = storedSerial,
-                                deviceId      = localConfig.deviceId,
-                                stationId     = sId,
-                                stationName   = sName,
-                                certValidTill = localConfig.certValidTill ?: "",
-                                registeredAt  = localConfig.linkedAt      ?: localConfig.createdAt ?: "",
-                                fiscalStatus  = localConfig.fiscalDayStatus
-                            )
-                            _uiState.value = _uiState.value.copy(
-                                isSyncing   = false,
-                                syncMessage = "✓ Restored: $storedSerial" +
-                                        if (sName.isNotBlank()) " · $sName" else " · tap Register Device to assign station"
-                            )
-                            return@launch
-                        }
-                        .onFailure {
-                            // Fall through to FDMS call below
-                        }
-                }
             }
 
-            // ── Step 3: FDMS API — new device or force refresh ────────────────
-            runCatching { fiscalizationApi.getLinkedDeviceByPhoneSerial(phoneSerial) }
+            // ── Step 2: GET /api/fiscalization/config/by-phone/{phoneSerial} ──
+            // PUBLIC endpoint (permitAll) — works from login screen, no JWT needed.
+            // Reads from zimparks_pos fiscal_devices table with @ManyToOne Station.
+            // Returns: deviceSerial, deviceId, certValidTill, linkedAt, station ✓
+            runCatching { fiscalizationApi.getConfigByPhone(phoneSerial) }
                 .onSuccess { device ->
-                    localRepo.saveFromExternal(device)
+                    // Save to Room DB for offline use
+                    localRepo.saveFromLocalConfig(device)
 
-                    // Fetch backend local config FIRST so we have station data
-                    // before saving to DevicePreferences — avoids station showing "—".
-                    var stationId   = ""
-                    var stationName = ""
-                    runCatching { fiscalizationApi.getLocalConfig(device.deviceSerialNo) }
-                        .onSuccess { local ->
-                            localRepo.saveFromLocalConfig(local, liveStatus = device.fiscalDayStatus)
-                            stationId   = local.station?.id   ?: ""
-                            stationName = local.station?.name ?: ""
-                        }
-
-                    // If getLocalConfig() returned no station (device registered in FDMS
-                    // but never through zimparks linkDevice flow), fall back to the
-                    // session station — the operator's own station from their login token.
-                    if (stationId.isBlank()) {
-                        // SessionManager only stores stationId, not the name.
-                        // The name will be empty until the operator uses Register Device.
-                        stationId = sessionManager.getStationId() ?: ""
-                    }
+                    val sId   = device.station?.id   ?: ""
+                    val sName = device.station?.name ?: ""
 
                     applyFromDb(
                         serial        = device.deviceSerialNo,
-                        deviceId      = device.deviceID,
-                        stationId     = stationId,
-                        stationName   = stationName,
+                        deviceId      = device.deviceId,
+                        stationId     = sId,
+                        stationName   = sName,
                         certValidTill = device.certValidTill ?: "",
-                        registeredAt  = device.linkedAt     ?: "",
+                        registeredAt  = device.linkedAt ?: device.createdAt ?: "",
                         fiscalStatus  = device.fiscalDayStatus
                     )
 
-                    val stationLabel = when {
-                        stationName.isNotBlank() -> " · $stationName"
-                        else -> " · Station not configured — tap Register Device"
-                    }
                     _uiState.value = _uiState.value.copy(
                         isSyncing   = false,
-                        syncMessage = "✓ Synced: ${device.deviceSerialNo}$stationLabel"
+                        syncMessage = "✓ Synced: ${device.deviceSerialNo}" +
+                                if (sName.isNotBlank()) " · $sName"
+                                else " · tap Register Device to assign station"
                     )
                 }
                 .onFailure { e ->
@@ -227,10 +214,10 @@ class DeviceSettingsViewModel @Inject constructor(
                         isSyncing   = false,
                         syncMessage = when {
                             msg.contains("404") || msg.contains("not found", ignoreCase = true) ->
-                                "Device not found. Use 'Register Device' to link this serial first."
-                            msg.contains("401") || msg.contains("403") ->
-                                "Not authorised to access fiscal system."
-                            msg.contains("timeout", ignoreCase = true) || msg.contains("connect", ignoreCase = true) ->
+                                "Device not registered. Make sure admin registered this phone serial on the web: $phoneSerial"
+                            msg.contains("timeout", ignoreCase = true) ||
+                                    msg.contains("connect", ignoreCase = true) ||
+                                    msg.contains("Unable to resolve", ignoreCase = true) ->
                                 "Cannot reach server. Check backend URL in settings."
                             else -> "Sync failed: $msg"
                         }
@@ -239,21 +226,51 @@ class DeviceSettingsViewModel @Inject constructor(
         }
     }
 
+    // ── ensureStationLinked ───────────────────────────────────────────────────
+    //
+    // If the device record has no station (admin registered device but didn't
+    // set station), try to auto-link using the current session station.
+    // This calls PUT /api/fiscalization/config/{serial} which updates the backend DB.
+
+    private suspend fun ensureStationLinked(config: FiscalDeviceResponse): FiscalDeviceResponse {
+        if (config.station != null) return config
+
+        // SessionManager only has getStationId(), not getStationName().
+        // Station name comes from devicePreferences if previously stored.
+        val stationId = sessionManager.getStationId()?.takeIf { it.isNotBlank() }
+            ?: devicePreferences.getStationId()?.takeIf { it.isNotBlank() }
+
+        if (stationId.isNullOrBlank()) return config
+
+        return runCatching {
+            fiscalizationApi.updateLocalConfig(
+                config.deviceSerialNo,
+                UpdateFiscalConfigRequest(stationId = stationId)
+            )
+        }.onFailure { e ->
+            android.util.Log.w("DeviceSettings", "Auto station-link failed: ${e.message}")
+        }.getOrElse { config }
+    }
+
+    // ── applyFromDb ───────────────────────────────────────────────────────────
+
     private suspend fun applyFromDb(
         serial: String, deviceId: Long, stationId: String, stationName: String,
         certValidTill: String, registeredAt: String, fiscalStatus: String?
     ) {
-        devicePreferences.saveLinkedDevice(serial, deviceId, stationId, stationName, certValidTill, registeredAt)
+        devicePreferences.saveLinkedDevice(
+            deviceSerial  = serial,
+            deviceId      = deviceId,
+            stationId     = stationId,
+            stationName   = stationName,
+            certValidTill = certValidTill,
+            registeredAt  = registeredAt
+        )
         fiscalStatus?.let { devicePreferences.saveFiscalDayStatus(it) }
     }
 
     // ── Permission result ─────────────────────────────────────────────────────
 
-    /**
-     * Called by the UI after READ_PHONE_STATE is granted at runtime.
-     * Re-runs serial detection — now Build.getSerial() will succeed and
-     * replace whatever fallback (ANDROID_ID/UUID) was stored before.
-     */
     fun onPhoneStatePermissionGranted() {
         viewModelScope.launch {
             val serial = devicePreferences.forceDetectSerial()

@@ -224,6 +224,15 @@ class PrinterManager @Inject constructor(
         lines += L.Row("Date:",      t.date)
         lines += L.Row("Type:",      t.entryType)
         if (t.vehiclePlate != null) lines += L.Row("Vehicle:", t.vehiclePlate)
+        if (t.txRef.isNotBlank())   lines += L.Row("Ref:",     t.txRef)
+        lines += L.Divider
+        // QR code — same ZIMRA verify URL as the main receipt
+        if (t.qrContent.isNotBlank()) {
+            lines += L.QR(t.qrContent)
+            lines += L.SmallCenter("Scan to verify at fdms.zimra.co.zw")
+        } else if (t.receiptNo.isNotBlank()) {
+            lines += L.SmallCenter("Receipt: ${t.receiptNo}")
+        }
         lines += L.Divider
         lines += L.SmallCenter("Valid for date of issue only")
         lines += L.Spacer
@@ -296,5 +305,13 @@ data class TransactionReceiptData(
 )
 data class ReceiptItem(val description: String, val qty: Int, val unitPrice: String, val total: String)
 data class ReceiptPayment(val type: String, val currency: String, val amount: String)
-data class EntryTicketData(val ticketNo: String, val parkName: String, val date: String,
-                           val entryType: String, val vehiclePlate: String? = null)
+data class EntryTicketData(
+    val ticketNo    : String,
+    val parkName    : String,
+    val date        : String,
+    val entryType   : String,
+    val vehiclePlate: String? = null,
+    val txRef       : String  = "",   // transaction reference for QR
+    val receiptNo   : String  = "",   // fiscal receipt number
+    val qrContent   : String  = ""    // ZIMRA verify URL — same as main receipt QR
+)

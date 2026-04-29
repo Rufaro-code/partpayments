@@ -104,11 +104,11 @@ fun DeviceSettingsDialog(
                     // ── Backend URL ──────────────────────────────────────────────
                     SettingsCard {
                         UrlRow("BACKEND URL", uiState.backendUrl, viewModel::onBackendUrlChange)
-                        Text(
-                            "Fiscal API uses the same server — no separate URL needed.",
-                            fontSize = 10.sp, color = ZimTextHint,
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
+//                        Text(
+//                            "Fiscal API uses the same server — no separate URL needed.",
+//                            fontSize = 10.sp, color = ZimTextHint,
+//                            modifier = Modifier.padding(top = 2.dp)
+//                        )
                     }
 
                     // ── Fiscalization toggle ─────────────────────────────────────
@@ -185,9 +185,12 @@ fun DeviceSettingsDialog(
                                 )
                             )
                             val (badgeColor, badgeMsg) = when (uiState.serialType) {
-                                "serial"    -> Pair(ZimGreen,    "✓ Hardware serial (Build.getSerial)")
-                                "androidid" -> Pair(ZimOrange,   "⚠ Android ID — tap Allow on permission prompt for hardware serial")
-                                "uuid"      -> Pair(ZimRed,      "⚠ Generated ID — grant permission for stable serial")
+//                                ✓ Hardware serial (Build.getSerial)
+                                "serial"    -> Pair(ZimGreen,    "✓ Hardware serial")
+//                                ⚠ Android ID — tap Allow on permission prompt for hardware serial
+                                "androidid" -> Pair(ZimOrange,   "⚠ Android ID")
+//                                ⚠ Generated ID — grant permission for stable serial
+                                "uuid"      -> Pair(ZimRed,      "⚠ Generated ID")
                                 else        -> Pair(ZimTextHint, "Detecting...")
                             }
                             Text(badgeMsg, fontSize = 10.sp, color = badgeColor)
@@ -287,7 +290,8 @@ fun DeviceSettingsDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     OutlinedButton(
-                        onClick  = { viewModel.clearSyncMessage(); viewModel.syncFiscal() },
+                        // fromButton=true: always calls zimparks backend API directly, skips local cache
+                        onClick  = { viewModel.clearSyncMessage(); viewModel.syncFiscal(fromButton = true) },
                         modifier = Modifier.weight(1f).height(44.dp),
                         enabled  = uiState.isFiscalizationEnabled && !uiState.isSyncing,
                         shape    = RoundedCornerShape(8.dp),

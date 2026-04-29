@@ -56,75 +56,100 @@ class FiscalDetailsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
 
-            // STEP 1: phone serial — operator's manual input
-            val phoneSerial = devicePreferences.getPhoneSerial()
+            val phoneSerial   = devicePreferences.getPhoneSerial()
             val certValidTill = devicePreferences.getCertValidTill() ?: ""
+
             if (phoneSerial.isNullOrBlank()) {
                 _uiState.value = FiscalDetailsUiState(
                     isLoading = false,
-                    error     = "This device has not been registered for fiscalization. Please contact your administrator to complete the device setup before logging in."
+                    error     = "This device has not been registered for fiscalization. " +
+                            "Please contact your administrator to complete device setup."
                 )
                 return@launch
             }
 
-            // STEP 2a: FDMS via phone serial → live status + fiscal serial
-            val externalResult = runCatching {
-                api.getLinkedDeviceByPhoneSerial(phoneSerial)
-            }
-
-            if (externalResult.isFailure) {
-                _uiState.value = FiscalDetailsUiState(
-                    isLoading = false,
-                    error     = "Could not reach fiscal server: ${externalResult.exceptionOrNull()?.message}"
-                )
-                return@launch
-            }
-
-            val external     = externalResult.getOrThrow()
-            val fiscalSerial = external.deviceSerialNo
-            val liveStatus   = external.fiscalDayStatus ?: ""
-
-            if (liveStatus.isNotBlank()) devicePreferences.saveFiscalDayStatus(liveStatus)
-
-            // STEP 2b: local backend DB via fiscal serial → station, banks, region
-            val localResult = runCatching { api.getLocalConfig(fiscalSerial) }
-
-            if (localResult.isFailure) {
-                // Partial data from FDMS only
+            // Step 1: local Room DB — instant, no network
+            val cached = localRepo.getByPhoneSerial(phoneSerial)
+            if (cached != null) {
+                val banks = localRepo.parseBanks(cached)
                 _uiState.value = FiscalDetailsUiState(
                     isLoading       = false,
-                    isLinked        = external.linked,
-                    deviceSerial    = external.deviceSerialNo,
-                    deviceId        = external.deviceID,
-                    linkedAt        = external.linkedAt ?: "",
-                    certValidTill   = external.certValidTill ?: certValidTill,
-                    fiscalDayStatus = liveStatus,
-                    error           = "Station details unavailable"
+                    isLinked        = cached.linked,
+                    deviceSerial    = cached.deviceSerialNo,
+                    deviceId        = cached.deviceId,
+                    taxpayerName    = cached.taxpayerName  ?: "",
+                    linkedAt        = cached.linkedAt      ?: "",
+                    certValidTill   = cached.certValidTill ?: certValidTill,
+                    tin             = cached.tin           ?: "",
+                    linkStatus      = cached.linkStatus    ?: "",
+                    stationId       = cached.stationId     ?: "",
+                    stationName     = cached.stationName   ?: "",
+                    cluster         = cached.cluster       ?: "",
+                    region          = cached.regionName    ?: "",
+                    rCluster        = cached.regionCluster ?: "",
+                    banks           = banks,
+                    fiscalDayStatus = cached.fiscalDayStatus ?: ""
                 )
-                return@launch
+                // Still refresh in background for latest status
             }
 
-            val local   = localResult.getOrThrow()
-            val station = local.station
+            // Step 2: backend API — GET /api/fiscalization (list all) → filter by phoneSerial
+            // Always contains station via @ManyToOne join. Works after clear app data.
+            runCatching { api.getAllLocalDevices() }
+                .onSuccess { allDevices ->
+                    val device = allDevices.firstOrNull {
+                        it.phoneSerialNumber?.equals(phoneSerial, ignoreCase = true) == true
+                    }
+                    if (device == null) {
+                        if (cached == null) {
+                            _uiState.value = FiscalDetailsUiState(
+                                isLoading = false,
+                                error     = "Device not registered. Contact admin to register this device."
+                            )
+                        } else {
+                            // Cached data is already shown — just clear loading
+                            _uiState.value = _uiState.value.copy(isLoading = false)
+                        }
+                        return@onSuccess
+                    }
 
-            _uiState.value = FiscalDetailsUiState(
-                isLoading       = false,
-                isLinked        = external.linked,
-                deviceSerial    = external.deviceSerialNo,
-                deviceId        = external.deviceID,          // from FDMS (live)
-                taxpayerName    = local.taxpayerName  ?: "",  // from local DB
-                linkedAt        = external.linkedAt   ?: local.linkedAt ?: local.createdAt ?: "",
-                tin             = local.tin           ?: "",
-                linkStatus      = local.linkStatus    ?: "",
-                stationId       = station?.id         ?: "",  // from local DB
-                stationName     = station?.name       ?: "",
-                cluster         = station?.cluster    ?: "",
-                region          = station?.region?.name    ?: "",
-                rCluster        = station?.region?.cluster ?: "",
-                banks           = station?.banks      ?: emptyList(),
-                certValidTill   = external.certValidTill ?: certValidTill,
-                fiscalDayStatus = liveStatus                  // from FDMS (live)
-            )
+                    // Save to Room DB for offline use
+                    localRepo.saveFromLocalConfig(device)
+                    val banks   = device.station?.banks ?: emptyList()
+                    val station = device.station
+                    val liveStatus = device.fiscalDayStatus ?: ""
+                    if (liveStatus.isNotBlank()) devicePreferences.saveFiscalDayStatus(liveStatus)
+
+                    _uiState.value = FiscalDetailsUiState(
+                        isLoading       = false,
+                        isLinked        = device.linked,
+                        deviceSerial    = device.deviceSerialNo,
+                        deviceId        = device.deviceId,
+                        taxpayerName    = device.taxpayerName  ?: "",
+                        linkedAt        = device.linkedAt ?: device.createdAt ?: "",
+                        certValidTill   = device.certValidTill ?: certValidTill,
+                        tin             = device.tin           ?: "",
+                        linkStatus      = device.linkStatus    ?: "",
+                        stationId       = station?.id          ?: "",
+                        stationName     = station?.name        ?: "",
+                        cluster         = station?.cluster     ?: "",
+                        region          = station?.region?.name    ?: "",
+                        rCluster        = station?.region?.cluster ?: "",
+                        banks           = banks,
+                        fiscalDayStatus = liveStatus
+                    )
+                }
+                .onFailure { e ->
+                    android.util.Log.w("FiscalDetails", "API fetch failed: ${e.message}")
+                    if (cached == null) {
+                        _uiState.value = FiscalDetailsUiState(
+                            isLoading = false,
+                            error     = "Could not load device details. Check your connection."
+                        )
+                    } else {
+                        _uiState.value = _uiState.value.copy(isLoading = false)
+                    }
+                }
         }
     }
 }

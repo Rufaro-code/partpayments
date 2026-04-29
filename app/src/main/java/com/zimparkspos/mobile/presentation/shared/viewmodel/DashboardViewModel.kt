@@ -14,6 +14,7 @@ import com.zimparkspos.mobile.core.printer.ReceiptPayment
 import com.zimparkspos.mobile.core.printer.TransactionReceiptData
 import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
 import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
+import com.zimparkspos.mobile.data.repository.CurrencyRepository
 import com.zimparkspos.mobile.data.repository.DashboardRepository
 import com.zimparkspos.mobile.data.repository.CashupRepository
 import com.zimparkspos.mobile.data.repository.ShiftRepository
@@ -64,7 +65,9 @@ data class DashboardUiState(
     val cashupStatus: String?           = null,
     val cashupShiftId: String           = "",
     val cashupWaiverNotes: String       = "",
-    val pendingCashupCount: Int         = 0
+    val pendingCashupCount: Int         = 0,
+    val zwgToUsdRate: Double            = 0.0,  // ZWG→USD rate; 0 = not loaded yet
+    val zarToUsdRate: Double            = 0.0   // ZAR→USD rate; 0 = not loaded yet
 )
 
 @HiltViewModel
@@ -80,7 +83,8 @@ class DashboardViewModel @Inject constructor(
     private val localRepo: FiscalDeviceLocalRepository,
     private val deviceMonitor: DeviceMonitorManager,
     private val printerManager: PrinterManager,
-    private val cashupRepository: CashupRepository
+    private val cashupRepository: CashupRepository,
+    private val currencyRepository: CurrencyRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
@@ -89,13 +93,14 @@ class DashboardViewModel @Inject constructor(
     private var pollingJob: Job? = null
 
     init {
-        printerManager.init()  // init printer hardware once on login
-        refreshPrinterStatus()  // update status after init
+        printerManager.init()
+        refreshPrinterStatus()
         loadUserInfo()
         startPolling()
         observeDevicePrefs()
         resolveFiscalDevice()
         deviceMonitor.start()
+        fetchZwgRate()
     }
 
     private fun loadUserInfo() {
@@ -153,63 +158,70 @@ class DashboardViewModel @Inject constructor(
      */
     private fun resolveFiscalDevice() {
         viewModelScope.launch(Dispatchers.IO) {
-            // STEP 1 — always returns non-blank (UUID auto-generated if needed)
             val phoneSerial = devicePreferences.getPhoneSerial()
             android.util.Log.d("FiscalResolve", "Resolving fiscal device for phone: $phoneSerial")
 
-            // STEP 2
-            runCatching { fiscalizationApi.getLinkedDeviceByPhoneSerial(phoneSerial) }
-                .onSuccess { device ->
-                    android.util.Log.d("FiscalResolve", "Got device: ${device.deviceID} serial=${device.deviceSerialNo}")
-                    // STEP 3 — preserve existing station data, only update FDMS fields
+            // Step 1: Local Room DB — instant, no network
+            val cached = localRepo.getByPhoneSerial(phoneSerial)
+            if (cached != null) {
+                devicePreferences.saveLinkedDevice(
+                    deviceSerial  = cached.deviceSerialNo,
+                    deviceId      = cached.deviceId,
+                    stationId     = cached.stationId   ?: "",
+                    stationName   = cached.stationName ?: "",
+                    certValidTill = cached.certValidTill ?: "",
+                    registeredAt  = cached.linkedAt     ?: ""
+                )
+                cached.fiscalDayStatus?.let { devicePreferences.saveFiscalDayStatus(it) }
+                _uiState.value = _uiState.value.copy(
+                    deviceId       = cached.deviceId,
+                    deviceSerial   = cached.deviceSerialNo,
+                    isFiscalLinked = cached.linked,
+                    fiscalStatus   = cached.fiscalDayStatus ?: ""
+                )
+                android.util.Log.d("FiscalResolve", "Loaded from local DB: ${cached.deviceSerialNo}")
+                // Still refresh from backend in background to keep station/status fresh
+            }
+
+            // Step 2: Backend API — GET /api/fiscalization (list all) → filter by phoneSerial
+            // Works after clear app data. Response includes @ManyToOne Station with id + name.
+            runCatching { fiscalizationApi.getAllLocalDevices() }
+                .onSuccess { allDevices ->
+                    val device = allDevices.firstOrNull {
+                        it.phoneSerialNumber?.equals(phoneSerial, ignoreCase = true) == true
+                    }
+                    if (device == null) {
+                        android.util.Log.w("FiscalResolve", "Device not found in backend for phone: $phoneSerial")
+                        return@onSuccess
+                    }
+                    android.util.Log.d("FiscalResolve", "Got device from backend: ${device.deviceSerialNo}")
+
+                    val sId   = device.station?.id   ?: devicePreferences.getStationId() ?: ""
+                    val sName = device.station?.name ?: ""   // station name only from backend response
+
                     devicePreferences.saveLinkedDevice(
                         deviceSerial  = device.deviceSerialNo,
-                        deviceId      = device.deviceID,
-                        stationId     = devicePreferences.getStationId()   ?: "",
-                        stationName   = devicePreferences.getStationName() ?: "",
+                        deviceId      = device.deviceId,
+                        stationId     = sId,
+                        stationName   = sName,
                         certValidTill = device.certValidTill ?: "",
-                        registeredAt  = device.linkedAt     ?: ""
+                        registeredAt  = device.linkedAt ?: device.createdAt ?: ""
                     )
                     val liveStatus = device.fiscalDayStatus ?: ""
                     if (liveStatus.isNotBlank()) devicePreferences.saveFiscalDayStatus(liveStatus)
 
-                    // STEP 4 — save FDMS data to Room DB
-                    localRepo.saveFromExternal(device)
-
-                    // STEP 5 — fetch station/banks from backend and merge
-                    val fiscalSerial = device.deviceSerialNo
-                    if (fiscalSerial.isNotBlank()) {
-                        runCatching { fiscalizationApi.getLocalConfig(fiscalSerial) }
-                            .onSuccess { local ->
-                                // Update station in DataStore from local config
-                                devicePreferences.saveLinkedDevice(
-                                    deviceSerial  = device.deviceSerialNo,
-                                    deviceId      = device.deviceID,
-                                    stationId     = local.station?.id   ?: devicePreferences.getStationId()   ?: "",
-                                    stationName   = local.station?.name ?: devicePreferences.getStationName() ?: "",
-                                    certValidTill = device.certValidTill ?: "",
-                                    registeredAt  = device.linkedAt     ?: ""
-                                )
-                                localRepo.saveFromLocalConfig(local, device.fiscalDayStatus)
-                            }
-                    }
+                    localRepo.saveFromLocalConfig(device)
 
                     _uiState.value = _uiState.value.copy(
-                        deviceId       = device.deviceID,
+                        deviceId       = device.deviceId,
                         deviceSerial   = device.deviceSerialNo,
                         isFiscalLinked = device.linked,
                         fiscalStatus   = liveStatus
                     )
                 }
                 .onFailure { err ->
-                    android.util.Log.e("FiscalResolve", "Failed to resolve fiscal device: ${err.message}")
-                    // FDMS unreachable — fall back to cached local config
-                    android.util.Log.w("FiscalResolve", "Falling back to cached serial: ${devicePreferences.getDeviceSerial()}")
-                    val cachedSerial = devicePreferences.getDeviceSerial()
-                    if (!cachedSerial.isNullOrBlank()) {
-                        runCatching { fiscalizationApi.getLocalConfig(cachedSerial) }
-                            .onSuccess { local -> localRepo.saveFromLocalConfig(local) }
-                    }
+                    android.util.Log.w("FiscalResolve", "Backend fetch failed: ${err.message}")
+                    // Cached data (Step 1) is already applied — UI stays usable offline
                 }
         }
     }
@@ -485,6 +497,22 @@ class DashboardViewModel @Inject constructor(
 
     fun clearPrintMessage() {
         _uiState.value = _uiState.value.copy(printMessage = null)
+    }
+
+    private fun fetchZwgRate() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            when (val result = currencyRepository.getCurrencies()) {
+                is ApiResult.Success -> {
+                    val zwg = result.data.find { it.code.equals("ZWG", ignoreCase = true) }
+                    val zar = result.data.find { it.code.equals("ZAR", ignoreCase = true) }
+                    _uiState.value = _uiState.value.copy(
+                        zwgToUsdRate = if (zwg != null && zwg.exchangeRate > 0) zwg.exchangeRate else _uiState.value.zwgToUsdRate,
+                        zarToUsdRate = if (zar != null && zar.exchangeRate > 0) zar.exchangeRate else _uiState.value.zarToUsdRate
+                    )
+                }
+                else -> { /* rates stay at previous value or 0.0 */ }
+            }
+        }
     }
 
     fun refreshPrinterStatus() {

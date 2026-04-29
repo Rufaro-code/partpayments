@@ -111,16 +111,29 @@ fun ShiftManagementScreen(
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(uiState.activeShifts) { shift ->
                             ActiveShiftCard(
-                                navController = navController,
-                                shift = shift,
-                                onCloseShift = {
-                                    navController.navigate(
-                                        NavRoutes.closeShift(shift.operator)
-                                    )
-                                }
+                                navController    = navController,
+                                shift            = shift,
+                                isClosing        = uiState.closingUsername == shift.operator,
+                                onCloseShift     = { viewModel.closeShift(shift.operator) }
                             )
                         }
                     }
+                }
+            }
+
+            uiState.successMessage?.let { msg ->
+                LaunchedEffect(msg) { kotlinx.coroutines.delay(3000); viewModel.clearMessages() }
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = "✓ $msg",
+                        modifier = Modifier.padding(12.dp),
+                        color = ZimGreen,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp
+                    )
                 }
             }
 
@@ -168,8 +181,9 @@ fun ShiftSummaryChip(label: String, count: Int, color: Color, modifier: Modifier
 @Composable
 fun ActiveShiftCard(
     navController: NavController,
-    shift: ShiftResponse,
-    onCloseShift: () -> Unit
+    shift        : ShiftResponse,
+    isClosing    : Boolean = false,
+    onCloseShift : () -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -219,16 +233,25 @@ fun ActiveShiftCard(
             }
 
             Button(
-                onClick = onCloseShift,
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ZimRed)
+                onClick  = onCloseShift,
+                enabled  = !isClosing,
+                shape    = RoundedCornerShape(8.dp),
+                colors   = ButtonDefaults.buttonColors(containerColor = ZimRed)
             ) {
-                Text(
-                    text = "Close",
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                if (isClosing) {
+                    CircularProgressIndicator(
+                        color    = Color.White,
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(
+                        text       = "Close Shift",
+                        color      = Color.White,
+                        fontSize   = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }

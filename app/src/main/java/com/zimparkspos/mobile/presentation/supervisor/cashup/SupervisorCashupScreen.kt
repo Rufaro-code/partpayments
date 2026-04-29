@@ -225,7 +225,9 @@ private fun ReviewDialog(
     onDismiss: () -> Unit
 ) {
     val shift     = uiState.selectedItem ?: return
-    val hasShorts = viewModel.hasShortfalls
+    val hasShortfalls = viewModel.hasShortfalls
+    val hasOverages   = viewModel.hasOverages
+    val hasVariances  = viewModel.hasVariances
 
     Dialog(onDismissRequest = { if (!uiState.isSubmitting) onDismiss() }) {
         Card(modifier = Modifier.fillMaxWidth().wrapContentHeight(),
@@ -251,24 +253,30 @@ private fun ReviewDialog(
                             fontWeight = FontWeight.Bold, color = Color.White)
                         Card(shape = RoundedCornerShape(8.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = if (hasShorts)
-                                    Color.White.copy(alpha = 0.15f)
-                                else ZimGreen.copy(alpha = 0.3f))) {
+                                containerColor = when {
+                                    hasShortfalls -> Color(0xFFB71C1C).copy(alpha = 0.5f)
+                                    hasOverages   -> Color(0xFFE65100).copy(alpha = 0.4f)
+                                    else          -> ZimGreen.copy(alpha = 0.3f)
+                                })) {
                             Row(modifier = Modifier.padding(
                                 horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Icon(
-                                    if (hasShorts) Icons.Default.Warning
+                                    if (hasVariances) Icons.Default.Warning
                                     else Icons.Default.CheckCircle,
                                     null,
                                     tint = Color.White,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    if (hasShorts)
-                                        "Shortfalls detected — edit declared or waive"
-                                    else "No shortfalls — ready to approve",
+                                    when {
+                                        hasShortfalls && hasOverages ->
+                                            "Shortfalls & overages — edit declared or use Waive"
+                                        hasShortfalls -> "Shortfalls detected — edit declared or use Waive"
+                                        hasOverages   -> "Overages detected — edit declared or use Waive"
+                                        else          -> "No variances — ready to approve"
+                                    },
                                     fontSize = 12.sp, color = Color.White
                                 )
                             }
@@ -415,7 +423,7 @@ private fun ReviewDialog(
                                 tint = ZimGreen, modifier = Modifier.size(16.dp))
                             Text(
                                 "Supervisor Notes" +
-                                        if (hasShorts) " (required for Waive)" else " (optional)",
+                                        if (hasVariances) " (required for Waive)" else " (optional)",
                                 fontSize = 13.sp, fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -458,7 +466,7 @@ private fun ReviewDialog(
                         Button(
                             onClick = { viewModel.approve() },
                             modifier = Modifier.weight(1.5f).height(48.dp),
-                            enabled = !hasShorts && !uiState.isSubmitting,
+                            enabled = !hasVariances && !uiState.isSubmitting,
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = ZimGreen,
@@ -478,9 +486,11 @@ private fun ReviewDialog(
                         Button(
                             onClick = { viewModel.waive() },
                             modifier = Modifier.weight(1f).height(48.dp),
-                            enabled = !uiState.isSubmitting,
+                            enabled = hasVariances && !uiState.isSubmitting,
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ZimOrange)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ZimOrange,
+                                disabledContainerColor = ZimTextSecondary.copy(alpha = 0.25f))
                         ) {
                             Icon(Icons.Default.Warning, null, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
@@ -489,14 +499,26 @@ private fun ReviewDialog(
                         }
                     }
 
-                    if (hasShorts) {
-                        Text(
-                            "Approve is disabled while shortfalls remain. " +
-                                    "Edit declared amounts above or use Waive.",
+                    when {
+                        hasShortfalls && hasOverages -> Text(
+                            "Mixed variances detected. Correct declared amounts to match actual, then Approve. Use Waive to accept the discrepancy with notes.",
                             fontSize = 11.sp, color = ZimTextSecondary,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth()
                         )
+                        hasShortfalls -> Text(
+                            "Shortfalls remain. Correct declared amounts to match actual, then Approve — or use Waive to accept the shortfall with notes.",
+                            fontSize = 11.sp, color = ZimTextSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        hasOverages -> Text(
+                            "Overages detected. Correct declared amounts or use Waive to accept with notes.",
+                            fontSize = 11.sp, color = ZimTextSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        else -> {}
                     }
                     Spacer(Modifier.height(4.dp))
                 }

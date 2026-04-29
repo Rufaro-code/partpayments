@@ -13,7 +13,6 @@ import com.zimparkspos.mobile.core.utils.ApiResult
 import com.zimparkspos.mobile.data.remote.dto.*
 import com.zimparkspos.mobile.data.remote.dto.QuotationDto
 import com.zimparkspos.mobile.data.repository.*
-import com.zimparkspos.mobile.data.repository.BankRepository
 import com.zimparkspos.mobile.domain.model.CartItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,7 +89,7 @@ data class CreateTransactionUiState(
 
     // Quotations
     val isFromQuotation: Boolean = false,  // locks cart editing when loaded from quotation
-    val quotationRef: String? = null,      // ref of the source quotation, if any
+    val quotationRef: String? = null,         // set when loaded from a quotation
     val quotations: List<QuotationDto> = emptyList(),
     val filteredQuotations: List<QuotationDto> = emptyList(),
     val quotationSearch: String = "",
@@ -117,7 +116,6 @@ class CreateTransactionViewModel @Inject constructor(
     private val vatRepository: VatRepository,
     private val transactionRepository: TransactionRepository,
     private val currencyRepository: CurrencyRepository,
-    private val bankRepository: BankRepository,
     private val sessionManager: SessionManager,
     private val quotationRepository: QuotationRepository,
     private val printerManager: PrinterManager,
@@ -363,50 +361,22 @@ class CreateTransactionViewModel @Inject constructor(
 
     private fun loadCurrencies() {
         viewModelScope.launch {
-            val stationId = sessionManager.getStationId() ?: ""
-
-            // Fetch currencies and live station banks concurrently
-            val currencyResult = currencyRepository.getCurrencies()
-            val banksResult = if (stationId.isNotBlank()) {
-                bankRepository.getStationBanks(stationId)
-            } else null
-
-            val freshBanks = when (banksResult) {
-                is ApiResult.Success -> {
-                    // Keep session cache in sync
-                    sessionManager.saveStationBanks(banksResult.data)
-                    banksResult.data
-                }
-                else -> sessionManager.getStationBanks()  // fallback to cached
-            }
-
-            if (currencyResult is ApiResult.Success) {
-                _uiState.value = _uiState.value.copy(
-                    currencies = currencyResult.data,
-                    stationBanks = freshBanks
+            val stationBanks = sessionManager.getStationBanks()
+            when (val result = currencyRepository.getCurrencies()) {
+                is ApiResult.Success -> _uiState.value = _uiState.value.copy(
+                    currencies = result.data,
+                    stationBanks = stationBanks
                 )
-            } else {
-                // Still update banks even if currencies failed
-                _uiState.value = _uiState.value.copy(stationBanks = freshBanks)
+                else -> {}
             }
         }
     }
 
     fun refreshBanks() {
         viewModelScope.launch {
-            val stationId = sessionManager.getStationId() ?: return@launch
-            when (val result = bankRepository.getStationBanks(stationId)) {
-                is ApiResult.Success -> {
-                    sessionManager.saveStationBanks(result.data)  // keep cache in sync
-                    _uiState.value = _uiState.value.copy(stationBanks = result.data)
-                }
-                else -> {
-                    // Fallback to session cache if API call fails
-                    val cached = sessionManager.getStationBanks()
-                    if (cached.isNotEmpty()) {
-                        _uiState.value = _uiState.value.copy(stationBanks = cached)
-                    }
-                }
+            val stationBanks = sessionManager.getStationBanks()
+            if (stationBanks.isNotEmpty()) {
+                _uiState.value = _uiState.value.copy(stationBanks = stationBanks)
             }
         }
     }
@@ -421,7 +391,12 @@ class CreateTransactionViewModel @Inject constructor(
     }
 
     fun onPaymentTypeChange(type: String) {
-        _uiState.value = _uiState.value.copy(currentPaymentType = type)
+        // Clear bank selection when switching to a type that doesn't need one
+        val requiresBank = type in listOf("CARD", "BANK_TRANSFER")
+        _uiState.value = _uiState.value.copy(
+            currentPaymentType = type,
+            currentStationBank = if (requiresBank) _uiState.value.currentStationBank else ""
+        )
     }
 
     fun onPaymentAmountChange(amount: String) {
@@ -544,7 +519,10 @@ class CreateTransactionViewModel @Inject constructor(
                 qrContent     = qrContent,
                 fiscalCode    = com.zimparkspos.mobile.BuildConfig.FISCAL_CODE,
                 fiscalDeviceId= txn.virtualDeviceId ?: "",
-                fiscalDayNo   = txn.shiftId,
+                // Use receipt.fiscalDay from FDMS (cumulative day counter, not shift ID)
+                // Falls back to ZIMRA invoice number if fiscalDay is not yet available
+                fiscalDayNo   = txn.receipt?.fiscalDay?.takeIf { it.isNotBlank() } 
+                    ?: com.zimparkspos.mobile.BuildConfig.ZIMRA_INVOICE_NO,
                 zimraInvoiceNo= com.zimparkspos.mobile.BuildConfig.ZIMRA_INVOICE_NO,
                 isFiscalized  = txn.receipt != null,
                 payments      = txn.breakdown.map { b ->
@@ -584,12 +562,18 @@ class CreateTransactionViewModel @Inject constructor(
             var lastResult: PrintResult = PrintResult.NotAvailable
             entryItems.forEachIndexed { idx, item ->
                 repeat(item.quantity) { i ->
+                    // Generate ZIMRA verify QR content — same as main receipt
+                    val entryQr = if (txn.receipt != null)
+                        "https://fdms.zimra.co.zw/verify/${txn.receipt.receiptNumber}" else ""
                     val ticket = EntryTicketData(
-                        ticketNo   = "${txn.ref}-E${idx + 1}-${i + 1}",
-                        parkName   = txn.station.name,
-                        date       = txn.txDate,
-                        entryType  = item.descr,
-                        vehiclePlate = txn.vehicle?.plate
+                        ticketNo     = "${txn.ref}-E${idx + 1}-${i + 1}",
+                        parkName     = txn.station.name,
+                        date         = txn.txDate,
+                        entryType    = item.descr,
+                        vehiclePlate = txn.vehicle?.plate,
+                        txRef        = txn.ref,                              // Transaction ref for entry tracking
+                        receiptNo    = txn.receipt?.receiptNumber ?: "",   // FDMS receipt number
+                        qrContent    = entryQr                               // ZIMRA verify URL QR code
                     )
                     lastResult = printerManager.printEntryTicket(ticket)
                 }
@@ -657,6 +641,7 @@ class CreateTransactionViewModel @Inject constructor(
             _uiState.value = state.copy(isLoading = true, errorMessage = null)
 
             val stationId       = sessionManager.getStationId() ?: ""
+            val stationName     = devicePreferences.getStationName() ?: stationId
             val fullName        = sessionManager.getFullName() ?: ""
             val shiftId         = sessionManager.getShiftId() ?: ""
             val phoneSerial  = devicePreferences.getPhoneSerial()
@@ -690,13 +675,13 @@ class CreateTransactionViewModel @Inject constructor(
                 customerName = state.selectedCustomer?.name,
                 customerId   = state.selectedCustomer?.id,
                 operatorName = fullName,
-                station = TransactionStation(id = stationId, name = stationId, cluster = "HW"),
+                station = TransactionStation(id = stationId, name = stationName, cluster = null),
                 bankCode        = state.paymentLines.firstOrNull { it.bankCode.isNotBlank() }?.bankCode ?: "",
                 vatRate         = vatRateValue,
                 vatAmount       = vatAmount,
                 shiftId         = shiftId,
                 virtualDeviceId = virtualDeviceId ?: "",
-                hasEntry        = state.cartItems.any { it.isEntry },
+                hasEntry        = true,
                 quotationRef    = state.quotationRef,
                 itemsList = state.cartItems.map {
                     TransactionItem(

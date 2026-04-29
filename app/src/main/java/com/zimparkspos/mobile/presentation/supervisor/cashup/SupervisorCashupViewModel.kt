@@ -119,8 +119,9 @@ class SupervisorCashupViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(supervisorNotes = value)
     }
 
-    // ── Shortfall check (live — recalculates as supervisor edits declared) ────
+    // ── Variance check (live — recalculates as supervisor edits declared) ──────
 
+    /** True if any row has declared LESS than actual (shortfall). */
     val hasShortfalls: Boolean
         get() = _uiState.value.reviewRows.any { row ->
             val key      = "${row.type}|${row.currency}"
@@ -129,14 +130,30 @@ class SupervisorCashupViewModel @Inject constructor(
             row.actual - declared > 0.01
         }
 
+    /** True if any row has declared MORE than actual (overage). */
+    val hasOverages: Boolean
+        get() = _uiState.value.reviewRows.any { row ->
+            val key      = "${row.type}|${row.currency}"
+            val declared = _uiState.value.editedDeclared[key]
+                ?.replace(",", ".")?.toDoubleOrNull() ?: row.submitted
+            declared - row.actual > 0.01
+        }
+
+    /** True if there is ANY discrepancy — either short or over. */
+    val hasVariances: Boolean get() = hasShortfalls || hasOverages
+
     // ── APPROVE ───────────────────────────────────────────────────────────────
     // Only enabled when no shortfalls remain (either no discrepancy or supervisor
     // has edited declared amounts to match actual — i.e. "waiving" the shortfall)
 
     fun approve() {
-        if (hasShortfalls) {
-            _uiState.value = _uiState.value.copy(
-                errorMessage = "Edit declared amounts to match actual before approving.")
+        if (hasVariances) {
+            val msg = when {
+                hasShortfalls && hasOverages -> "Declared amounts don't match actual — fix shortfalls and overages before approving."
+                hasShortfalls -> "Shortfalls detected — correct declared amounts or use Waive."
+                else          -> "Overages detected — correct declared amounts or use Waive."
+            }
+            _uiState.value = _uiState.value.copy(errorMessage = msg)
             return
         }
         submitReview("APPROVED")

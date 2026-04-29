@@ -198,24 +198,29 @@ class DeviceSettingsViewModel @Inject constructor(
                         return@launch
                     }
 
-                    val sId   = device.station?.id   ?: ""
-                    val sName = device.station?.name ?: ""
+                    // Step 3: Fetch full local config to ensure complete station + banks data
+                    val fullConfig = runCatching {
+                        fiscalizationApi.getLocalConfig(device.deviceSerialNo)
+                    }.getOrNull() ?: device
 
-                    localRepo.saveFromLocalConfig(device)
+                    val sId   = fullConfig.station?.id   ?: ""
+                    val sName = fullConfig.station?.name ?: ""
+
+                    localRepo.saveFromLocalConfig(fullConfig)
 
                     applyFromDb(
-                        serial        = device.deviceSerialNo,
-                        deviceId      = device.deviceId,   // FiscalDeviceResponse uses deviceId
+                        serial        = fullConfig.deviceSerialNo,
+                        deviceId      = fullConfig.deviceId,
                         stationId     = sId,
                         stationName   = sName,
-                        certValidTill = device.certValidTill ?: "",
-                        registeredAt  = device.linkedAt ?: device.createdAt ?: "",
-                        fiscalStatus  = device.fiscalDayStatus
+                        certValidTill = fullConfig.certValidTill ?: "",
+                        registeredAt  = fullConfig.linkedAt ?: fullConfig.createdAt ?: "",
+                        fiscalStatus  = fullConfig.fiscalDayStatus
                     )
 
                     _uiState.value = _uiState.value.copy(
                         isSyncing   = false,
-                        syncMessage = "✓ Synced: ${device.deviceSerialNo}" +
+                        syncMessage = "✓ Synced: ${fullConfig.deviceSerialNo}" +
                                 if (sName.isNotBlank()) " · $sName" else ""
                     )
                 }

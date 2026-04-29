@@ -179,38 +179,44 @@ class DeviceSettingsViewModel @Inject constructor(
                 }
             }
 
-            // ── Step 2: GET /api/fiscalization/external/device/{phoneSerial} ──
-            // PUBLIC endpoint — no JWT needed. Works from login screen before auth.
-            // Backend updated to include Station in the response.
-            // No custom endpoint needed — uses the existing external device endpoint.
-            runCatching { fiscalizationApi.getDeviceByPhoneSerial(phoneSerial) }
-                .onSuccess { device ->
+            // ── Step 2: GET /api/fiscalization — authenticated list ────────
+            // Filters by phoneSerialNumber to find this device.
+            // Uses FiscalDeviceResponse which has correct deviceId field name
+            // and full station data from the zimparks_pos DB.
+            // Requires JWT — sync from Device Settings after logging in.
+            runCatching { fiscalizationApi.getAllLocalDevices() }
+                .onSuccess { allDevices ->
+                    val device = allDevices.firstOrNull {
+                        it.phoneSerialNumber?.equals(phoneSerial, ignoreCase = true) == true
+                    }
+
+                    if (device == null) {
+                        _uiState.value = _uiState.value.copy(
+                            isSyncing   = false,
+                            syncMessage = "Device not registered. Ask admin to register phone serial: $phoneSerial"
+                        )
+                        return@launch
+                    }
+
                     val sId   = device.station?.id   ?: ""
                     val sName = device.station?.name ?: ""
 
-                    // Save to Room DB for offline use
-                    localRepo.saveFromExternal(device)
-                    if (sId.isNotBlank()) {
-                        // Enrich Room DB with station if available
-                        runCatching { fiscalizationApi.getLocalConfig(device.deviceSerialNo) }
-                            .onSuccess { localRepo.saveFromLocalConfig(it) }
-                    }
+                    localRepo.saveFromLocalConfig(device)
 
                     applyFromDb(
                         serial        = device.deviceSerialNo,
-                        deviceId      = device.deviceID,
+                        deviceId      = device.deviceId,   // FiscalDeviceResponse uses deviceId
                         stationId     = sId,
                         stationName   = sName,
                         certValidTill = device.certValidTill ?: "",
-                        registeredAt  = device.linkedAt     ?: "",
+                        registeredAt  = device.linkedAt ?: device.createdAt ?: "",
                         fiscalStatus  = device.fiscalDayStatus
                     )
 
                     _uiState.value = _uiState.value.copy(
                         isSyncing   = false,
                         syncMessage = "✓ Synced: ${device.deviceSerialNo}" +
-                                if (sName.isNotBlank()) " · $sName"
-                                else " · tap Register Device to assign station"
+                                if (sName.isNotBlank()) " · $sName" else ""
                     )
                 }
                 .onFailure { e ->
@@ -218,8 +224,8 @@ class DeviceSettingsViewModel @Inject constructor(
                     _uiState.value = _uiState.value.copy(
                         isSyncing   = false,
                         syncMessage = when {
-                            msg.contains("404") || msg.contains("not found", ignoreCase = true) ->
-                                "Device not registered. Contact Admin : $phoneSerial"
+                            msg.contains("401") || msg.contains("403") ->
+                                "Log in first, then open Device Settings and tap Sync."
                             msg.contains("timeout", ignoreCase = true) ||
                                     msg.contains("connect", ignoreCase = true) ||
                                     msg.contains("Unable to resolve", ignoreCase = true) ->
@@ -232,21 +238,12 @@ class DeviceSettingsViewModel @Inject constructor(
     }
 
     // ── ensureStationLinked ───────────────────────────────────────────────────
-    //
-    // If the device record has no station (admin registered device but didn't
-    // set station), try to auto-link using the current session station.
-    // This calls PUT /api/fiscalization/config/{serial} which updates the backend DB.
 
     private suspend fun ensureStationLinked(config: FiscalDeviceResponse): FiscalDeviceResponse {
         if (config.station != null) return config
-
-        // SessionManager only has getStationId(), not getStationName().
-        // Station name comes from devicePreferences if previously stored.
         val stationId = sessionManager.getStationId()?.takeIf { it.isNotBlank() }
             ?: devicePreferences.getStationId()?.takeIf { it.isNotBlank() }
-
         if (stationId.isNullOrBlank()) return config
-
         return runCatching {
             fiscalizationApi.updateLocalConfig(
                 config.deviceSerialNo,
@@ -287,14 +284,12 @@ class DeviceSettingsViewModel @Inject constructor(
             )
         }
     }
-//           syncMessage = if (type == "serial") "✓ Hardware serial detected" else null
 
     // ── Save ──────────────────────────────────────────────────────────────────
 
     fun save() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSaving = true)
-            // Retrofit requires baseUrl to end with / — enforce it here on save
             val backendUrl = _uiState.value.backendUrl.trimEnd('/') + "/"
             val fiscalUrl  = _uiState.value.fiscalUrl.trimEnd('/') + "/"
             devicePreferences.saveUrls(backendUrl, fiscalUrl)

@@ -637,12 +637,23 @@ class CreateTransactionViewModel @Inject constructor(
             val stationName     = devicePreferences.getStationName() ?: stationId
             val fullName        = sessionManager.getFullName() ?: ""
             val shiftId         = sessionManager.getShiftId() ?: ""
-            val phoneSerial     = devicePreferences.getPhoneSerial()
-            val fiscalDevice    = localRepo.getByPhoneSerial(phoneSerial)
-            val deviceIdLong    = fiscalDevice?.deviceId ?: devicePreferences.getDeviceId()
-            val virtualDeviceId = if ((deviceIdLong ?: 0L) > 0L) deviceIdLong.toString() else null
+            // virtualDeviceId = the fiscal device ID stored after sync.
+            // Primary source: DataStore KEY_DEVICE_ID (set by applyFromDb after every sync).
+            // Fallback: Room DB by phone serial.
+            val deviceIdFromPrefs = devicePreferences.getDeviceId()
+            val virtualDeviceId = when {
+                (deviceIdFromPrefs ?: 0L) > 0L -> deviceIdFromPrefs.toString()
+                else -> {
+                    val phoneSerial  = devicePreferences.getPhoneSerial()
+                    val fiscalDevice = localRepo.getByPhoneSerial(phoneSerial)
+                        ?: localRepo.getBySerialNo(devicePreferences.getDeviceSerial() ?: "")
+                    if ((fiscalDevice?.deviceId ?: 0L) > 0L)
+                        fiscalDevice!!.deviceId.toString()
+                    else null
+                }
+            }
 
-            // Block submission if fiscal device not registered — backend requires virtualDeviceId
+            // Block if fiscal device still not found
             if (virtualDeviceId == null && devicePreferences.isFiscalizationEnabled()) {
                 _uiState.value = _uiState.value.copy(
                     isLoading    = false,

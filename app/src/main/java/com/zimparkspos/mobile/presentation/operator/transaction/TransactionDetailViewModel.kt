@@ -199,6 +199,53 @@ class TransactionDetailViewModel @Inject constructor(
         }
     }
 
+    fun reprintEntryTickets() {
+        val txn     = _uiState.value.transaction ?: return
+        val tickets = _uiState.value.entryTickets
+        if (tickets.isEmpty()) {
+            _uiState.value = _uiState.value.copy(errorMessage = "No entry tickets found.")
+            return
+        }
+        if (_uiState.value.isLoading) return
+
+        viewModelScope.launch(Dispatchers.IO) {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            printerManager.init()
+
+            val formattedDate = try {
+                java.time.LocalDate.parse(txn.txDate)
+                    .format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy"))
+            } catch (_: Exception) { txn.txDate }
+
+            val qrContent = txn.receipt?.fiscalQrUrl?.takeIf { it.isNotBlank() }
+                ?: if (txn.receipt != null)
+                    "https://fdms.zimra.co.zw/verify/${txn.receipt.receiptNumber}" else ""
+
+            var allSuccess = true
+            tickets.forEach { ticket ->
+                val ticketData = com.zimparkspos.mobile.core.printer.EntryTicketData(
+                    ticketNo  = ticket.id.toString(),
+                    parkName  = txn.station.name,
+                    date      = formattedDate,
+                    entryType = ticket.productDescr,
+                    txRef     = txn.ref,
+                    receiptNo = txn.receipt?.receiptNumber ?: "",
+                    qrContent = qrContent
+                )
+                val result = printerManager.printEntryTicket(ticketData)
+                if (result !is com.zimparkspos.mobile.core.printer.PrintResult.Success) allSuccess = false
+            }
+
+            if (allSuccess) {
+                devicePreferences.markEntryTicketsPrinted(txn.ref)
+                _uiState.value = _uiState.value.copy(isLoading = false, isTicketsPrinted = true)
+            } else {
+                _uiState.value = _uiState.value.copy(isLoading = false,
+                    errorMessage = "Some tickets failed to print — try again")
+            }
+        }
+    }
+
     fun clearMessages() {
         _uiState.value = _uiState.value.copy(successMessage = null, errorMessage = null)
     }
@@ -217,8 +264,7 @@ class TransactionDetailViewModel @Inject constructor(
                     .format(java.time.format.DateTimeFormatter.ofPattern("hh:mm a")).lowercase()
             } catch (_: Exception) { txn.txTime }
             val subTotal  = txn.amount - txn.vatAmount
-            val qrContent = if (txn.receipt != null)
-                "https://fdms.zimra.co.zw/verify/${txn.receipt.receiptNumber}" else ""
+            val qrContent = "" // built inline below from fiscalQrUrl
             val receiptData = TransactionReceiptData(
                 ref           = txn.ref,
                 date          = formattedDate,
@@ -239,11 +285,14 @@ class TransactionDetailViewModel @Inject constructor(
                 vatAmount     = String.format("%.2f", txn.vatAmount),
                 shiftId       = txn.shiftId,
                 total         = String.format("%.2f", txn.amount),
-                qrContent     = qrContent,
-                fiscalCode    = try { com.zimparkspos.mobile.BuildConfig.FISCAL_CODE } catch (_: Exception) { "" },
-                fiscalDeviceId= txn.virtualDeviceId ?: "",
-                fiscalDayNo   = txn.shiftId,
-                zimraInvoiceNo= try { com.zimparkspos.mobile.BuildConfig.ZIMRA_INVOICE_NO } catch (_: Exception) { "" },
+                qrContent              = txn.receipt?.fiscalQrUrl?.takeIf { it.isNotBlank() }
+                    ?: if (txn.receipt != null) "https://fdms.zimra.co.zw/verify/${txn.receipt.receiptNumber}" else "",
+                fiscalVerificationCode = txn.receipt?.fiscalVerificationCode ?: "",
+                fiscalDeviceId         = txn.virtualDeviceId ?: "",
+                fiscalDayNo            = txn.receipt?.fiscalDay?.takeIf { it.isNotBlank() } ?: "",
+                fiscalOperationId      = txn.receipt?.fiscalOperationId ?: "",
+                zimraInvoiceNo         = txn.receipt?.fiscalReceiptId?.toString() ?: "",
+                isFiscalized           = txn.receipt?.fiscalStatus == "SUCCESS",
                 payments      = txn.breakdown.map { b ->
                     ReceiptPayment(
                         type = b.type, currency = b.currency,

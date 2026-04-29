@@ -41,7 +41,7 @@ data class CreateTransactionRequest(
     val vatRate: Double,
     val vatAmount: Double,
     val shiftId: String,
-    val virtualDeviceId: String,
+    val virtualDeviceId: String?,
     val hasEntry: Boolean,
     val itemsList: List<TransactionItem>,
     val breakdown: List<TransactionBreakdown>,
@@ -49,10 +49,12 @@ data class CreateTransactionRequest(
     val quotationRef: String? = null
 )
 
+// cluster is optional — omitted from requests to avoid backend Cluster enum coercion error.
+// Backend ignores station in the request anyway (uses user's station from JWT).
 data class TransactionStation(
     val id: String,
     val name: String,
-    val cluster: String? = null   // nullable — backend Cluster is a strict enum, "" causes parse error
+    val cluster: String? = null
 )
 
 data class TransactionItem(
@@ -96,12 +98,14 @@ data class TransactionReceipt(
     val vatRate: Double,
     val vatAmount: Double,
     val shiftId: String,
-    // Populated by the backend after FDMS fiscalization.
-    // Use this as the fiscal day number on printed receipts.
-    val fiscalDay: String? = null,
-    val fiscalReceiptId: Long? = null,
-    val fiscalQrUrl: String? = null,
-    val fiscalStatus: String? = null
+    // FDMS fiscalization fields — all populated after successful fiscalization
+    val fiscalDay: String? = null,              // cumulative fiscal day number e.g. "4"
+    val fiscalReceiptId: Long? = null,          // FDMS receipt ID
+    val fiscalOperationId: String? = null,      // FDMS operation ID e.g. "0HNL5Q5P7ALEC:00000001"
+    val fiscalQrUrl: String? = null,            // ZIMRA verify URL for QR code
+    val fiscalVerificationCode: String? = null, // printed as "Code" on receipt e.g. "9197F74D4AFDD863"
+    val fiscalStatus: String? = null,           // "SUCCESS" | "FAILED" | null
+    val fiscalError: String? = null
 )
 
 data class EntryTransactionResponse(

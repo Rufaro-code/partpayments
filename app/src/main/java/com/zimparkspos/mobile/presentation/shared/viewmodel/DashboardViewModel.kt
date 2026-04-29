@@ -346,11 +346,16 @@ class DashboardViewModel @Inject constructor(
                                 totalTransactions = transactions.count {
                                     it.status == "PAID" || it.status == "VOID_PENDING"
                                 }
+                                // Group by payment type and sum USD amounts only.
+                                // Breakdown entries with same type but different currencies
+                                // (e.g. CASH/USD and CASH/ZWG) are merged into one row.
                                 revenueByPaymentType = transactions
                                     .filter { it.status == "PAID" }
                                     .flatMap { it.breakdown }
-                                    .groupBy { it.type }
-                                    .mapValues { (_, entries) -> entries.sumOf { it.amount } }
+                                    .groupBy { it.type.trim().uppercase() }
+                                    .mapValues { (_, entries) ->
+                                        entries.sumOf { it.amount }  // amount is always USD
+                                    }
                             }
                             else -> {}
                         }

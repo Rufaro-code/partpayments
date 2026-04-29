@@ -36,18 +36,17 @@ interface FiscalizationApiService {
     ): FiscalDeviceResponse
 
     /**
-     * Get full device config by PHONE serial from the zimparks_pos DB.
-     * PUBLIC endpoint (permitAll) — works from login screen before authentication.
-     * Returns: deviceSerialNo, deviceId, certValidTill, linkedAt, fiscalDayStatus,
-     *          AND @ManyToOne Station (id + name) — everything in one call.
+     * Get device by PHONE serial from the external fiscal system.
+     * PUBLIC endpoint — no JWT needed. Works from login screen.
+     * Backend has been updated to include Station in the response.
      *
-     * Backend route: GET /api/fiscalization/config/by-phone/{phoneSerialNumber}
+     * Backend route: GET /api/fiscalization/external/device/{phoneSerial}
      * Auth: none (permitAll in SecurityConfig)
      */
-    @GET("fiscalization/config/by-phone/{phoneSerial}")
-    suspend fun getConfigByPhone(
+    @GET("fiscalization/external/device/{phoneSerial}")
+    suspend fun getDeviceByPhoneSerial(
         @Path("phoneSerial") phoneSerial: String
-    ): FiscalDeviceResponse
+    ): ExternalFiscalDeviceResponse
 
     /**
      * Unlinked fiscal devices available to claim — for the Link Device dropdown.

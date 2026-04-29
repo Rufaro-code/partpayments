@@ -204,10 +204,12 @@ class PrinterManager @Inject constructor(
             lines += L.SmallCenter("https://fdms.zimra.co.zw")
         }
         lines += L.Divider
-        if (d.zimraInvoiceNo.isNotBlank()) lines += L.Row("Zimra Invoice No :", d.zimraInvoiceNo)
-        if (d.fiscalDeviceId.isNotBlank()) lines += L.Row("Device ID :",        d.fiscalDeviceId)
-        if (d.fiscalDayNo.isNotBlank())    lines += L.Row("Fiscal Day :",       d.fiscalDayNo)
-        if (d.fiscalCode.isNotBlank())     lines += L.Row("Code :",             d.fiscalCode)
+        // ── ZIMRA Fiscal block — uniform small font, label-left value-right ──
+        if (d.fiscalDayNo.isNotBlank())            lines += L.Row("Fiscal Day No",          d.fiscalDayNo)
+        if (d.fiscalDeviceId.isNotBlank())         lines += L.Row("Device ID",              d.fiscalDeviceId)
+        if (d.fiscalVerificationCode.isNotBlank()) lines += L.Row("Code",                   d.fiscalVerificationCode)
+        if (d.zimraInvoiceNo.isNotBlank())         lines += L.Row("Invoice No",             d.zimraInvoiceNo)
+        // if (d.fiscalOperationId.isNotBlank())   lines += L.SmallRow("Operation ID",      d.fiscalOperationId)
         lines += L.Divider
         lines += L.SmallCenter("Thank you for visiting Zimbabwe National Parks!")
         lines += L.Spacer
@@ -251,6 +253,8 @@ class PrinterManager @Inject constructor(
                 is L.SmallCenter -> (TXT_SM + GAP).toInt()
                 is L.Row         -> (TXT_MD + GAP).toInt()
                 is L.Bold        -> (TXT_MD + 4 + GAP).toInt()
+                is L.LabelValue  -> (((TXT_SM - 2f) + GAP) * 2 + 4f).toInt()
+                is L.SmallRow    -> (TXT_SM + GAP - 2f).toInt()
                 is L.Item        -> ((TXT_SM + GAP) * 2).toInt()
                 is L.Divider, is L.DashedDivider -> 14
                 is L.Spacer      -> 16
@@ -268,6 +272,25 @@ class PrinterManager @Inject constructor(
                 is L.SmallCenter -> { paint.textSize = TXT_SM; paint.typeface = Typeface.DEFAULT; paint.color = Color.BLACK; paint.textAlign = Paint.Align.CENTER; y += TXT_SM; canvas.drawText(l.text, PRINT_W / 2f, y, paint); y += GAP }
                 is L.Row  -> { paint.textSize = TXT_MD; paint.typeface = Typeface.DEFAULT; paint.color = Color.BLACK; y += TXT_MD; paint.textAlign = Paint.Align.LEFT; canvas.drawText(l.label, 8f, y, paint); paint.textAlign = Paint.Align.RIGHT; canvas.drawText(l.value, PRINT_W - 8f, y, paint); y += GAP }
                 is L.Bold -> { paint.textSize = TXT_MD + 2f; paint.typeface = Typeface.DEFAULT_BOLD; paint.color = Color.BLACK; y += TXT_MD + 2f; paint.textAlign = Paint.Align.LEFT; canvas.drawText(l.label, 8f, y, paint); paint.textAlign = Paint.Align.RIGHT; canvas.drawText(l.value, PRINT_W - 8f, y, paint); y += GAP + 4f }
+                is L.SmallRow -> {
+                    // Both label and value at TXT_SM-2 (16px) — compact, same size, fits long values
+                    paint.textSize = TXT_SM - 2f; paint.color = Color.BLACK; y += (TXT_SM - 2f)
+                    paint.textAlign = Paint.Align.LEFT; paint.typeface = Typeface.DEFAULT
+                    canvas.drawText(l.label, 8f, y, paint)
+                    paint.textAlign = Paint.Align.RIGHT; paint.typeface = Typeface.DEFAULT_BOLD
+                    canvas.drawText(l.value, PRINT_W - 8f, y, paint)
+                    y += GAP - 2f
+                }
+                is L.LabelValue -> {
+                    // Label line — small grey
+                    paint.textSize = TXT_SM - 2f; paint.typeface = Typeface.DEFAULT; paint.color = Color.GRAY
+                    paint.textAlign = Paint.Align.LEFT; y += (TXT_SM - 2f)
+                    canvas.drawText(l.label, 8f, y, paint); y += GAP
+                    // Value line — small bold centered (reduced size so long codes fit on one line)
+                    paint.textSize = TXT_SM - 2f; paint.typeface = Typeface.DEFAULT_BOLD; paint.color = Color.BLACK
+                    paint.textAlign = Paint.Align.CENTER; y += (TXT_SM - 2f)
+                    canvas.drawText(l.value, PRINT_W / 2f, y, paint); y += GAP + 2f
+                }
                 is L.Item -> { paint.color = Color.BLACK; paint.textSize = TXT_SM; paint.textAlign = Paint.Align.LEFT; paint.typeface = Typeface.DEFAULT_BOLD; y += TXT_SM; canvas.drawText(l.desc, 8f, y, paint); y += GAP; paint.typeface = Typeface.DEFAULT; y += TXT_SM; paint.textAlign = Paint.Align.LEFT; canvas.drawText("  ${l.qty}x ${l.unit}", 8f, y, paint); paint.textAlign = Paint.Align.RIGHT; canvas.drawText(l.total, PRINT_W - 8f, y, paint); y += GAP }
                 is L.Divider -> { paint.color = Color.BLACK; paint.strokeWidth = 1f; y += 7f; canvas.drawLine(8f, y, PRINT_W - 8f, y, paint); y += 7f }
                 is L.DashedDivider -> { paint.color = Color.LTGRAY; paint.strokeWidth = 2f; paint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(10f, 10f), 0f); y += 7f; canvas.drawLine(8f, y, PRINT_W - 8f, y, paint); y += 7f; paint.pathEffect = null }
@@ -284,8 +307,10 @@ class PrinterManager @Inject constructor(
         data class SmallCenter(val text: String)                                 : L()
         data class Row(val label: String, val value: String)                     : L()
         data class Bold(val label: String, val value: String)                    : L()
+        data class LabelValue(val label: String, val value: String)              : L()  // label line + value line
         data class Item(val desc: String, val qty: Int, val unit: String, val total: String) : L()
         data class QR(val content: String)                                       : L()
+        data class SmallRow(val label: String, val value: String)                : L()
         object Divider       : L()
         object DashedDivider : L()
         object Spacer        : L()
@@ -298,8 +323,11 @@ data class TransactionReceiptData(
     val items: List<ReceiptItem>, val currency: String = "USD",
     val subTotal: String, val vatRate: String, val vatAmount: String, val total: String,
     val payments: List<ReceiptPayment>, val shiftId: String = "",
-    val qrContent: String = "", val fiscalCode: String = "",
-    val fiscalDeviceId: String = "", val fiscalDayNo: String = "",
+    val qrContent: String = "",
+    val fiscalVerificationCode: String = "",   // "Code" printed on receipt
+    val fiscalDeviceId: String = "",
+    val fiscalDayNo: String = "",              // cumulative fiscal day integer
+    val fiscalOperationId: String = "",
     val zimraInvoiceNo: String = "", val changeAmount: String = "",
     val isFiscalized: Boolean = false
 )

@@ -29,7 +29,8 @@ data class ExternalFiscalDeviceResponse(
     val linkStatus: String?,
     val linkedAt: String?,
     val taxpayerName: String?,
-    val vatNumber: String?
+    val vatNumber: String?,
+    val station: StationDetailResponse? = null   // populated after backend fix
 )
 
 // ── Station ───────────────────────────────────────────────────────────────────

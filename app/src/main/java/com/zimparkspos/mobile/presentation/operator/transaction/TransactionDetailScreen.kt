@@ -124,7 +124,7 @@ fun TransactionDetailScreen(
                     isTicketsPrinted = uiState.isTicketsPrinted,
                     modifier         = Modifier.padding(padding),
                     onReprint        = { viewModel.reprintReceipt() },
-                    onReprintEntry   = { /* entry ticket reprint — future */ },
+                    onReprintEntry   = { viewModel.reprintEntryTickets() },
                     onIssueCreditNote = { viewModel.showCreditNoteSheet() },
                     onVoid           = { viewModel.showVoidDialog() }
                 )

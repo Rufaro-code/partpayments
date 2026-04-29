@@ -1189,16 +1189,20 @@ fun ReceiptCard(
             Text(text = "Verify receipt manually at", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
             Text(text = "https://fdms.zimra.co.zw", fontSize = 11.sp, color = ZimGreenLight, textAlign = TextAlign.Center)
 
-            // ── Fiscal block ───────────────────────────────────────────────
+            // ── Fiscal block — all values from API response ────────────────
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()
             Spacer(Modifier.height(4.dp))
-            val zimraNo = try { com.zimparkspos.mobile.BuildConfig.ZIMRA_INVOICE_NO } catch (_: Exception) { "" }
-            if (zimraNo.isNotBlank()) ReceiptDetailRow("Zimra Invoice No:", zimraNo)
-            val fiscalCode = try { com.zimparkspos.mobile.BuildConfig.FISCAL_CODE } catch (_: Exception) { "" }
-            if (fiscalCode.isNotBlank()) ReceiptDetailRow("Code:", fiscalCode)
+            val receipt = transaction.receipt
+            if (receipt?.fiscalDay?.isNotBlank() == true)
+                ReceiptDetailRow("Fiscal Day No:", receipt.fiscalDay!!)
             ReceiptDetailRow("Device ID:", transaction.virtualDeviceId ?: "")
-            ReceiptDetailRow("Fiscal Day:", transaction.shiftId)
+            // if (receipt?.fiscalOperationId?.isNotBlank() == true)
+            //     ReceiptDetailRow("Operation ID:", receipt.fiscalOperationId!!)
+            if (receipt?.fiscalVerificationCode?.isNotBlank() == true)
+                ReceiptDetailRow("Code:", receipt.fiscalVerificationCode!!)
+            if (receipt?.fiscalReceiptId != null)
+                ReceiptDetailRow("Invoice No:", receipt.fiscalReceiptId.toString())
 
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()

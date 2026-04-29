@@ -179,25 +179,30 @@ class DeviceSettingsViewModel @Inject constructor(
                 }
             }
 
-            // ── Step 2: GET /api/fiscalization/config/by-phone/{phoneSerial} ──
-            // PUBLIC endpoint (permitAll) — works from login screen, no JWT needed.
-            // Reads from zimparks_pos fiscal_devices table with @ManyToOne Station.
-            // Returns: deviceSerial, deviceId, certValidTill, linkedAt, station ✓
-            runCatching { fiscalizationApi.getConfigByPhone(phoneSerial) }
+            // ── Step 2: GET /api/fiscalization/external/device/{phoneSerial} ──
+            // PUBLIC endpoint — no JWT needed. Works from login screen before auth.
+            // Backend updated to include Station in the response.
+            // No custom endpoint needed — uses the existing external device endpoint.
+            runCatching { fiscalizationApi.getDeviceByPhoneSerial(phoneSerial) }
                 .onSuccess { device ->
-                    // Save to Room DB for offline use
-                    localRepo.saveFromLocalConfig(device)
-
                     val sId   = device.station?.id   ?: ""
                     val sName = device.station?.name ?: ""
 
+                    // Save to Room DB for offline use
+                    localRepo.saveFromExternal(device)
+                    if (sId.isNotBlank()) {
+                        // Enrich Room DB with station if available
+                        runCatching { fiscalizationApi.getLocalConfig(device.deviceSerialNo) }
+                            .onSuccess { localRepo.saveFromLocalConfig(it) }
+                    }
+
                     applyFromDb(
                         serial        = device.deviceSerialNo,
-                        deviceId      = device.deviceId,
+                        deviceId      = device.deviceID,
                         stationId     = sId,
                         stationName   = sName,
                         certValidTill = device.certValidTill ?: "",
-                        registeredAt  = device.linkedAt ?: device.createdAt ?: "",
+                        registeredAt  = device.linkedAt     ?: "",
                         fiscalStatus  = device.fiscalDayStatus
                     )
 
@@ -214,7 +219,7 @@ class DeviceSettingsViewModel @Inject constructor(
                         isSyncing   = false,
                         syncMessage = when {
                             msg.contains("404") || msg.contains("not found", ignoreCase = true) ->
-                                "Device not registered. Make sure admin registered this phone serial on the web: $phoneSerial"
+                                "Device not registered. Contact Admin : $phoneSerial"
                             msg.contains("timeout", ignoreCase = true) ||
                                     msg.contains("connect", ignoreCase = true) ||
                                     msg.contains("Unable to resolve", ignoreCase = true) ->
@@ -278,17 +283,21 @@ class DeviceSettingsViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(
                 phoneSerial = serial,
                 serialType  = type,
-                syncMessage = if (type == "serial") "✓ Hardware serial detected" else null
+                syncMessage = if (type == "serial") "" else null
             )
         }
     }
+//           syncMessage = if (type == "serial") "✓ Hardware serial detected" else null
 
     // ── Save ──────────────────────────────────────────────────────────────────
 
     fun save() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSaving = true)
-            devicePreferences.saveUrls(_uiState.value.backendUrl, _uiState.value.fiscalUrl)
+            // Retrofit requires baseUrl to end with / — enforce it here on save
+            val backendUrl = _uiState.value.backendUrl.trimEnd('/') + "/"
+            val fiscalUrl  = _uiState.value.fiscalUrl.trimEnd('/') + "/"
+            devicePreferences.saveUrls(backendUrl, fiscalUrl)
             devicePreferences.savePhoneSerial(_uiState.value.phoneSerial)
             devicePreferences.saveFiscalizationEnabled(_uiState.value.isFiscalizationEnabled)
             _uiState.value = _uiState.value.copy(isSaving = false, saveSuccess = true)

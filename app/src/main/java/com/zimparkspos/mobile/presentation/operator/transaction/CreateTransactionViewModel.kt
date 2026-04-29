@@ -492,8 +492,9 @@ class CreateTransactionViewModel @Inject constructor(
             val subTotalUSD     = txn.amount - txn.vatAmount
             val changeOriginal  = totalOriginal - toDisplay(txn.amount)
 
-            val qrContent = if (txn.receipt != null)
-                "https://fdms.zimra.co.zw/verify/${txn.receipt.receiptNumber}" else ""
+            // Use the actual ZIMRA QR URL returned in the response
+            val qrContent = txn.receipt?.fiscalQrUrl?.takeIf { it.isNotBlank() }
+                ?: if (txn.receipt != null) "https://fdms.zimra.co.zw/verify/${txn.receipt.receiptNumber}" else ""
 
             val receiptData = TransactionReceiptData(
                 ref           = txn.ref,
@@ -516,15 +517,13 @@ class CreateTransactionViewModel @Inject constructor(
                 vatAmount     = fmt(txn.vatAmount),
                 shiftId       = txn.shiftId,
                 total         = fmt(txn.amount),
-                qrContent     = qrContent,
-                fiscalCode    = com.zimparkspos.mobile.BuildConfig.FISCAL_CODE,
-                fiscalDeviceId= txn.virtualDeviceId ?: "",
-                // Use receipt.fiscalDay from FDMS (cumulative day counter, not shift ID)
-                // Falls back to ZIMRA invoice number if fiscalDay is not yet available
-                fiscalDayNo   = txn.receipt?.fiscalDay?.takeIf { it.isNotBlank() } 
-                    ?: com.zimparkspos.mobile.BuildConfig.ZIMRA_INVOICE_NO,
-                zimraInvoiceNo= com.zimparkspos.mobile.BuildConfig.ZIMRA_INVOICE_NO,
-                isFiscalized  = txn.receipt != null,
+                qrContent              = qrContent,
+                fiscalVerificationCode = txn.receipt?.fiscalVerificationCode ?: "",
+                fiscalDeviceId         = txn.virtualDeviceId ?: "",
+                fiscalDayNo            = txn.receipt?.fiscalDay?.takeIf { it.isNotBlank() } ?: "",
+                fiscalOperationId      = txn.receipt?.fiscalOperationId ?: "",
+                zimraInvoiceNo         = txn.receipt?.fiscalReceiptId?.toString() ?: "",
+                isFiscalized           = txn.receipt?.fiscalStatus == "SUCCESS",
                 payments      = txn.breakdown.map { b ->
                     ReceiptPayment(
                         type     = b.type,
@@ -562,18 +561,12 @@ class CreateTransactionViewModel @Inject constructor(
             var lastResult: PrintResult = PrintResult.NotAvailable
             entryItems.forEachIndexed { idx, item ->
                 repeat(item.quantity) { i ->
-                    // Generate ZIMRA verify QR content — same as main receipt
-                    val entryQr = if (txn.receipt != null)
-                        "https://fdms.zimra.co.zw/verify/${txn.receipt.receiptNumber}" else ""
                     val ticket = EntryTicketData(
-                        ticketNo     = "${txn.ref}-E${idx + 1}-${i + 1}",
-                        parkName     = txn.station.name,
-                        date         = txn.txDate,
-                        entryType    = item.descr,
-                        vehiclePlate = txn.vehicle?.plate,
-                        txRef        = txn.ref,                              // Transaction ref for entry tracking
-                        receiptNo    = txn.receipt?.receiptNumber ?: "",   // FDMS receipt number
-                        qrContent    = entryQr                               // ZIMRA verify URL QR code
+                        ticketNo   = "${txn.ref}-E${idx + 1}-${i + 1}",
+                        parkName   = txn.station.name,
+                        date       = txn.txDate,
+                        entryType  = item.descr,
+                        vehiclePlate = txn.vehicle?.plate
                     )
                     lastResult = printerManager.printEntryTicket(ticket)
                 }
@@ -644,10 +637,19 @@ class CreateTransactionViewModel @Inject constructor(
             val stationName     = devicePreferences.getStationName() ?: stationId
             val fullName        = sessionManager.getFullName() ?: ""
             val shiftId         = sessionManager.getShiftId() ?: ""
-            val phoneSerial  = devicePreferences.getPhoneSerial()
-            val fiscalDevice = localRepo.getByPhoneSerial(phoneSerial)
-            val deviceIdLong = fiscalDevice?.deviceId ?: devicePreferences.getDeviceId()
+            val phoneSerial     = devicePreferences.getPhoneSerial()
+            val fiscalDevice    = localRepo.getByPhoneSerial(phoneSerial)
+            val deviceIdLong    = fiscalDevice?.deviceId ?: devicePreferences.getDeviceId()
             val virtualDeviceId = if ((deviceIdLong ?: 0L) > 0L) deviceIdLong.toString() else null
+
+            // Block submission if fiscal device not registered — backend requires virtualDeviceId
+            if (virtualDeviceId == null && devicePreferences.isFiscalizationEnabled()) {
+                _uiState.value = _uiState.value.copy(
+                    isLoading    = false,
+                    errorMessage = "Fiscal device not configured. Open Device Settings (tap logo 5×) and tap Sync."
+                )
+                return@launch
+            }
 
             val paymentCurrency = state.paymentLines.firstOrNull()?.currency ?: "USD"
             val vatRateValue = state.vatRate?.let {
@@ -675,12 +677,12 @@ class CreateTransactionViewModel @Inject constructor(
                 customerName = state.selectedCustomer?.name,
                 customerId   = state.selectedCustomer?.id,
                 operatorName = fullName,
-                station = TransactionStation(id = stationId, name = stationName, cluster = null),
+                station = TransactionStation(id = stationId, name = stationName, cluster = ""),
                 bankCode        = state.paymentLines.firstOrNull { it.bankCode.isNotBlank() }?.bankCode ?: "",
                 vatRate         = vatRateValue,
                 vatAmount       = vatAmount,
                 shiftId         = shiftId,
-                virtualDeviceId = virtualDeviceId ?: "",
+                virtualDeviceId = virtualDeviceId,   // null if not configured — let backend reject cleanly
                 hasEntry        = true,
                 quotationRef    = state.quotationRef,
                 itemsList = state.cartItems.map {

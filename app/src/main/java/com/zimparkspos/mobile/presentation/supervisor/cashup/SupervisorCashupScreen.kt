@@ -224,219 +224,192 @@ private fun ReviewDialog(
     viewModel: SupervisorCashupViewModel,
     onDismiss: () -> Unit
 ) {
-    val shift     = uiState.selectedItem ?: return
+    val shift         = uiState.selectedItem ?: return
     val hasShortfalls = viewModel.hasShortfalls
     val hasOverages   = viewModel.hasOverages
     val hasVariances  = viewModel.hasVariances
 
     Dialog(onDismissRequest = { if (!uiState.isSubmitting) onDismiss() }) {
-        Card(modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = RoundedCornerShape(20.dp)) {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        Card(
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f),
+            shape    = RoundedCornerShape(20.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
 
-                // Blue gradient header
+                // ── Header ────────────────────────────────────────────────────
                 Box(modifier = Modifier.fillMaxWidth()
                     .background(
                         Brush.linearGradient(listOf(ZimBlue, Color(0xFF1976D2))),
                         RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                    .padding(20.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    .padding(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.AccountBalance, null,
                                 tint = Color.White.copy(alpha = 0.8f),
-                                modifier = Modifier.size(16.dp))
+                                modifier = Modifier.size(14.dp))
                             Text("Shift ${shift.shiftId} · ${shift.submittedBy}",
-                                fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
+                                fontSize = 11.sp, color = Color.White.copy(alpha = 0.8f))
                         }
-                        Text("Cashup Review", fontSize = 22.sp,
+                        Text("Cashup Review", fontSize = 20.sp,
                             fontWeight = FontWeight.Bold, color = Color.White)
+
+                        // Status badge
+                        val (badgeBg, badgeIcon, badgeText) = when {
+                            hasShortfalls && hasOverages -> Triple(
+                                Color(0xFFB71C1C).copy(alpha = 0.5f), Icons.Default.Warning,
+                                "Shortfalls & overages — edit declared or use Waive")
+                            hasShortfalls -> Triple(
+                                Color(0xFFB71C1C).copy(alpha = 0.5f), Icons.Default.Warning,
+                                "Shortfalls detected")
+                            hasOverages -> Triple(
+                                Color(0xFFE65100).copy(alpha = 0.4f), Icons.Default.Warning,
+                                "Overages detected")
+                            else -> Triple(
+                                ZimGreen.copy(alpha = 0.3f), Icons.Default.CheckCircle,
+                                "No variances — ready to approve")
+                        }
                         Card(shape = RoundedCornerShape(8.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = when {
-                                    hasShortfalls -> Color(0xFFB71C1C).copy(alpha = 0.5f)
-                                    hasOverages   -> Color(0xFFE65100).copy(alpha = 0.4f)
-                                    else          -> ZimGreen.copy(alpha = 0.3f)
-                                })) {
-                            Row(modifier = Modifier.padding(
-                                horizontal = 10.dp, vertical = 6.dp),
+                            colors = CardDefaults.cardColors(containerColor = badgeBg)) {
+                            Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(
-                                    if (hasVariances) Icons.Default.Warning
-                                    else Icons.Default.CheckCircle,
-                                    null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    when {
-                                        hasShortfalls && hasOverages ->
-                                            "Shortfalls & overages — edit declared or use Waive"
-                                        hasShortfalls -> "Shortfalls detected — edit declared or use Waive"
-                                        hasOverages   -> "Overages detected — edit declared or use Waive"
-                                        else          -> "No variances — ready to approve"
-                                    },
-                                    fontSize = 12.sp, color = Color.White
-                                )
+                                Icon(badgeIcon, null, tint = Color.White,
+                                    modifier = Modifier.size(13.dp))
+                                Text(badgeText, fontSize = 11.sp, color = Color.White)
                             }
                         }
                     }
                 }
 
-                Column(modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                // ── Scrollable content ────────────────────────────────────────
+                Column(
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
 
-                    // ── Comparison table ──────────────────────────────────────
-                    if (uiState.reviewRows.isEmpty()) {
-                        Box(Modifier.fillMaxWidth().padding(16.dp),
+                    // ── Compact table header ──────────────────────────────────
+                    if (uiState.reviewRows.isNotEmpty()) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("METHOD / CCY", fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                color = ZimTextSecondary, modifier = Modifier.weight(1.4f))
+                            Text("SYSTEM", fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                color = ZimTextSecondary, textAlign = TextAlign.End,
+                                modifier = Modifier.weight(1f))
+                            Text("DECLARED", fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                color = ZimTextSecondary, textAlign = TextAlign.End,
+                                modifier = Modifier.weight(1f))
+                            Text("+/−", fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                color = ZimTextSecondary, textAlign = TextAlign.End,
+                                modifier = Modifier.weight(0.8f))
+                        }
+                        HorizontalDivider(color = ZimDivider)
+
+                        // ── One compact row per payment type/currency ─────────
+                        uiState.reviewRows.forEach { row ->
+                            val key      = "${row.type}|${row.currency}"
+                            val decStr   = uiState.editedDeclared[key]
+                                ?: String.format("%.2f", row.submitted)
+                            val dec      = decStr.replace(",", ".").toDoubleOrNull() ?: row.submitted
+                            val variance = dec - row.actual   // positive = overage, negative = shortfall
+                            val varColor = when {
+                                variance > 0.01  -> ZimGreenLight
+                                variance < -0.01 -> ZimRed
+                                else             -> ZimGreen
+                            }
+                            val varText = when {
+                                variance > 0.01  -> "+${String.format("%.2f", variance)}"
+                                variance < -0.01 -> String.format("%.2f", variance)
+                                else             -> "✓"
+                            }
+                            val rowBg = when {
+                                variance > 0.01  -> Color(0xFFF1F8E9)
+                                variance < -0.01 -> Color(0xFFFFEBEE)
+                                else             -> Color.Transparent
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .background(rowBg, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Method + currency
+                                Column(modifier = Modifier.weight(1.4f)) {
+                                    Text(row.type.replace("_", " "),
+                                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(row.currency, fontSize = 10.sp, color = ZimTextSecondary)
+                                }
+                                // System actual
+                                Text(String.format("%.2f", row.actual),
+                                    fontSize = 13.sp, color = ZimTextSecondary,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.weight(1f))
+                                // Declared — editable
+                                Box(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                                    OutlinedTextField(
+                                        value = decStr,
+                                        onValueChange = { viewModel.onEditDeclared(key, it.replace(",", ".")) },
+                                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        textStyle = LocalTextStyle.current.copy(
+                                            fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                            textAlign = TextAlign.End, color = ZimTextPrimary),
+                                        shape = RoundedCornerShape(8.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor   = ZimGreen,
+                                            unfocusedBorderColor = ZimBorder,
+                                            focusedContainerColor   = Color.White,
+                                            unfocusedContainerColor = Color.White
+                                        )
+                                    )
+                                }
+                                // Variance
+                                Text(varText, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                    color = varColor, textAlign = TextAlign.End,
+                                    modifier = Modifier.weight(0.8f))
+                            }
+                            HorizontalDivider(color = ZimDivider.copy(alpha = 0.5f))
+                        }
+
+                        // Legend
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier.padding(top = 4.dp, start = 4.dp)) {
+                            LegendItem("Short", ZimRed)
+                            LegendItem("Over",  ZimGreenLight)
+                            LegendItem("Exact", ZimGreen)
+                        }
+                    } else {
+                        Box(Modifier.fillMaxWidth().padding(24.dp),
                             contentAlignment = Alignment.Center) {
                             Text("No transaction data found.",
                                 fontSize = 13.sp, color = ZimTextSecondary)
                         }
-                    } else {
-                        // ── Card-per-row design — mobile friendly ─────────────
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            uiState.reviewRows.forEach { row ->
-                                val key       = "${row.type}|${row.currency}"
-                                val decStr    = uiState.editedDeclared[key]
-                                    ?: String.format("%.2f", row.submitted)
-                                val dec       = decStr.replace(",", ".").toDoubleOrNull() ?: row.submitted
-                                val shortfall = row.actual - dec
-                                val cardBg = when {
-                                    shortfall > 0.01  -> Color(0xFFFFEBEE)
-                                    shortfall < -0.01 -> Color(0xFFF1F8E9)
-                                    else              -> ZimBackground
-                                }
-                                val shortColor = when {
-                                    shortfall > 0.01  -> ZimRed
-                                    shortfall < -0.01 -> ZimGreenLight
-                                    else              -> ZimGreen
-                                }
-                                val shortLabel = when {
-                                    shortfall > 0.01  -> "Short: ${row.currency} ${String.format("%.2f", shortfall)}"
-                                    shortfall < -0.01 -> "Over: ${row.currency} ${String.format("%.2f", -shortfall)}"
-                                    else              -> "✓ Exact"
-                                }
-
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape    = RoundedCornerShape(12.dp),
-                                    colors   = CardDefaults.cardColors(containerColor = cardBg)
-                                ) {
-                                    Column(modifier = Modifier.padding(14.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-
-                                        // Method + status badge
-                                        Row(modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically) {
-                                            Column {
-                                                Text(row.type.replace("_", " "),
-                                                    fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                                Text(row.currency, fontSize = 12.sp,
-                                                    color = ZimTextSecondary)
-                                            }
-                                            Box(modifier = Modifier
-                                                .background(shortColor.copy(alpha = 0.15f),
-                                                    RoundedCornerShape(20.dp))
-                                                .padding(horizontal = 10.dp, vertical = 4.dp)) {
-                                                Text(shortLabel, fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = shortColor)
-                                            }
-                                        }
-
-                                        // Declared vs Actual side by side
-                                        Row(modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            // Actual (system)
-                                            Card(modifier = Modifier.weight(1f),
-                                                shape = RoundedCornerShape(8.dp),
-                                                colors = CardDefaults.cardColors(
-                                                    containerColor = Color.White.copy(alpha = 0.6f))) {
-                                                Column(modifier = Modifier.padding(10.dp),
-                                                    horizontalAlignment = Alignment.CenterHorizontally) {
-                                                    Text("SYSTEM", fontSize = 9.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = ZimTextSecondary)
-                                                    Spacer(Modifier.height(4.dp))
-                                                    Text(String.format("%.2f", row.actual),
-                                                        fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                                                        color = ZimGreen)
-                                                }
-                                            }
-                                            // Declared (editable)
-                                            Card(modifier = Modifier.weight(1f),
-                                                shape = RoundedCornerShape(8.dp),
-                                                colors = CardDefaults.cardColors(
-                                                    containerColor = Color.White)) {
-                                                Column(modifier = Modifier.padding(
-                                                    start = 10.dp, end = 10.dp,
-                                                    top = 6.dp, bottom = 6.dp),
-                                                    horizontalAlignment = Alignment.CenterHorizontally) {
-                                                    Text("DECLARED", fontSize = 9.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = ZimTextSecondary)
-                                                    OutlinedTextField(
-                                                        value = decStr,
-                                                        onValueChange = { v ->
-                                                            viewModel.onEditDeclared(key,
-                                                                v.replace(",", "."))
-                                                        },
-                                                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                                                        singleLine = true,
-                                                        keyboardOptions = KeyboardOptions(
-                                                            keyboardType = KeyboardType.Number),
-                                                        textStyle = LocalTextStyle.current.copy(
-                                                            fontSize = 18.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            textAlign = TextAlign.Center,
-                                                            color = ZimTextPrimary),
-                                                        shape = RoundedCornerShape(8.dp),
-                                                        colors = OutlinedTextFieldDefaults.colors(
-                                                            focusedBorderColor = ZimGreen,
-                                                            unfocusedBorderColor = ZimBorder
-                                                        )
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            // Legend
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                modifier = Modifier.padding(horizontal = 4.dp)) {
-                                LegendItem("Short", ZimRed)
-                                LegendItem("Over",  ZimGreenLight)
-                                LegendItem("Exact", ZimGreen)
-                            }
-                        }
                     }
 
                     // ── Notes ─────────────────────────────────────────────────
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.Notes, null,
-                                tint = ZimGreen, modifier = Modifier.size(16.dp))
+                                tint = ZimGreen, modifier = Modifier.size(15.dp))
                             Text(
                                 "Supervisor Notes" +
                                         if (hasVariances) " (required for Waive)" else " (optional)",
-                                fontSize = 13.sp, fontWeight = FontWeight.SemiBold
-                            )
+                                fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                         OutlinedTextField(
                             value = uiState.supervisorNotes,
                             onValueChange = viewModel::onNotesChange,
-                            modifier = Modifier.fillMaxWidth().height(90.dp),
+                            modifier = Modifier.fillMaxWidth().height(80.dp),
                             placeholder = {
-                                Text(
-                                    "e.g. Cash shortfall recovered / discrepancy written off...",
-                                    fontSize = 12.sp, color = ZimTextHint)
+                                Text("e.g. Cash shortfall recovered / discrepancy written off...",
+                                    fontSize = 11.sp, color = ZimTextHint)
                             },
-                            shape = RoundedCornerShape(10.dp), maxLines = 4
+                            shape = RoundedCornerShape(10.dp), maxLines = 3
                         )
                     }
 
@@ -445,82 +418,82 @@ private fun ReviewDialog(
                         Row(verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.Error, null,
-                                tint = ZimRed, modifier = Modifier.size(14.dp))
-                            Text(it, color = ZimRed, fontSize = 12.sp)
+                                tint = ZimRed, modifier = Modifier.size(13.dp))
+                            Text(it, color = ZimRed, fontSize = 11.sp)
                         }
                     }
+                }
 
-                    // ── Action buttons ────────────────────────────────────────
-                    Row(Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.weight(1f).height(48.dp),
-                            enabled = !uiState.isSubmitting,
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.Close, contentDescription = "Cancel",
+                // ── Pinned action buttons — icon-only ─────────────────────────
+                HorizontalDivider(color = ZimDivider)
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Cancel
+                    OutlinedButton(
+                        onClick  = onDismiss,
+                        modifier = Modifier.size(52.dp),
+                        enabled  = !uiState.isSubmitting,
+                        shape    = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(0.dp),
+                        border   = androidx.compose.foundation.BorderStroke(1.dp, ZimBorder)
+                    ) {
+                        Icon(Icons.Default.Close, "Cancel",
+                            tint = ZimTextSecondary, modifier = Modifier.size(22.dp))
+                    }
+
+                    // Approve — takes remaining space
+                    Button(
+                        onClick  = { viewModel.approve() },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        enabled  = !hasVariances && !uiState.isSubmitting,
+                        shape    = RoundedCornerShape(14.dp),
+                        colors   = ButtonDefaults.buttonColors(
+                            containerColor         = ZimGreen,
+                            disabledContainerColor = ZimTextSecondary.copy(alpha = 0.2f))
+                    ) {
+                        if (uiState.isSubmitting) {
+                            CircularProgressIndicator(color = Color.White,
+                                modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Default.CheckCircle, "Approve",
                                 modifier = Modifier.size(22.dp))
-                        }
-
-                        Button(
-                            onClick = { viewModel.approve() },
-                            modifier = Modifier.weight(1.5f).height(48.dp),
-                            enabled = !hasVariances && !uiState.isSubmitting,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = ZimGreen,
-                                disabledContainerColor = ZimTextSecondary.copy(alpha = 0.25f))
-                        ) {
-                            if (uiState.isSubmitting) {
-                                CircularProgressIndicator(color = Color.White,
-                                    modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Icon(Icons.Default.CheckCircle, contentDescription = "Approve",
-                                    tint = Color.White, modifier = Modifier.size(24.dp))
-                            }
-                        }
-
-                        Button(
-                            onClick = { viewModel.waive() },
-                            modifier = Modifier.weight(1f).height(48.dp),
-                            enabled = hasVariances && !uiState.isSubmitting,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = ZimOrange,
-                                disabledContainerColor = ZimTextSecondary.copy(alpha = 0.25f))
-                        ) {
-                            Icon(Icons.Default.Warning, null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Icon(Icons.Default.Handshake, contentDescription = "Waive",
-                                tint = Color.White, modifier = Modifier.size(24.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Approve", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                     }
 
-                    when {
-                        hasShortfalls && hasOverages -> Text(
-                            "Mixed variances detected. Correct declared amounts to match actual, then Approve. Use Waive to accept the discrepancy with notes.",
-                            fontSize = 11.sp, color = ZimTextSecondary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        hasShortfalls -> Text(
-                            "Shortfalls remain. Correct declared amounts to match actual, then Approve — or use Waive to accept the shortfall with notes.",
-                            fontSize = 11.sp, color = ZimTextSecondary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        hasOverages -> Text(
-                            "Overages detected. Correct declared amounts or use Waive to accept with notes.",
-                            fontSize = 11.sp, color = ZimTextSecondary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        else -> {}
+                    // Waive
+                    Button(
+                        onClick  = { viewModel.waive() },
+                        modifier = Modifier.size(52.dp),
+                        enabled  = hasVariances && !uiState.isSubmitting,
+                        shape    = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(0.dp),
+                        colors   = ButtonDefaults.buttonColors(
+                            containerColor         = ZimOrange,
+                            disabledContainerColor = ZimTextSecondary.copy(alpha = 0.2f))
+                    ) {
+                        Icon(Icons.Default.Handshake, "Waive",
+                            modifier = Modifier.size(22.dp))
                     }
-                    Spacer(Modifier.height(4.dp))
+                }
+
+                // Hint text
+                val hintText = when {
+                    hasShortfalls && hasOverages ->
+                        "Fix variances to Approve · or Waive ⊙ to accept discrepancy"
+                    hasShortfalls -> "Correct declared amounts to Approve · Waive ⊙ to accept shortfall"
+                    hasOverages   -> "Correct declared amounts to Approve · Waive ⊙ to accept overage"
+                    else -> null
+                }
+                hintText?.let {
+                    Text(it, fontSize = 10.sp, color = ZimTextSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
                 }
             }
         }
@@ -531,7 +504,7 @@ private fun ReviewDialog(
 private fun LegendItem(label: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(6.dp).background(color, RoundedCornerShape(3.dp)))
+        Box(Modifier.size(7.dp).background(color, RoundedCornerShape(3.dp)))
         Text(label, fontSize = 10.sp, color = ZimTextSecondary)
     }
 }

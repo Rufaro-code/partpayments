@@ -654,13 +654,6 @@ class CreateTransactionViewModel @Inject constructor(
             }
 
             // Block if fiscal device still not found
-            if (virtualDeviceId == null && devicePreferences.isFiscalizationEnabled()) {
-                _uiState.value = _uiState.value.copy(
-                    isLoading    = false,
-                    errorMessage = "Fiscal device not configured. Open Device Settings (tap logo 5×) and tap Sync."
-                )
-                return@launch
-            }
 
             val paymentCurrency = state.paymentLines.firstOrNull()?.currency ?: "USD"
             val vatRateValue = state.vatRate?.let {
@@ -688,7 +681,7 @@ class CreateTransactionViewModel @Inject constructor(
                 customerName = state.selectedCustomer?.name,
                 customerId   = state.selectedCustomer?.id,
                 operatorName = fullName,
-                station = TransactionStation(id = stationId, name = stationName, cluster = ""),
+                station = TransactionStation(id = stationId, name = stationName),
                 bankCode        = state.paymentLines.firstOrNull { it.bankCode.isNotBlank() }?.bankCode ?: "",
                 vatRate         = vatRateValue,
                 vatAmount       = vatAmount,
@@ -720,11 +713,19 @@ class CreateTransactionViewModel @Inject constructor(
 
             when (val result = transactionRepository.createTransaction(request)) {
                 is ApiResult.Success -> {
+                    // If backend didn't echo virtualDeviceId back, fill it from local DataStore
+                    val txnData = if (result.data.virtualDeviceId.isNullOrBlank()) {
+                        val localId = devicePreferences.getDeviceId()
+                        if ((localId ?: 0L) > 0L)
+                            result.data.copy(virtualDeviceId = localId.toString())
+                        else result.data
+                    } else result.data
+
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        successTransaction     = result.data,
-                        receiptPrinted         = devicePreferences.isReceiptPrinted(result.data.ref),
-                        entryTicketsPrinted    = devicePreferences.isEntryTicketsPrinted(result.data.ref)
+                        successTransaction     = txnData,
+                        receiptPrinted         = devicePreferences.isReceiptPrinted(txnData.ref),
+                        entryTicketsPrinted    = devicePreferences.isEntryTicketsPrinted(txnData.ref)
                     )
                     if (state.cartItems.any { it.isEntry }) fetchEntryTickets(result.data.ref)
                 }

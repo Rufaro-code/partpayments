@@ -75,6 +75,7 @@ fun CreateTransactionScreen(
             isLoadingEntryTickets = uiState.isLoadingEntryTickets,
             paymentLines = uiState.paymentLines,
             vatRate = uiState.vatRate!!,
+            isFetchingFiscal     = uiState.isFetchingFiscal,
             onDone = {
                 viewModel.resetTransaction()
                 navController.popBackStack()
@@ -969,7 +970,8 @@ fun TransactionSuccessScreen(
     printMessage: String? = null,
     onClearPrintMessage: () -> Unit = {},
     receiptPrinted: Boolean = false,
-    entryTicketsPrinted: Boolean = false
+    entryTicketsPrinted: Boolean = false,
+    isFetchingFiscal: Boolean = false,
 ) {
     Column(
         modifier = Modifier
@@ -986,11 +988,12 @@ fun TransactionSuccessScreen(
         }
 
         ReceiptCard(
-            transaction = transaction,
-            paymentLines = paymentLines,
-            vatRate = vatRate,
-            onPrint = onPrint,
-            receiptPrinted = receiptPrinted
+            transaction      = transaction,
+            paymentLines     = paymentLines,
+            vatRate          = vatRate,
+            onPrint          = onPrint,
+            receiptPrinted   = receiptPrinted,
+            isFetchingFiscal = isFetchingFiscal
         )
 
         if (isLoadingEntryTickets) {
@@ -1080,11 +1083,12 @@ fun TransactionSuccessScreen(
 
 @Composable
 fun ReceiptCard(
-    transaction: TransactionResponse,
-    paymentLines: List<PaymentLineEntry>,
-    vatRate: VatResponse,
-    onPrint: () -> Unit,
-    receiptPrinted: Boolean = false
+    transaction      : TransactionResponse,
+    paymentLines     : List<PaymentLineEntry>,
+    vatRate          : VatResponse,
+    onPrint          : () -> Unit,
+    receiptPrinted   : Boolean = false,
+    isFetchingFiscal : Boolean = false
 ) {
     // ── Derive display currency & exchange rate from payment lines ─────────────
     val currency = paymentLines.firstOrNull()?.currency ?: "USD"
@@ -1194,15 +1198,34 @@ fun ReceiptCard(
             HorizontalDivider()
             Spacer(Modifier.height(4.dp))
             val receipt = transaction.receipt
-            if (receipt?.fiscalDay?.isNotBlank() == true)
-                ReceiptDetailRow("Fiscal Day No:", receipt.fiscalDay!!)
-            ReceiptDetailRow("Device ID:", transaction.virtualDeviceId ?: "")
-            // if (receipt?.fiscalOperationId?.isNotBlank() == true)
-            //     ReceiptDetailRow("Operation ID:", receipt.fiscalOperationId!!)
-            if (receipt?.fiscalVerificationCode?.isNotBlank() == true)
-                ReceiptDetailRow("Code:", receipt.fiscalVerificationCode!!)
-            if (receipt?.fiscalReceiptId != null)
-                ReceiptDetailRow("Invoice No:", receipt.fiscalReceiptId.toString())
+            // Device ID — always show when available
+            if (!transaction.virtualDeviceId.isNullOrBlank())
+                ReceiptDetailRow("Device ID:", transaction.virtualDeviceId!!)
+            // Fiscal fields — only populated on SUCCESS
+            if (receipt?.fiscalStatus == "SUCCESS") {
+                if (receipt.fiscalDay?.isNotBlank() == true)
+                    ReceiptDetailRow("Fiscal Day No:", receipt.fiscalDay!!)
+                if (receipt.fiscalVerificationCode?.isNotBlank() == true)
+                    ReceiptDetailRow("Code:", receipt.fiscalVerificationCode!!)
+                if (receipt.fiscalReceiptId != null)
+                    ReceiptDetailRow("Invoice No:", receipt.fiscalReceiptId.toString())
+            } else if (isFetchingFiscal) {
+                // Background fetch still running — show spinner
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = ZimGreen)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Fetching fiscal data...", fontSize = 11.sp, color = Color.Gray)
+                }
+            } else if (receipt?.fiscalStatus == "FAILED") {
+                Text("Fiscalization failed — contact supervisor",
+                    fontSize = 11.sp, color = Color(0xFFCC2200),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
+            }
 
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()

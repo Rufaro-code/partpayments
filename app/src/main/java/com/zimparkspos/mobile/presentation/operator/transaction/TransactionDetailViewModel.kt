@@ -11,6 +11,7 @@ import com.zimparkspos.mobile.data.repository.CreditNoteRepository
 import com.zimparkspos.mobile.data.repository.TransactionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -56,14 +57,16 @@ class TransactionDetailViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isLoading = true)
             when (val result = repository.getTransaction(ref)) {
                 is ApiResult.Success -> {
+                    // Retry fiscal data if null (backend REQUIRES_NEW transaction race condition)
+                    val finalTxnData = retryFiscalDataFetch(ref, result.data)
                     _uiState.value = _uiState.value.copy(
-                        transaction      = result.data,
+                        transaction      = finalTxnData,
                         isLoading        = false,
                         isReceiptPrinted = devicePreferences.isReceiptPrinted(ref),
                         isTicketsPrinted = devicePreferences.isEntryTicketsPrinted(ref)
                     )
                     // Load entry tickets if transaction has entry
-                    if (result.data.hasEntry) {
+                    if (finalTxnData.hasEntry) {
                         loadEntryTickets(ref)
                     }
                 }
@@ -95,6 +98,38 @@ class TransactionDetailViewModel @Inject constructor(
 
     fun dismissVoidDialog() {
         _uiState.value = _uiState.value.copy(showVoidDialog = false, voidReason = "")
+    }
+
+    /** Retry fetching transaction if fiscal fields are null (backend race condition workaround).
+     *  Uses exponential backoff: 200ms, 400ms, 800ms, 1600ms, 3200ms (max 10 retries).
+     *  Total max wait: ~12+ seconds.  */
+    private suspend fun retryFiscalDataFetch(txRef: String, initial: TransactionResponse): TransactionResponse {
+        if (hasFiscalData(initial)) return initial  // Already populated
+
+        var attempt = 0
+        var current = initial
+        val maxRetries = 10
+        var delayMs = 200L
+
+        while (attempt < maxRetries && !hasFiscalData(current)) {
+            delay(delayMs)
+            when (val refetch = repository.getTransaction(txRef)) {
+                is ApiResult.Success -> current = refetch.data
+                else -> {}  // Silent fail, return what we have
+            }
+            delayMs = minOf(delayMs * 2, 5000L)  // Cap at 5 seconds between retries
+            attempt++
+        }
+
+        return current
+    }
+
+    private fun hasFiscalData(tx: TransactionResponse): Boolean {
+        val receipt = tx.receipt ?: return false
+        return !receipt.fiscalDay.isNullOrBlank() ||
+               !receipt.fiscalVerificationCode.isNullOrBlank() ||
+               receipt.fiscalReceiptId != null ||
+               !receipt.fiscalOperationId.isNullOrBlank()
     }
 
     fun onVoidReasonChange(reason: String) {

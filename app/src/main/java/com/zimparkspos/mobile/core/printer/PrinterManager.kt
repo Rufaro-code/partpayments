@@ -207,7 +207,7 @@ class PrinterManager @Inject constructor(
         // ── ZIMRA Fiscal block — uniform small font, label-left value-right ──
         if (d.fiscalDayNo.isNotBlank())            lines += L.Row("Fiscal Day No",          d.fiscalDayNo)
         if (d.fiscalDeviceId.isNotBlank())         lines += L.Row("Device ID",              d.fiscalDeviceId)
-        if (d.fiscalVerificationCode.isNotBlank()) lines += L.Row("Code",                   d.fiscalVerificationCode)
+        if (d.fiscalVerificationCode.isNotBlank()) lines += L.Row("(Code)",                 d.fiscalVerificationCode)
         if (d.zimraInvoiceNo.isNotBlank())         lines += L.Row("Invoice No",             d.zimraInvoiceNo)
         // if (d.fiscalOperationId.isNotBlank())   lines += L.SmallRow("Operation ID",      d.fiscalOperationId)
         lines += L.Divider

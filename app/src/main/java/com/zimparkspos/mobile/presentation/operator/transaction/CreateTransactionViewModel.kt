@@ -15,6 +15,7 @@ import com.zimparkspos.mobile.data.remote.dto.QuotationDto
 import com.zimparkspos.mobile.data.repository.*
 import com.zimparkspos.mobile.domain.model.CartItem
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -99,6 +100,7 @@ data class CreateTransactionUiState(
     // Navigation / async state
     val currentStep: Int = 0,
     val isLoading: Boolean = false,
+    val isFetchingFiscal: Boolean = false,  // true while background fiscal poll is running
     val errorMessage: String? = null,
     val successTransaction: TransactionResponse? = null,
     val isPrinting: Boolean           = false,
@@ -556,17 +558,26 @@ class CreateTransactionViewModel @Inject constructor(
         val txn   = state.successTransaction ?: return
         viewModelScope.launch {
             _uiState.value = state.copy(isPrinting = true, printMessage = null)
+
+            // Build QR content from fiscal data (now populated by retry mechanism)
+            val qrContent = txn.receipt?.fiscalQrUrl?.takeIf { it.isNotBlank() }
+                ?: if (txn.receipt != null)
+                    "https://fdms.zimra.co.zw/verify/${txn.receipt.receiptNumber}" else ""
+
             // Print one ticket per entry item
             val entryItems = txn.itemsList.filter { it.quantity > 0 }
             var lastResult: PrintResult = PrintResult.NotAvailable
             entryItems.forEachIndexed { idx, item ->
                 repeat(item.quantity) { i ->
                     val ticket = EntryTicketData(
-                        ticketNo   = "${txn.ref}-E${idx + 1}-${i + 1}",
-                        parkName   = txn.station.name,
-                        date       = txn.txDate,
-                        entryType  = item.descr,
-                        vehiclePlate = txn.vehicle?.plate
+                        ticketNo    = "${txn.ref}-E${idx + 1}-${i + 1}",
+                        parkName    = txn.station.name,
+                        date        = txn.txDate,
+                        entryType   = item.descr,
+                        vehiclePlate = txn.vehicle?.plate,
+                        txRef       = txn.ref,
+                        receiptNo   = txn.receipt?.receiptNumber ?: "",
+                        qrContent   = qrContent  // Now includes ZIMRA verify URL
                     )
                     lastResult = printerManager.printEntryTicket(ticket)
                 }
@@ -713,21 +724,37 @@ class CreateTransactionViewModel @Inject constructor(
 
             when (val result = transactionRepository.createTransaction(request)) {
                 is ApiResult.Success -> {
-                    // If backend didn't echo virtualDeviceId back, fill it from local DataStore
-                    val txnData = if (result.data.virtualDeviceId.isNullOrBlank()) {
-                        val localId = devicePreferences.getDeviceId()
-                        if ((localId ?: 0L) > 0L)
-                            result.data.copy(virtualDeviceId = localId.toString())
-                        else result.data
-                    } else result.data
+                    // Fill virtualDeviceId from local prefs if backend didn't echo it back
+                    val localId = devicePreferences.getDeviceId()
+                    val txnData = if (result.data.virtualDeviceId.isNullOrBlank() && (localId ?: 0L) > 0L)
+                        result.data.copy(virtualDeviceId = localId.toString())
+                    else result.data
 
+                    // ── Show success screen immediately — don't block on fiscal data ──
+                    // Fiscal fields will update in the background once they arrive.
                     _uiState.value = _uiState.value.copy(
-                        isLoading = false,
+                        isLoading              = false,
+                        isFetchingFiscal       = devicePreferences.isFiscalizationEnabled() && !hasFiscalData(txnData),
                         successTransaction     = txnData,
                         receiptPrinted         = devicePreferences.isReceiptPrinted(txnData.ref),
                         entryTicketsPrinted    = devicePreferences.isEntryTicketsPrinted(txnData.ref)
                     )
-                    if (state.cartItems.any { it.isEntry }) fetchEntryTickets(result.data.ref)
+                    if (state.cartItems.any { it.isEntry }) fetchEntryTickets(txnData.ref)
+
+                    // ── Background: poll fiscal data and update screen when ready ──
+                    if (devicePreferences.isFiscalizationEnabled() && !hasFiscalData(txnData)) {
+                        viewModelScope.launch {
+                            val withFiscal = retryFiscalDataFetch(txnData.ref, txnData)
+                            // Re-apply virtualDeviceId — fresh GET response may not echo it back
+                            val final = if (withFiscal.virtualDeviceId.isNullOrBlank() && (localId ?: 0L) > 0L)
+                                withFiscal.copy(virtualDeviceId = localId.toString())
+                            else withFiscal
+                            _uiState.value = _uiState.value.copy(
+                                isFetchingFiscal   = false,
+                                successTransaction = final
+                            )
+                        }
+                    }
                 }
                 is ApiResult.Error -> _uiState.value = _uiState.value.copy(
                     isLoading = false,
@@ -736,5 +763,40 @@ class CreateTransactionViewModel @Inject constructor(
                 else -> {}
             }
         }
+    }
+
+    /** Retry fetching transaction if fiscal fields are null (backend race condition workaround).
+     *  Uses exponential backoff: 200ms, 400ms, 800ms, 1600ms, 3200ms (max 10 retries).
+     *  Total max wait: ~12+ seconds.  */
+    private suspend fun retryFiscalDataFetch(txRef: String, initial: TransactionResponse): TransactionResponse {
+        if (!devicePreferences.isFiscalizationEnabled()) return initial
+        if (hasFiscalData(initial)) return initial
+
+        var attempt = 0
+        var current = initial
+        val maxRetries = 6        // max ~13s total (300+600+1200+2400+3000+3000)
+        var delayMs = 300L
+
+        while (attempt < maxRetries && !hasFiscalData(current)) {
+            delay(delayMs)
+            when (val refetch = transactionRepository.getTransaction(txRef)) {
+                is ApiResult.Success -> current = refetch.data
+                else -> {}
+            }
+            delayMs = minOf(delayMs * 2, 3000L)
+            attempt++
+        }
+
+        return current
+    }
+
+    private fun hasFiscalData(tx: TransactionResponse): Boolean {
+        val receipt = tx.receipt ?: return false
+        // Definitive terminal states — stop polling regardless of field population
+        if (receipt.fiscalStatus == "SUCCESS" || receipt.fiscalStatus == "FAILED") return true
+        return !receipt.fiscalDay.isNullOrBlank() ||
+                !receipt.fiscalVerificationCode.isNullOrBlank() ||
+                receipt.fiscalReceiptId != null ||
+                !receipt.fiscalOperationId.isNullOrBlank()
     }
 }

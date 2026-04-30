@@ -210,6 +210,28 @@ fun TransactionDetailContent(
                 transaction.receipt?.let { TxDetailRow("Receipt No.", it.receiptNumber) }
                 TxDetailRow("VAT Rate", "${transaction.vatRate}%")
                 TxDetailRow("VAT Amount", "${transaction.currency} ${String.format("%.2f", transaction.vatAmount)}")
+                
+                // ZIMRA Fiscal Fields
+                transaction.receipt?.let { receipt ->
+                    if (!receipt.fiscalDay.isNullOrBlank() || 
+                        !receipt.fiscalVerificationCode.isNullOrBlank() || 
+                        receipt.fiscalReceiptId != null || 
+                        !receipt.fiscalOperationId.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        HorizontalDivider()
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(text = "ZIMRA Fiscal", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = ZimGreen)
+                        if (!receipt.fiscalDay.isNullOrBlank()) 
+                            TxDetailRow("Fiscal Day No", receipt.fiscalDay)
+                        if (!receipt.fiscalVerificationCode.isNullOrBlank()) 
+                            TxDetailRow("(Code)", receipt.fiscalVerificationCode)
+                        if (receipt.fiscalReceiptId != null) 
+                            TxDetailRow("Invoice No", receipt.fiscalReceiptId.toString())
+                        if (!receipt.fiscalOperationId.isNullOrBlank()) 
+                            TxDetailRow("Operation ID", receipt.fiscalOperationId)
+                    }
+                }
+                
                 if (transaction.status == "VOIDED" || transaction.status == "VOID_PENDING" || transaction.status == "VOID_REJECTED") {
                     Spacer(modifier = Modifier.height(8.dp))
                     HorizontalDivider()

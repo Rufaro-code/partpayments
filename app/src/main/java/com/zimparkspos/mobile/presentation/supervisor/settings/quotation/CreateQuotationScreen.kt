@@ -49,39 +49,25 @@ fun CreateQuotationScreen(
 
     // ── Success overlay ───────────────────────────────────────────────────────
     if (uiState.success) {
-        Box(
-            modifier = Modifier.fillMaxSize()
-                .background(Brush.verticalGradient(listOf(ZimGreen, Color(0xFF1B5E20)))),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.padding(32.dp)
-            ) {
-                Box(
-                    modifier = Modifier.size(96.dp)
-                        .background(Color.White.copy(alpha = 0.15f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.CheckCircle, null,
-                        tint = Color.White, modifier = Modifier.size(60.dp))
+        AlertDialog(
+            onDismissRequest = { navController.popBackStack() },
+            title = { Text("Quotation Saved!", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Ref: ${uiState.ref}", color = ZimTextSecondary)
+                    if (uiState.total.isNotBlank()) {
+                        Text("Total: USD ${uiState.total}", fontWeight = FontWeight.SemiBold)
+                    }
                 }
-                Text("Quotation Saved!",
-                    fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("Ref: ${uiState.ref}",
-                    fontSize = 14.sp, color = Color.White.copy(alpha = 0.8f))
-                if (uiState.total.isNotBlank()) {
-                    Text("Total: USD ${uiState.total}",
-                        fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                        color = ZimYellow)
+            },
+            confirmButton = {
+                TextButton(onClick = { navController.popBackStack() }) {
+                    Text("OK")
                 }
-                Spacer(Modifier.height(8.dp))
-                CircularProgressIndicator(color = Color.White.copy(alpha = 0.6f),
-                    strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
-                Text("Returning...", fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f))
-            }
-        }
+            },
+            containerColor = ZimSurface,
+            tonalElevation = 8.dp
+        )
         return
     }
 
@@ -111,22 +97,23 @@ fun CreateQuotationScreen(
     }
 
     Scaffold(
+        containerColor = ZimBackground,
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text("New Quotation", fontWeight = FontWeight.Bold,
-                            color = ZimYellow, fontSize = 16.sp)
+                        Text("Create Quotation", fontWeight = FontWeight.Bold,
+                            color = ZimTextPrimary, fontSize = 18.sp)
                         Text("${uiState.items.size} item${if (uiState.items.size != 1) "s" else ""}",
-                            fontSize = 11.sp, color = ZimYellow.copy(alpha = 0.7f))
+                            fontSize = 12.sp, color = ZimTextSecondary)
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = ZimYellow)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = ZimGreen)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = ZimGreen)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = ZimSurface)
             )
         },
         bottomBar = {
@@ -174,11 +161,38 @@ fun CreateQuotationScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(ZimBackground)
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = ZimSurface),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Quotation Summary", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ZimTextPrimary)
+                    Text("Add items, set dates and save the quotation.", fontSize = 13.sp, color = ZimTextSecondary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Items", fontSize = 13.sp, color = ZimTextSecondary)
+                        Text("${uiState.items.size}", fontWeight = FontWeight.Bold, color = ZimTextPrimary)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Expected total", fontSize = 13.sp, color = ZimTextSecondary)
+                        Text("USD ${uiState.total.takeIf { it.isNotBlank() } ?: "0.00"}", fontWeight = FontWeight.Bold, color = ZimGreen)
+                    }
+                }
+            }
 
             // ── Section: Quotation Info ───────────────────────────────────────
             SectionCard(title = "QUOTATION INFO", icon = Icons.Default.Description) {

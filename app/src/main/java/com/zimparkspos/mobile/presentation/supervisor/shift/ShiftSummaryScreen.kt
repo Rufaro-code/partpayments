@@ -19,6 +19,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
+import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
 import com.zimparkspos.mobile.domain.model.CloseShiftData
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.ui.theme.ZimBlue
@@ -38,8 +43,44 @@ fun ShiftSummaryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    LaunchedEffect(username) {
-        viewModel.loadSummary(username)
+    var showCloseDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(username) { viewModel.loadSummary(username) }
+
+    // Navigate back after successful close
+    LaunchedEffect(uiState.isClosed) {
+        if (uiState.isClosed) navController.popBackStack()
+    }
+
+    // Close confirmation dialog
+    if (showCloseDialog) {
+        AlertDialog(
+            onDismissRequest = { showCloseDialog = false },
+            title = { Text("Close Shift", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("Close ${uiState.summary?.id} for ${uiState.summary?.operator}?\n\nThis will permanently close the shift without requiring a cashup from the operator.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showCloseDialog = false; viewModel.closeShift(username) },
+                    colors = ButtonDefaults.buttonColors(containerColor = ZimRed)
+                ) { Text("🔒 Close Shift", color = Color.White) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCloseDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    uiState.closeError?.let { err ->
+        AlertDialog(
+            onDismissRequest = viewModel::clearCloseError,
+            title = { Text("Close Failed") },
+            text = { Text(err) },
+            confirmButton = {
+                TextButton(onClick = viewModel::clearCloseError) { Text("OK") }
+            }
+        )
     }
 
     Scaffold(
@@ -47,12 +88,10 @@ fun ShiftSummaryScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text(
-                            text = "Shift Summary",
-                            fontWeight = FontWeight.Bold,
-                            color = ZimYellow,
-                            fontSize = 18.sp
-                        )
+                        Text("Shift Review", fontWeight = FontWeight.Bold, color = ZimYellow, fontSize = 18.sp)
+                        uiState.summary?.let {
+                            Text(it.id, color = ZimYellow.copy(alpha = 0.7f), fontSize = 12.sp)
+                        }
                     }
                 },
                 navigationIcon = {
@@ -62,19 +101,17 @@ fun ShiftSummaryScreen(
                 },
                 actions = {
                     if (uiState.summary?.status == "Open") {
-                        TextButton(
-                            onClick = {
-                                navController.navigate(NavRoutes.closeShift(username))
-                            }
-                        ) {
-                            Icon(
-                                Icons.Default.Lock,
-                                contentDescription = null,
-                                tint = ZimYellow,
-                                modifier = Modifier.size(16.dp)
+                        if (uiState.isClosing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp).padding(end = 8.dp),
+                                color = ZimYellow, strokeWidth = 2.dp
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(text = "Close Shift", color = ZimYellow, fontSize = 13.sp)
+                        } else {
+                            TextButton(onClick = { showCloseDialog = true }) {
+                                Icon(Icons.Default.Lock, contentDescription = null, tint = ZimYellow, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Close Shift", color = ZimYellow, fontSize = 13.sp)
+                            }
                         }
                     }
                 },
@@ -119,8 +156,9 @@ fun ShiftSummaryScreen(
 
             uiState.summary != null -> {
                 ShiftSummaryContent(
-                    summary = uiState.summary!!,
-                    modifier = Modifier.padding(padding)
+                    summary      = uiState.summary!!,
+                    transactions = uiState.transactions,
+                    modifier     = Modifier.padding(padding)
                 )
             }
         }
@@ -128,7 +166,7 @@ fun ShiftSummaryScreen(
 }
 
 @Composable
-fun ShiftSummaryContent(summary: CloseShiftData, modifier: Modifier = Modifier) {
+fun ShiftSummaryContent(summary: CloseShiftData, transactions: List<TransactionResponse> = emptyList(), modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -272,6 +310,64 @@ fun ShiftSummaryContent(summary: CloseShiftData, modifier: Modifier = Modifier) 
                             value = String.format("%.2f", amount),
                             valueColor = ZimGreen
                         )
+                    }
+                }
+            }
+        }
+
+        // ── Transactions list ────────────────────────────────────────────────
+        if (transactions.isNotEmpty()) {
+            Text(
+                text = "Transactions (${transactions.size})",
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            transactions.forEach { txn ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(8.dp),
+                    elevation = CardDefaults.cardElevation(2.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(txn.ref, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(
+                                text = txn.itemsList.joinToString(", ") { it.descr },
+                                fontSize = 11.sp, color = Color.Gray,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                            Text("${txn.txDate}  ${txn.txTime}", fontSize = 11.sp, color = Color.Gray)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = "${txn.currency} ${String.format("%.2f", txn.amount)}",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = if (txn.status == "PAID") ZimGreen else ZimRed
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .background(
+                                        if (txn.status == "PAID") Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
+                                        RoundedCornerShape(4.dp)
+                                    )
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = txn.status,
+                                    fontSize = 10.sp,
+                                    color = if (txn.status == "PAID") ZimGreen else ZimRed
+                                )
+                            }
+                        }
                     }
                 }
             }

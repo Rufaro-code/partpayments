@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
+import com.zimparkspos.mobile.BuildConfig
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +29,7 @@ fun RevenueDetailScreen(
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isBlind = BuildConfig.BLIND_CASHUP == "true"
 
     Scaffold(
         topBar = {
@@ -83,11 +85,19 @@ fun RevenueDetailScreen(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "USD ${String.format("%.2f", data?.totalRevenue ?: 0.0)}",
+                                text = if (isBlind) "*****" else "USD ${String.format("%.2f", data?.totalRevenue ?: 0.0)}",
                                 color = ZimYellow,
                                 fontSize = 32.sp,
                                 fontWeight = FontWeight.Bold
                             )
+                            if ((data?.totalVoids ?: 0) > 0 || (data?.totalCreditNotes ?: 0) > 0) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "This shift includes voids or credit note adjustments.",
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    fontSize = 12.sp
+                                )
+                            }
                         }
                     }
                 }
@@ -113,7 +123,7 @@ fun RevenueDetailScreen(
                             Text(text = "No data available", fontSize = 13.sp, color = Color.Gray)
                         } else {
                             data!!.revenueByCurrency.forEach { (currency, amount) ->
-                                if (amount > 0) RevenueDetailRow(label = currency, amount = amount)
+                                if (amount > 0) RevenueDetailRow(label = currency, amount = amount, isBlind = isBlind)
                             }
                         }
                     }
@@ -140,7 +150,7 @@ fun RevenueDetailScreen(
                             Text(text = "No data available", fontSize = 13.sp, color = Color.Gray)
                         } else {
                             data!!.revenueByPaymentType.forEach { (type, amount) ->
-                                if (amount > 0) RevenueDetailRow(label = type, amount = amount)
+                                if (amount > 0) RevenueDetailRow(label = type, amount = amount, isBlind = isBlind)
                             }
                         }
                     }
@@ -166,7 +176,7 @@ fun RevenueDetailScreen(
 }
 
 @Composable
-private fun RevenueDetailRow(label: String, amount: Double) {
+private fun RevenueDetailRow(label: String, amount: Double, isBlind: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -176,7 +186,7 @@ private fun RevenueDetailRow(label: String, amount: Double) {
     ) {
         Text(text = label, color = Color.Gray, fontSize = 14.sp)
         Text(
-            text = String.format("%.2f", amount),
+            text = if (isBlind) "*****" else String.format("%.2f", amount),
             fontWeight = FontWeight.SemiBold,
             fontSize = 14.sp,
             color = ZimGreen

@@ -17,6 +17,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -28,6 +32,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import com.zimparkspos.mobile.navigation.MainScaffold
 import com.zimparkspos.mobile.navigation.NavRoutes
+import com.zimparkspos.mobile.BuildConfig
 import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
@@ -179,6 +184,7 @@ fun OperatorDashboardScreen(
                             byeCurrency   = data.revenueByCurrency,
                             zwgToUsdRate  = uiState.zwgToUsdRate,
                             zarToUsdRate  = uiState.zarToUsdRate,
+                            isBlind       = BuildConfig.BLIND_CASHUP == "true",
                             onClick       = { navController.navigate(NavRoutes.REVENUE_DETAIL) }
                         )
                         StatTile(
@@ -204,7 +210,12 @@ fun OperatorDashboardScreen(
                             value = data.totalVoids.toString(),
                             tileColor = ZimRed,
                             textColor = Color.White,
-                            onClick = {}
+                            onClick = {
+                                navController.navigate(NavRoutes.transactionHistory("voids")) {
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
                         )
                         StatTile(
                             modifier = Modifier.weight(1f),
@@ -213,7 +224,12 @@ fun OperatorDashboardScreen(
                             value = data.totalCreditNotes.toString(),
                             tileColor = ZimRedLight,
                             textColor = Color.White,
-                            onClick = {}
+                            onClick = {
+                                navController.navigate(NavRoutes.transactionHistory("credits")) {
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
                         )
                     }
                 } ?: run {
@@ -348,6 +364,7 @@ private fun RevenueTile(
     byeCurrency  : Map<String, Double>,
     zwgToUsdRate : Double             = 0.0,   // ZWG per 1 USD
     zarToUsdRate : Double             = 0.0,   // ZAR per 1 USD
+    isBlind      : Boolean            = false,
     onClick      : () -> Unit
 ) {
     // Consolidate all currencies to USD:
@@ -395,8 +412,12 @@ private fun RevenueTile(
                 Text("USD", fontSize = 11.sp, fontWeight = FontWeight.Bold,
                     color = ZimYellow.copy(alpha = 0.8f),
                     modifier = Modifier.padding(bottom = 3.dp))
-                Text(String.format("%.2f", consolidatedUsd),
-                    fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = ZimYellow)
+                Text(
+                    text = if (isBlind) "*****" else String.format("%.2f", consolidatedUsd),
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = ZimYellow
+                )
             }
 
             Text("Shift Revenue", fontSize = 11.sp, fontWeight = FontWeight.Bold,
@@ -418,7 +439,13 @@ private fun StatTile(
     onClick: () -> Unit
 ) {
     Card(
-        modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription = "$label, $value"
+                role = Role.Button
+            }
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = tileColor),
         elevation = CardDefaults.cardElevation(4.dp)

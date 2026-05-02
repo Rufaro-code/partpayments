@@ -44,9 +44,12 @@ object NavRoutes {
 
     // Shared
     const val CREDIT_NOTES        = "credit_notes"
+    const val VOID_TRANSACTIONS    = "void_transactions"
+    const val TRANSACTION_REVIEW   = "transaction_review/{username}"
     const val CLOSE_SHIFT         = "close_shift/{username}"
     const val SHIFT_SUMMARY       = "shift_summary/{username}"
     const val TRANSACTION_HISTORY = "transaction_history"
+    const val TRANSACTION_HISTORY_FILTERED = "transaction_history_filtered/{filter}"
     const val TRANSACTION_DETAIL  = "transaction_detail/{ref}"
 
     // Quotations
@@ -56,9 +59,11 @@ object NavRoutes {
 
     // Helpers
     fun transactionDetail(id: String)                         = "transaction_detail/$id"
+    fun transactionHistory(filter: String)                    = "transaction_history_filtered/$filter"
     fun accountDetail(name: String, customerId: String)       = "account_detail/$name/$customerId"
     fun otpVerification(phoneNumber: String)                  = "otp_verification/$phoneNumber"
     fun resetPassword(phoneNumber: String, otp: String)       = "reset_password/$phoneNumber/$otp"
+    fun transactionReview(username: String)                   = "transaction_review/$username"
     fun closeShift(username: String)                          = "close_shift/$username"
     fun shiftSummary(username: String)                        = "shift_summary/$username"
     fun userPermissions(operatorId: String)                   = "user_permissions/$operatorId"

@@ -18,10 +18,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import com.zimparkspos.mobile.data.remote.dto.CreditNoteResponse
 import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
+import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.presentation.shared.viewmodel.CreditNoteUiState
 import com.zimparkspos.mobile.presentation.shared.viewmodel.CreditNoteViewModel
 import com.zimparkspos.mobile.ui.theme.ZimBrown
@@ -33,9 +36,15 @@ import com.zimparkspos.mobile.ui.theme.ZimRed
 @Composable
 fun CreditNoteScreen(
     navController: NavController,
+    defaultTab: Int = 0,
     viewModel: CreditNoteViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val screenTitle = if (defaultTab == 1) "Pending Voids" else "Credit Notes"
+
+    LaunchedEffect(defaultTab) {
+        viewModel.onTabSelected(defaultTab)
+    }
     val snackbarHostState = remember { SnackbarHostState() }
 
     val pendingCreditNotes = uiState.allCreditNotes.count { it.status == "PENDING" }
@@ -60,7 +69,7 @@ fun CreditNoteScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Credit Notes & Voids",
+                        text = screenTitle,
                         fontWeight = FontWeight.Bold,
                         color = ZimYellow,
                         fontSize = 18.sp

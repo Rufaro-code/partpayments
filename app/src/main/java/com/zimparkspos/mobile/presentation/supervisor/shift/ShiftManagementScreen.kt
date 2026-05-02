@@ -114,7 +114,7 @@ fun ShiftManagementScreen(
                                 navController    = navController,
                                 shift            = shift,
                                 isClosing        = uiState.closingUsername == shift.operator,
-                                onCloseShift     = { viewModel.closeShift(shift.operator) }
+                                onCloseShift     = { navController.navigate(NavRoutes.shiftSummary(shift.operator)) }
                             )
                         }
                     }
@@ -246,7 +246,7 @@ fun ActiveShiftCard(
                     )
                 } else {
                     Text(
-                        text       = "Close Shift",
+                        text       = "Review & Close",
                         color      = Color.White,
                         fontSize   = 12.sp,
                         fontWeight = FontWeight.Bold

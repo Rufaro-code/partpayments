@@ -2,10 +2,15 @@ package com.zimparkspos.mobile.presentation.supervisor.shift
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.zimparkspos.mobile.core.utils.ApiResult
+import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
 import com.zimparkspos.mobile.data.repository.ShiftRepository
+import com.zimparkspos.mobile.data.repository.TransactionRepository
 import com.zimparkspos.mobile.domain.model.CloseShiftData
 import com.zimparkspos.mobile.domain.model.ShiftResult
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -13,13 +18,18 @@ import javax.inject.Inject
 
 data class ShiftSummaryUiState(
     val summary: CloseShiftData? = null,
+    val transactions: List<TransactionResponse> = emptyList(),
     val isLoading: Boolean = false,
-    val errorMessage: String? = null
+    val isClosing: Boolean = false,
+    val isClosed: Boolean = false,
+    val errorMessage: String? = null,
+    val closeError: String? = null
 )
 
 @HiltViewModel
 class ShiftSummaryViewModel @Inject constructor(
-    private val repository: ShiftRepository
+    private val repository: ShiftRepository,
+    private val transactionRepository: TransactionRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ShiftSummaryUiState())
@@ -28,21 +38,53 @@ class ShiftSummaryViewModel @Inject constructor(
     fun loadSummary(username: String) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
-            when (val result = repository.getShiftSummary(username)) {
-                is ShiftResult.CloseSuccess -> {
-                    _uiState.value = _uiState.value.copy(
-                        summary = result.shift,
-                        isLoading = false
-                    )
+            coroutineScope {
+                val summaryDeferred = async {
+                    repository.getShiftSummary(username)
                 }
-                is ShiftResult.Error -> {
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        errorMessage = result.message
-                    )
+                val summaryResult = summaryDeferred.await()
+
+                when (summaryResult) {
+                    is ShiftResult.CloseSuccess -> {
+                        val shiftId = summaryResult.shift.id
+                        // Load transactions in parallel
+                        val txns = try { repository.getShiftTransactions(shiftId) } catch (_: Exception) { emptyList() }
+                        _uiState.value = _uiState.value.copy(
+                            summary      = summaryResult.shift,
+                            transactions = txns,
+                            isLoading    = false
+                        )
+                    }
+                    is ShiftResult.Error -> {
+                        _uiState.value = _uiState.value.copy(
+                            isLoading    = false,
+                            errorMessage = summaryResult.message
+                        )
+                    }
+                    else -> { _uiState.value = _uiState.value.copy(isLoading = false) }
                 }
-                else -> {}
             }
         }
     }
+
+    // Supervisor closes the shift directly — passes empty cashupLines (supervisor bypass)
+    fun closeShift(username: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isClosing = true, closeError = null)
+            when (val result = repository.closeShift(username, emptyList())) {
+                is ShiftResult.CloseSuccess -> {
+                    _uiState.value = _uiState.value.copy(isClosing = false, isClosed = true)
+                }
+                is ShiftResult.Error -> {
+                    _uiState.value = _uiState.value.copy(
+                        isClosing  = false,
+                        closeError = result.message
+                    )
+                }
+                else -> _uiState.value = _uiState.value.copy(isClosing = false)
+            }
+        }
+    }
+
+    fun clearCloseError() { _uiState.value = _uiState.value.copy(closeError = null) }
 }

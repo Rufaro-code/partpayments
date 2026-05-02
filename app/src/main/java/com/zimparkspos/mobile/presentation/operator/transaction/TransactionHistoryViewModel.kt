@@ -20,6 +20,7 @@ data class TransactionHistoryUiState(
     val filteredTransactions: List<TransactionResponse> = emptyList(),
     val searchQuery: String = "",
     val role: String = "",
+    val filter: String = "",
     val scopeLabel: String = "",
     val isLoading: Boolean = false,
     val errorMessage: String? = null
@@ -38,27 +39,31 @@ class TransactionHistoryViewModel @Inject constructor(
         loadTransactions()
     }
 
-    fun loadTransactions() {
+    fun loadTransactions(filter: String? = null) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+            val normalizedFilter = filter?.lowercase()?.trim() ?: ""
 
             val role = sessionManager.getRole()?.uppercase() ?: "OPERATOR"
 
             when (role) {
 
                 "OPERATOR" -> {
-
                     val shiftUuid = sessionManager.getShiftId() ?: ""
-                    val shiftRef  = sessionManager.getShiftId() ?: ""  
-
                     when (val result = repository.getTransactions(shiftId = shiftUuid)) {
                         is ApiResult.Success -> {
                             val txns = result.data
+                            val filtered = applyFilter(txns, normalizedFilter)
                             _uiState.value = _uiState.value.copy(
                                 allTransactions = txns,
-                                filteredTransactions = txns,
+                                filteredTransactions = applySearch(filtered, _uiState.value.searchQuery),
                                 role = role,
-//                                scopeLabel = "Active Shift",
+                                filter = normalizedFilter,
+                                scopeLabel = when (normalizedFilter) {
+                                    "voids" -> "Voids"
+                                    "credits" -> "Credit Notes"
+                                    else -> "Active Shift"
+                                },
                                 isLoading = false
                             )
                         }
@@ -79,11 +84,17 @@ class TransactionHistoryViewModel @Inject constructor(
                     when (val result = repository.getTransactions()) {
                         is ApiResult.Success -> {
                             val todayTxns = result.data.filter { it.txDate == todayLabel }
+                            val filtered = applyFilter(todayTxns, normalizedFilter)
                             _uiState.value = _uiState.value.copy(
                                 allTransactions = todayTxns,
-                                filteredTransactions = todayTxns,
+                                filteredTransactions = applySearch(filtered, _uiState.value.searchQuery),
                                 role = role,
-                                scopeLabel = "Today · $todayLabel",
+                                filter = normalizedFilter,
+                                scopeLabel = when (normalizedFilter) {
+                                    "voids" -> "Voids · $todayLabel"
+                                    "credits" -> "Credit Notes · $todayLabel"
+                                    else -> "Today · $todayLabel"
+                                },
                                 isLoading = false
                             )
                         }
@@ -100,21 +111,33 @@ class TransactionHistoryViewModel @Inject constructor(
         }
     }
 
+    private fun applyFilter(transactions: List<TransactionResponse>, filter: String): List<TransactionResponse> {
+        if (filter.isBlank()) return transactions
+        return when (filter) {
+            "voids" -> transactions.filter { it.status.startsWith("VOID") }
+            "credits" -> transactions.filter {
+                it.status.startsWith("CN") || it.status.contains("CREDIT", ignoreCase = true)
+            }
+            else -> transactions
+        }
+    }
+
+    private fun applySearch(transactions: List<TransactionResponse>, query: String): List<TransactionResponse> {
+        if (query.isBlank()) return transactions
+        return transactions.filter {
+            it.ref.contains(query, ignoreCase = true) ||
+                    it.customerName?.contains(query, ignoreCase = true) == true ||
+                    it.operatorName.contains(query, ignoreCase = true) ||
+                    it.txDate.contains(query, ignoreCase = true) ||
+                    it.status.contains(query, ignoreCase = true)
+        }
+    }
+
 
 
     fun onSearch(query: String) {
         _uiState.value = _uiState.value.copy(searchQuery = query)
-        val filtered = if (query.isBlank()) {
-            _uiState.value.allTransactions
-        } else {
-            _uiState.value.allTransactions.filter {
-                it.ref.contains(query, ignoreCase = true) ||
-                        it.customerName?.contains(query, ignoreCase = true) == true ||
-                        it.operatorName.contains(query, ignoreCase = true) ||
-                        it.txDate.contains(query, ignoreCase = true) ||
-                        it.status.contains(query, ignoreCase = true)
-            }
-        }
+        val filtered = applySearch(applyFilter(_uiState.value.allTransactions, _uiState.value.filter), query)
         _uiState.value = _uiState.value.copy(filteredTransactions = filtered)
     }
 }

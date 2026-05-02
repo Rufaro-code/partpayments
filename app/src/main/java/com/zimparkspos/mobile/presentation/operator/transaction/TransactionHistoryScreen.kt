@@ -32,14 +32,14 @@ import com.zimparkspos.mobile.ui.theme.ZimYellow
 @Composable
 fun TransactionHistoryScreen(
     navController: NavController,
+    filter: String? = null,
     viewModel: TransactionHistoryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val isSupervisor = uiState.role == "SUPERVISOR" || uiState.role == "ADMIN"
 
-    val navBackStackEntry = navController.currentBackStackEntry
-    LaunchedEffect(navBackStackEntry) {
-        viewModel.loadTransactions()
+    LaunchedEffect(filter) {
+        viewModel.loadTransactions(filter)
     }
 
     Scaffold(

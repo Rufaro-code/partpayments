@@ -1,6 +1,12 @@
 package com.zimparkspos.mobile.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -34,6 +40,7 @@ import com.zimparkspos.mobile.presentation.supervisor.settings.products.ProductF
 import com.zimparkspos.mobile.presentation.supervisor.shift.OpenShiftScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftManagementScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftSummaryScreen
+import com.zimparkspos.mobile.presentation.supervisor.shift.SupervisorTransactionReviewScreen
 
 @Composable
 fun NavGraph(
@@ -72,6 +79,10 @@ fun NavGraph(
         }
         composable(NavRoutes.TRANSACTION_HISTORY) {
             TransactionHistoryScreen(navController = navController)
+        }
+        composable(NavRoutes.TRANSACTION_HISTORY_FILTERED) { backStackEntry ->
+            val filter = backStackEntry.arguments?.getString("filter")
+            TransactionHistoryScreen(navController = navController, filter = filter)
         }
         composable(NavRoutes.TRANSACTION_DETAIL) { backStackEntry ->
             TransactionDetailScreen(
@@ -134,16 +145,27 @@ fun NavGraph(
             ShiftManagementScreen(navController = navController)
         }
         composable(NavRoutes.CREDIT_NOTES) {
-            CreditNoteScreen(navController = navController)
+            CreditNoteScreen(navController = navController, defaultTab = 0)
+        }
+        composable(NavRoutes.VOID_TRANSACTIONS) {
+            CreditNoteScreen(navController = navController, defaultTab = 1)
         }
         composable(NavRoutes.OPEN_SHIFT) {
             OpenShiftScreen(navController = navController)
         }
         composable(NavRoutes.REPORTS) {
-            // Coming soon
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("Reports — coming soon", color = Color.Gray)
+            }
         }
         composable(NavRoutes.SHIFT_SUMMARY) { backStackEntry ->
             ShiftSummaryScreen(
+                navController = navController,
+                username      = backStackEntry.arguments?.getString("username") ?: ""
+            )
+        }
+        composable(NavRoutes.TRANSACTION_REVIEW) { backStackEntry ->
+            SupervisorTransactionReviewScreen(
                 navController = navController,
                 username      = backStackEntry.arguments?.getString("username") ?: ""
             )

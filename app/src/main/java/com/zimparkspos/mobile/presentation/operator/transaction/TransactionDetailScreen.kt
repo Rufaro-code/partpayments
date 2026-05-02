@@ -12,6 +12,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -122,6 +125,7 @@ fun TransactionDetailScreen(
                     isVoiding        = uiState.isVoiding,
                     isReceiptPrinted = uiState.isReceiptPrinted,
                     isTicketsPrinted = uiState.isTicketsPrinted,
+                    isFetchingFiscal = uiState.isFetchingFiscal,
                     modifier         = Modifier.padding(padding),
                     onReprint        = { viewModel.reprintReceipt() },
                     onReprintEntry   = { viewModel.reprintEntryTickets() },
@@ -140,6 +144,7 @@ fun TransactionDetailContent(
     isVoiding: Boolean,
     isReceiptPrinted: Boolean = false,
     isTicketsPrinted: Boolean = false,
+    isFetchingFiscal: Boolean = false,
     modifier: Modifier = Modifier,
     onReprint: () -> Unit,
     onReprintEntry: () -> Unit,
@@ -210,28 +215,42 @@ fun TransactionDetailContent(
                 transaction.receipt?.let { TxDetailRow("Receipt No.", it.receiptNumber) }
                 TxDetailRow("VAT Rate", "${transaction.vatRate}%")
                 TxDetailRow("VAT Amount", "${transaction.currency} ${String.format("%.2f", transaction.vatAmount)}")
-                
+
                 // ZIMRA Fiscal Fields
-                transaction.receipt?.let { receipt ->
-                    if (!receipt.fiscalDay.isNullOrBlank() || 
-                        !receipt.fiscalVerificationCode.isNullOrBlank() || 
-                        receipt.fiscalReceiptId != null || 
-                        !receipt.fiscalOperationId.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        HorizontalDivider()
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(text = "ZIMRA Fiscal", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = ZimGreen)
-                        if (!receipt.fiscalDay.isNullOrBlank()) 
-                            TxDetailRow("Fiscal Day No", receipt.fiscalDay)
-                        if (!receipt.fiscalVerificationCode.isNullOrBlank()) 
-                            TxDetailRow("(Code)", receipt.fiscalVerificationCode)
-                        if (receipt.fiscalReceiptId != null) 
-                            TxDetailRow("Invoice No", receipt.fiscalReceiptId.toString())
-                        if (!receipt.fiscalOperationId.isNullOrBlank()) 
-                            TxDetailRow("Operation ID", receipt.fiscalOperationId)
+                Spacer(modifier = Modifier.height(8.dp))
+                HorizontalDivider()
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("ZIMRA Fiscal", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = ZimGreen)
+                if (!transaction.virtualDeviceId.isNullOrBlank())
+                    TxDetailRow("Device ID", transaction.virtualDeviceId!!)
+                val txReceipt = transaction.receipt
+                when {
+                    txReceipt?.fiscalStatus == "SUCCESS" -> {
+                        if (!txReceipt.fiscalDay.isNullOrBlank())
+                            TxDetailRow("Fiscal Day No", txReceipt.fiscalDay!!)
+                        if (!txReceipt.fiscalVerificationCode.isNullOrBlank())
+                            TxDetailRow("Code", txReceipt.fiscalVerificationCode!!)
+                        if (txReceipt.fiscalReceiptId != null)
+                            TxDetailRow("Invoice No", txReceipt.fiscalReceiptId.toString())
+                        if (!txReceipt.fiscalOperationId.isNullOrBlank())
+                            TxDetailRow("Operation ID", txReceipt.fiscalOperationId!!)
                     }
+                    isFetchingFiscal -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp, color = ZimGreen)
+                            Text("Fetching fiscal data...", fontSize = 12.sp, color = Color.Gray)
+                        }
+                    }
+                    txReceipt?.fiscalStatus == "FAILED" ->
+                        Text("Fiscalization failed", fontSize = 12.sp, color = Color(0xFFCC2200))
+                    else ->
+                        Text("No fiscal data", fontSize = 12.sp, color = Color.Gray)
                 }
-                
+
                 if (transaction.status == "VOIDED" || transaction.status == "VOID_PENDING" || transaction.status == "VOID_REJECTED") {
                     Spacer(modifier = Modifier.height(8.dp))
                     HorizontalDivider()

@@ -89,6 +89,9 @@ dependencies {
     implementation(libs.room.ktx)
     kapt(libs.room.compiler)
 
+    // OkHttp EventSource for SSE
+    implementation("com.squareup.okhttp3:okhttp-sse:4.12.0")
+
     // Newland N910 Pro printer SDK
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar", "*.aar"))))
 }

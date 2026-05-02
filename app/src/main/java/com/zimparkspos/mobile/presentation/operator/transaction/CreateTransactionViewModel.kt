@@ -100,7 +100,7 @@ data class CreateTransactionUiState(
     // Navigation / async state
     val currentStep: Int = 0,
     val isLoading: Boolean = false,
-    val isFetchingFiscal: Boolean = false,  // true while background fiscal poll is running
+    val isFetchingFiscal: Boolean = false,
     val errorMessage: String? = null,
     val successTransaction: TransactionResponse? = null,
     val isPrinting: Boolean           = false,
@@ -559,13 +559,18 @@ class CreateTransactionViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = state.copy(isPrinting = true, printMessage = null)
 
-            // Build QR content from fiscal data (now populated by retry mechanism)
+            // QR from fiscal response — same URL as main receipt
             val qrContent = txn.receipt?.fiscalQrUrl?.takeIf { it.isNotBlank() }
-                ?: if (txn.receipt != null)
-                    "https://fdms.zimra.co.zw/verify/${txn.receipt.receiptNumber}" else ""
+                ?: txn.receipt?.receiptNumber?.let { "https://fdms.zimra.co.zw/verify/$it" }
+                ?: ""
 
-            // Print one ticket per entry item
-            val entryItems = txn.itemsList.filter { it.quantity > 0 }
+            // Only print tickets for entry-type products.
+            // The backend itemsList has no isEntry flag, so we match against the cart items
+            // that were marked as entry products when added.
+            val entryProductCodes = state.cartItems.filter { it.isEntry }.map { it.productCode }.toSet()
+            val entryItems = txn.itemsList.filter {
+                it.productCode in entryProductCodes || entryProductCodes.isEmpty()
+            }
             var lastResult: PrintResult = PrintResult.NotAvailable
             entryItems.forEachIndexed { idx, item ->
                 repeat(item.quantity) { i ->
@@ -724,28 +729,28 @@ class CreateTransactionViewModel @Inject constructor(
 
             when (val result = transactionRepository.createTransaction(request)) {
                 is ApiResult.Success -> {
-                    // Fill virtualDeviceId from local prefs if backend didn't echo it back
                     val localId = devicePreferences.getDeviceId()
                     val txnData = if (result.data.virtualDeviceId.isNullOrBlank() && (localId ?: 0L) > 0L)
                         result.data.copy(virtualDeviceId = localId.toString())
                     else result.data
 
-                    // ── Show success screen immediately — don't block on fiscal data ──
-                    // Fiscal fields will update in the background once they arrive.
+                    val fiscEnabled = devicePreferences.isFiscalizationEnabled()
+                    val needsFiscal = fiscEnabled && !hasFiscalData(txnData)
+
+                    // Show success screen immediately — never block on fiscal polling
                     _uiState.value = _uiState.value.copy(
                         isLoading              = false,
-                        isFetchingFiscal       = devicePreferences.isFiscalizationEnabled() && !hasFiscalData(txnData),
+                        isFetchingFiscal       = needsFiscal,
                         successTransaction     = txnData,
                         receiptPrinted         = devicePreferences.isReceiptPrinted(txnData.ref),
                         entryTicketsPrinted    = devicePreferences.isEntryTicketsPrinted(txnData.ref)
                     )
                     if (state.cartItems.any { it.isEntry }) fetchEntryTickets(txnData.ref)
 
-                    // ── Background: poll fiscal data and update screen when ready ──
-                    if (devicePreferences.isFiscalizationEnabled() && !hasFiscalData(txnData)) {
+                    // Background: poll fiscal data and silently update screen when ready
+                    if (needsFiscal) {
                         viewModelScope.launch {
                             val withFiscal = retryFiscalDataFetch(txnData.ref, txnData)
-                            // Re-apply virtualDeviceId — fresh GET response may not echo it back
                             val final = if (withFiscal.virtualDeviceId.isNullOrBlank() && (localId ?: 0L) > 0L)
                                 withFiscal.copy(virtualDeviceId = localId.toString())
                             else withFiscal
@@ -774,8 +779,8 @@ class CreateTransactionViewModel @Inject constructor(
 
         var attempt = 0
         var current = initial
-        val maxRetries = 6        // max ~13s total (300+600+1200+2400+3000+3000)
-        var delayMs = 300L
+        val maxRetries = 5      // max ~10s total (500+1000+2000+3000+3000)
+        var delayMs = 500L
 
         while (attempt < maxRetries && !hasFiscalData(current)) {
             delay(delayMs)
@@ -792,7 +797,6 @@ class CreateTransactionViewModel @Inject constructor(
 
     private fun hasFiscalData(tx: TransactionResponse): Boolean {
         val receipt = tx.receipt ?: return false
-        // Definitive terminal states — stop polling regardless of field population
         if (receipt.fiscalStatus == "SUCCESS" || receipt.fiscalStatus == "FAILED") return true
         return !receipt.fiscalDay.isNullOrBlank() ||
                 !receipt.fiscalVerificationCode.isNullOrBlank() ||

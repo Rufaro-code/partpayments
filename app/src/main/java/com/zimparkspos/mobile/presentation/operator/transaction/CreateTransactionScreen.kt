@@ -1111,8 +1111,12 @@ fun ReceiptCard(
     val totalDisplay     = if (isUSD) totalUSD else totalUSD * rate
     val changeDisplay    = (totalPaidDisplay - totalDisplay).coerceAtLeast(0.0)
 
-    val qrContent = "https://fdms.zimra.co.zw/Receipt/Result?DeviceId=0000012896&ReceiptDate=11%2F11%2F2024%2000%3A00%3A00&ReceiptGlobalNo=0000112439&ReceiptQrData=A6FF-E04B-F842-547B"
-    val qrBitmap: Bitmap = remember(qrContent) { generateQrCode(qrContent) }
+    // Use the actual ZIMRA QR URL from the fiscal response.
+    // Falls back to the verify URL using receiptNumber, then blank if no receipt yet.
+    val qrContent = transaction.receipt?.fiscalQrUrl?.takeIf { it.isNotBlank() }
+        ?: transaction.receipt?.receiptNumber?.let { "https://fdms.zimra.co.zw/verify/$it" }
+        ?: ""
+    val qrBitmap: Bitmap? = remember(qrContent) { if (qrContent.isNotBlank()) generateQrCode(qrContent) else null }
 
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(4.dp)) {
         Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1188,10 +1192,12 @@ fun ReceiptCard(
             Spacer(Modifier.height(8.dp))
 
             // ── QR & footer ────────────────────────────────────────────────────
-            Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "QR Code", modifier = Modifier.size(140.dp))
-            Spacer(Modifier.height(4.dp))
-            Text(text = "Verify receipt manually at", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
-            Text(text = "https://fdms.zimra.co.zw", fontSize = 11.sp, color = ZimGreenLight, textAlign = TextAlign.Center)
+            if (qrBitmap != null) {
+                Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "QR Code", modifier = Modifier.size(140.dp))
+                Spacer(Modifier.height(4.dp))
+                Text(text = "Verify receipt manually at", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
+                Text(text = "https://fdms.zimra.co.zw", fontSize = 11.sp, color = ZimGreenLight, textAlign = TextAlign.Center)
+            }
 
             // ── Fiscal block — all values from API response ────────────────
             Spacer(Modifier.height(8.dp))

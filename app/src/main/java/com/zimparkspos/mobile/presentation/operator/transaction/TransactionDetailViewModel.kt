@@ -25,6 +25,7 @@ import javax.inject.Inject
 
 data class TransactionDetailUiState(
     val transaction: TransactionResponse? = null,
+    val isFetchingFiscal: Boolean = false,
     val isReceiptPrinted: Boolean = false,
     val isTicketsPrinted: Boolean = false,
     val entryTickets: List<EntryTransactionResponse> = emptyList(),
@@ -57,22 +58,31 @@ class TransactionDetailViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isLoading = true)
             when (val result = repository.getTransaction(ref)) {
                 is ApiResult.Success -> {
-                    // Retry fiscal data if null (backend REQUIRES_NEW transaction race condition)
-                    val finalTxnData = retryFiscalDataFetch(ref, result.data)
+                    val txn = result.data
+                    val needsFiscal = devicePreferences.isFiscalizationEnabled() && !hasFiscalData(txn)
+                    // Show transaction immediately — do not block UI on fiscal polling
                     _uiState.value = _uiState.value.copy(
-                        transaction      = finalTxnData,
+                        transaction      = txn,
                         isLoading        = false,
+                        isFetchingFiscal = needsFiscal,
                         isReceiptPrinted = devicePreferences.isReceiptPrinted(ref),
                         isTicketsPrinted = devicePreferences.isEntryTicketsPrinted(ref)
                     )
-                    // Load entry tickets if transaction has entry
-                    if (finalTxnData.hasEntry) {
-                        loadEntryTickets(ref)
+                    if (txn.hasEntry == true) loadEntryTickets(ref)
+                    // Background fiscal poll — updates screen silently when data arrives
+                    if (needsFiscal) {
+                        viewModelScope.launch {
+                            val withFiscal = retryFiscalDataFetch(ref, txn)
+                            _uiState.value = _uiState.value.copy(
+                                isFetchingFiscal = false,
+                                transaction      = withFiscal
+                            )
+                        }
                     }
                 }
                 is ApiResult.Error -> {
                     _uiState.value = _uiState.value.copy(
-                        isLoading = false,
+                        isLoading    = false,
                         errorMessage = result.exception.message
                     )
                 }
@@ -104,20 +114,21 @@ class TransactionDetailViewModel @Inject constructor(
      *  Uses exponential backoff: 200ms, 400ms, 800ms, 1600ms, 3200ms (max 10 retries).
      *  Total max wait: ~12+ seconds.  */
     private suspend fun retryFiscalDataFetch(txRef: String, initial: TransactionResponse): TransactionResponse {
-        if (hasFiscalData(initial)) return initial  // Already populated
+        if (!devicePreferences.isFiscalizationEnabled()) return initial
+        if (hasFiscalData(initial)) return initial
 
         var attempt = 0
         var current = initial
-        val maxRetries = 10
-        var delayMs = 200L
+        val maxRetries = 5
+        var delayMs = 500L
 
         while (attempt < maxRetries && !hasFiscalData(current)) {
             delay(delayMs)
             when (val refetch = repository.getTransaction(txRef)) {
                 is ApiResult.Success -> current = refetch.data
-                else -> {}  // Silent fail, return what we have
+                else -> {}
             }
-            delayMs = minOf(delayMs * 2, 5000L)  // Cap at 5 seconds between retries
+            delayMs = minOf(delayMs * 2, 3000L)
             attempt++
         }
 
@@ -126,10 +137,12 @@ class TransactionDetailViewModel @Inject constructor(
 
     private fun hasFiscalData(tx: TransactionResponse): Boolean {
         val receipt = tx.receipt ?: return false
+        // Terminal states: backend already made its decision — stop polling
+        if (receipt.fiscalStatus == "SUCCESS" || receipt.fiscalStatus == "FAILED") return true
         return !receipt.fiscalDay.isNullOrBlank() ||
-               !receipt.fiscalVerificationCode.isNullOrBlank() ||
-               receipt.fiscalReceiptId != null ||
-               !receipt.fiscalOperationId.isNullOrBlank()
+                !receipt.fiscalVerificationCode.isNullOrBlank() ||
+                receipt.fiscalReceiptId != null ||
+                !receipt.fiscalOperationId.isNullOrBlank()
     }
 
     fun onVoidReasonChange(reason: String) {

@@ -76,7 +76,7 @@ data class TransactionBreakdown(
     val type: String,
     val currency: String,
     val amount: Double,
-    val bankCode: String
+    val bankCode: String? = null   // nullable — present in requests but not always in responses
 )
 
 data class TransactionVehicle(

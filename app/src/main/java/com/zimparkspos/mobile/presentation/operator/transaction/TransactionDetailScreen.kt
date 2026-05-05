@@ -211,6 +211,10 @@ fun TransactionDetailContent(
                 TxDetailRow("Shift", transaction.shiftId)
                 TxDetailRow("Customer", transaction.customerName ?: "Walk-in")
                 transaction.receipt?.let { TxDetailRow("Receipt No.", it.receiptNumber) }
+                transaction.receipt?.fiscalReceiptId?.let { TxDetailRow("fiscalReceiptId", it.toString()) }
+                transaction.receipt?.fiscalVerificationCode?.let { TxDetailRow("Code", it) }
+                transaction.receipt?.fiscalDay?.let { TxDetailRow("Fiscal Day No", it) }
+                transaction.receipt?.fiscalOperationId?.let { TxDetailRow("Fiscal Operation ID", it) }
                 TxDetailRow("VAT Rate", "${transaction.vatRate}%")
                 TxDetailRow("VAT Amount", "${transaction.currency} ${String.format("%.2f", transaction.vatAmount)}")
 
@@ -533,27 +537,29 @@ fun CreditNoteBottomSheet(
                 }
             }
 
-            // Notice Date
-            OutlinedTextField(
-                value = noticeDate,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Notice Date") },
-                placeholder = { Text("Select date") },
-                leadingIcon = {
-                    Icon(Icons.Default.DateRange, contentDescription = null)
-                },
-                trailingIcon = {
-                    IconButton(onClick = { showDatePicker = true }) {
-                        Icon(Icons.Default.CalendarMonth, contentDescription = "Pick date", tint = ZimGreen)
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showDatePicker = true },
-                singleLine = true,
-                shape = RoundedCornerShape(8.dp)
-            )
+            // Notice Date - only for Personal Illness
+            if (reason == "Personal Illness") {
+                OutlinedTextField(
+                    value = noticeDate,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Notice Date") },
+                    placeholder = { Text("Select date") },
+                    leadingIcon = {
+                        Icon(Icons.Default.DateRange, contentDescription = null)
+                    },
+                    trailingIcon = {
+                        IconButton(onClick = { showDatePicker = true }) {
+                            Icon(Icons.Default.CalendarMonth, contentDescription = "Pick date", tint = ZimGreen)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showDatePicker = true },
+                    singleLine = true,
+                    shape = RoundedCornerShape(8.dp)
+                )
+            }
 
             if (reason == "Personal Illness") {
                 Row(

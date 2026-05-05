@@ -48,6 +48,7 @@ object NavRoutes {
     const val TRANSACTION_REVIEW   = "transaction_review/{username}"
     const val CLOSE_SHIFT         = "close_shift/{username}"
     const val SHIFT_SUMMARY       = "shift_summary/{username}"
+    const val CLOSE_SHIFT_REVIEW  = "close_shift_review/{username}"
     const val TRANSACTION_HISTORY = "transaction_history"
     const val TRANSACTION_HISTORY_FILTERED = "transaction_history_filtered/{filter}"
     const val TRANSACTION_DETAIL  = "transaction_detail/{ref}"
@@ -66,6 +67,7 @@ object NavRoutes {
     fun transactionReview(username: String)                   = "transaction_review/$username"
     fun closeShift(username: String)                          = "close_shift/$username"
     fun shiftSummary(username: String)                        = "shift_summary/$username"
+    fun closeShiftReview(username: String)                    = "close_shift_review/$username"
     fun userPermissions(operatorId: String)                   = "user_permissions/$operatorId"
     fun editProduct(code: String)                             = "edit_product/$code"
     fun cashupDeclaration(

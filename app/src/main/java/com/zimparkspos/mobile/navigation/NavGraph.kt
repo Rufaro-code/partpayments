@@ -37,6 +37,7 @@ import com.zimparkspos.mobile.presentation.supervisor.settings.quotation.Supervi
 import com.zimparkspos.mobile.presentation.supervisor.settings.quotation.CreateQuotationScreen
 import com.zimparkspos.mobile.presentation.supervisor.settings.products.ManageProductsScreen
 import com.zimparkspos.mobile.presentation.supervisor.settings.products.ProductFormScreen
+import com.zimparkspos.mobile.presentation.supervisor.shift.CloseShiftReviewScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.OpenShiftScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftManagementScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftSummaryScreen
@@ -160,6 +161,12 @@ fun NavGraph(
         }
         composable(NavRoutes.SHIFT_SUMMARY) { backStackEntry ->
             ShiftSummaryScreen(
+                navController = navController,
+                username      = backStackEntry.arguments?.getString("username") ?: ""
+            )
+        }
+        composable(NavRoutes.CLOSE_SHIFT_REVIEW) { backStackEntry ->
+            CloseShiftReviewScreen(
                 navController = navController,
                 username      = backStackEntry.arguments?.getString("username") ?: ""
             )

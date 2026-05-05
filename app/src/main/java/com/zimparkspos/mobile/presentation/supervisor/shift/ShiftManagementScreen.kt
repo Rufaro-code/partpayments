@@ -136,12 +136,11 @@ fun ShiftManagementScreen(
                                 key   = { it.username }
                             ) { op ->
                                 OperatorShiftCard(
-                                    navController   = navController,
-                                    op              = op,
-                                    actionLabel     = "Close Shift",
-                                    actionColor     = ZimRed,
-                                    isActionRunning = uiState.closingUsername == op.username,
-                                    onAction        = { viewModel.closeShift(op.username) }
+                                    navController = navController,
+                                    op            = op,
+                                    actionLabel   = "Close Shift",
+                                    actionColor   = ZimRed,
+                                    onAction      = { navController.navigate(NavRoutes.closeShiftReview(op.username)) }
                                 )
                             }
                         }
@@ -232,7 +231,7 @@ private fun OperatorShiftCard(
     op             : OperatorShiftState,
     actionLabel    : String,
     actionColor    : Color,
-    isActionRunning: Boolean,
+    isActionRunning: Boolean = false,
     onAction       : () -> Unit
 ) {
     val cardColor = if (op.isActive)

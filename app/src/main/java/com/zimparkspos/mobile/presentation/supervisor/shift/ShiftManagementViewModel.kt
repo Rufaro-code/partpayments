@@ -29,12 +29,11 @@ data class OperatorShiftState(
 )
 
 data class ShiftManagementUiState(
-    val operators      : List<OperatorShiftState> = emptyList(),
-    val isLoading      : Boolean                  = false,
-    val closingUsername: String?                  = null,
+    val operators     : List<OperatorShiftState> = emptyList(),
+    val isLoading     : Boolean                  = false,
     val openingUsername: String?                  = null,
-    val successMessage : String?                  = null,
-    val errorMessage   : String?                  = null
+    val successMessage: String?                  = null,
+    val errorMessage  : String?                  = null
 )
 
 @HiltViewModel
@@ -87,56 +86,6 @@ class ShiftManagementViewModel @Inject constructor(
             )
 
             _uiState.value = _uiState.value.copy(operators = operators, isLoading = false)
-        }
-    }
-
-    /**
-     * Supervisor closes an operator's open shift.
-     *
-     * Backend behaviour (ShiftService.close — !selfClose path):
-     *   - Blocks if the shift has pending credit notes
-     *   - Blocks if the shift has pending void requests
-     *   - cashupLines are ignored — cashup is auto-approved with actuals
-     *   - Broadcasts a shiftClosed SSE event to the operator's session
-     *
-     * We pass emptyList() for cashupLines because the backend ignores them
-     * for supervisor-initiated closes and requires the field to be non-null.
-     */
-    fun closeShift(username: String) {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                closingUsername = username,
-                errorMessage    = null,
-                successMessage  = null
-            )
-            when (val result = repository.closeShift(username, emptyList())) {
-                is ShiftResult.CloseSuccess -> {
-                    // Update the row in place with the data returned by the close endpoint
-                    // so the card shows correct endFull/closedBy without a full reload.
-                    _uiState.value = _uiState.value.copy(
-                        closingUsername = null,
-                        operators       = _uiState.value.operators.map { op ->
-                            if (op.username == username)
-                                op.copy(
-                                    isActive = false,
-                                    endFull  = result.shift.end,
-                                    closedBy = result.shift.closedBy
-                                )
-                            else op
-                        }.sortedWith(
-                            compareByDescending<OperatorShiftState> { it.isActive }.thenBy { it.fullName }
-                        ),
-                        successMessage  = "Shift closed for $username"
-                    )
-                }
-                is ShiftResult.Error -> _uiState.value = _uiState.value.copy(
-                    closingUsername = null,
-                    // Surface backend errors directly: "pending credit notes",
-                    // "pending void requests", access denied, etc.
-                    errorMessage    = result.message
-                )
-                else -> _uiState.value = _uiState.value.copy(closingUsername = null)
-            }
         }
     }
 

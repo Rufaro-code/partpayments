@@ -39,12 +39,22 @@ class NetworkErrorHandler @Inject constructor() {
                     }
                     ApiResult.Error(ApiException.ServerException(errorMessage))
                 }
+                response.code() == 403 -> {
+                    val errorBody = response.errorBody()?.string()
+                    val errorMessage = try {
+                        Gson().fromJson(errorBody, ErrorBody::class.java).message
+                            .takeIf { it.isNotBlank() } ?: "Access forbidden. You don't have permission to access this resource."
+                    } catch (e: Exception) {
+                        "Access forbidden. You don't have permission to access this resource."
+                    }
+                    ApiResult.Error(ApiException.ServerException(errorMessage))
+                }
                 else -> {
                     val errorBody = response.errorBody()?.string()
                     val errorMessage = try {
                         Gson().fromJson(errorBody, ErrorBody::class.java).message
                     } catch (e: Exception) {
-                        "Something went wrong."
+                        "HTTP ${response.code()}: ${response.message()}"
                     }
                     ApiResult.Error(ApiException.ServerException(errorMessage))
                 }

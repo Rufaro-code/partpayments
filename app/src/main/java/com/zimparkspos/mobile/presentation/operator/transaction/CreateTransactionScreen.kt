@@ -1199,40 +1199,6 @@ fun ReceiptCard(
                 Text(text = "https://fdms.zimra.co.zw", fontSize = 11.sp, color = ZimGreenLight, textAlign = TextAlign.Center)
             }
 
-            // ── Fiscal block — all values from API response ────────────────
-            Spacer(Modifier.height(8.dp))
-            HorizontalDivider()
-            Spacer(Modifier.height(4.dp))
-            val receipt = transaction.receipt
-            // Device ID — always show when available
-            if (!transaction.virtualDeviceId.isNullOrBlank())
-                ReceiptDetailRow("Device ID:", transaction.virtualDeviceId!!)
-            // Fiscal fields — only populated on SUCCESS
-            if (receipt?.fiscalStatus == "SUCCESS") {
-                if (receipt.fiscalDay?.isNotBlank() == true)
-                    ReceiptDetailRow("Fiscal Day No:", receipt.fiscalDay!!)
-                if (receipt.fiscalVerificationCode?.isNotBlank() == true)
-                    ReceiptDetailRow("Code:", receipt.fiscalVerificationCode!!)
-                if (receipt.fiscalReceiptId != null)
-                    ReceiptDetailRow("Invoice No:", receipt.fiscalReceiptId.toString())
-            } else if (isFetchingFiscal) {
-                // Background fetch still running — show spinner
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = ZimGreen)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Fetching fiscal data...", fontSize = 11.sp, color = Color.Gray)
-                }
-            } else if (receipt?.fiscalStatus == "FAILED") {
-                Text("Fiscalization failed — contact supervisor",
-                    fontSize = 11.sp, color = Color(0xFFCC2200),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
-            }
-
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()
             Spacer(Modifier.height(8.dp))

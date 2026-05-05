@@ -154,47 +154,60 @@ class DeviceSettingsViewModel @Inject constructor(
                 }
             }
 
-            // ── Step 2: GET /external/device/{phoneSerial} — PUBLIC ───────────
-            // Backend corrected endpoint — accepts phoneSerial, returns station.
-            // No auth required (permitAll in SecurityConfig).
-            runCatching { fiscalizationApi.getDeviceByPhoneSerial(phoneSerial) }
-                .onSuccess { device ->
-                    val sId   = device.station?.id   ?: ""
-                    val sName = device.station?.name ?: ""
+            // ── Step 2: External FDMS — live deviceID + fiscal status ──────────
+            val extResult = runCatching { fiscalizationApi.getDeviceByPhoneSerial(phoneSerial) }
+            val extDevice = extResult.getOrNull()
 
-                    localRepo.saveFromExternal(device)
+            if (extDevice == null) {
+                val msg = extResult.exceptionOrNull()?.message ?: ""
+                _uiState.value = _uiState.value.copy(
+                    isSyncing   = false,
+                    syncMessage = when {
+                        msg.contains("404") || msg.contains("not found", ignoreCase = true) ->
+                            "Device not registered proceed to register"
+                        msg.contains("timeout", ignoreCase = true) ||
+                                msg.contains("connect", ignoreCase = true) ||
+                                msg.contains("Unable to resolve", ignoreCase = true) ->
+                            "Cannot reach server. Check backend URL in settings."
+                        else -> "Sync failed: $msg"
+                    }
+                )
+                return@launch
+            }
 
-                    applyFromDb(
-                        serial        = device.deviceSerialNo,
-                        deviceId      = device.deviceID,
-                        stationId     = sId,
-                        stationName   = sName,
-                        certValidTill = device.certValidTill ?: "",
-                        registeredAt  = device.linkedAt ?: "",
-                        fiscalStatus  = device.fiscalDayStatus
-                    )
+            localRepo.saveFromExternal(extDevice)
+            var resolvedStationId   = extDevice.station?.id   ?: ""
+            var resolvedStationName = extDevice.station?.name ?: ""
 
-                    _uiState.value = _uiState.value.copy(
-                        isSyncing   = false,
-                        syncMessage = "✓ Synced: ${device.deviceSerialNo}" +
-                                if (sName.isNotBlank()) " · $sName" else ""
-                    )
+            // ── Step 3: Backend local DB — authoritative station source ────────
+            // getAllLocalDevices() is the backend's own DB — station assigned via web
+            // admin always appears here. This is how web reassignments are picked up.
+            runCatching { fiscalizationApi.getAllLocalDevices() }
+                .getOrNull()
+                ?.firstOrNull { it.phoneSerialNumber?.equals(phoneSerial, ignoreCase = true) == true }
+                ?.let { local ->
+                    if (local.station?.id?.isNotBlank() == true) {
+                        resolvedStationId   = local.station.id
+                        resolvedStationName = local.station.name ?: ""
+                    }
+                    localRepo.saveFromLocalConfig(local)
                 }
-                .onFailure { e ->
-                    val msg = e.message ?: ""
-                    _uiState.value = _uiState.value.copy(
-                        isSyncing   = false,
-                        syncMessage = when {
-                            msg.contains("404") || msg.contains("not found", ignoreCase = true) ->
-                                "Device not registered. Ask admin to register phone serial: $phoneSerial"
-                            msg.contains("timeout", ignoreCase = true) ||
-                                    msg.contains("connect", ignoreCase = true) ||
-                                    msg.contains("Unable to resolve", ignoreCase = true) ->
-                                "Cannot reach server. Check backend URL in settings."
-                            else -> "Sync failed: $msg"
-                        }
-                    )
-                }
+
+            applyFromDb(
+                serial        = extDevice.deviceSerialNo,
+                deviceId      = extDevice.deviceID,
+                stationId     = resolvedStationId,
+                stationName   = resolvedStationName,
+                certValidTill = extDevice.certValidTill ?: "",
+                registeredAt  = extDevice.linkedAt ?: "",
+                fiscalStatus  = extDevice.fiscalDayStatus
+            )
+
+            _uiState.value = _uiState.value.copy(
+                isSyncing   = false,
+                syncMessage = "✓ Synced: ${extDevice.deviceSerialNo}" +
+                        if (resolvedStationName.isNotBlank()) " · $resolvedStationName" else ""
+            )
         }
     }
 

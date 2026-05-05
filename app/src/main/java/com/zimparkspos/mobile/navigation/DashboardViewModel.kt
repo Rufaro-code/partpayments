@@ -20,7 +20,9 @@ data class DashboardUiState(
     val deviceId: Long         = 0L,
     val deviceSerial: String   = "",
     val isFiscalLinked: Boolean = false,
-    val navigateTo: String? = null
+    val navigateTo: String? = null,
+    val showVoidCreditPopup: Boolean = false,
+    val lastVoidCreditEvent: String? = null
 )
 
 @HiltViewModel
@@ -67,5 +69,9 @@ class DashboardViewModel @Inject constructor(
 
     fun onNavigationHandled() {
         _uiState.value = _uiState.value.copy(navigateTo = null)
+    }
+
+    fun dismissVoidCreditPopup() {
+        _uiState.value = _uiState.value.copy(showVoidCreditPopup = false, lastVoidCreditEvent = null)
     }
 }

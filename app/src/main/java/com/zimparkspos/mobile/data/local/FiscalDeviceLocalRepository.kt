@@ -34,6 +34,8 @@ class FiscalDeviceLocalRepository @Inject constructor(
      */
     suspend fun saveFromExternal(device: ExternalFiscalDeviceResponse) {
         val existing = dao.getBySerialNo(device.deviceSerialNo)
+        // Prefer station from the API response; fall back to existing Room DB row
+        val rs = device.station
         dao.upsert(
             FiscalDeviceEntity(
                 deviceId          = device.deviceID,
@@ -47,13 +49,13 @@ class FiscalDeviceLocalRepository @Inject constructor(
                 taxpayerName      = device.taxpayerName,
                 tin               = device.tin,
                 vatNumber         = device.vatNumber,
-                // Preserve station/banks from previous local config fetch
-                stationId         = existing?.stationId,
-                stationName       = existing?.stationName,
-                cluster           = existing?.cluster,
-                regionName        = existing?.regionName,
-                regionCluster     = existing?.regionCluster,
-                banksJson         = existing?.banksJson
+                stationId         = rs?.id             ?: existing?.stationId,
+                stationName       = rs?.name           ?: existing?.stationName,
+                cluster           = rs?.cluster        ?: existing?.cluster,
+                regionName        = rs?.region?.name   ?: existing?.regionName,
+                regionCluster     = rs?.region?.cluster ?: existing?.regionCluster,
+                banksJson         = rs?.banks?.takeIf { it.isNotEmpty() }
+                                        ?.let { gson.toJson(it) } ?: existing?.banksJson
             )
         )
     }

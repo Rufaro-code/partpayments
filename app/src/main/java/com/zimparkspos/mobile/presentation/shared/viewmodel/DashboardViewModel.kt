@@ -30,18 +30,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.sse.EventSource
-import okhttp3.sse.EventSourceListener
-import okhttp3.sse.EventSources
-import okio.IOException
-import org.json.JSONObject
-import com.zimparkspos.mobile.BuildConfig
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,13 +63,13 @@ data class DashboardUiState(
     val isInitialized: Boolean          = false,
     val isDashboardLoaded: Boolean      = false,
     val cashupStatus: String?           = null,
-    val showVoidCreditPopup: Boolean    = false, // supervisor notification popup
-    val lastVoidCreditEvent: String?    = null,  // for event details
     val cashupShiftId: String           = "",
     val cashupWaiverNotes: String       = "",
     val pendingCashupCount: Int         = 0,
     val zwgToUsdRate: Double            = 0.0,  // ZWG→USD rate; 0 = not loaded yet
-    val zarToUsdRate: Double            = 0.0   // ZAR→USD rate; 0 = not loaded yet
+    val zarToUsdRate: Double            = 0.0,  // ZAR→USD rate; 0 = not loaded yet
+    val showVoidCreditPopup: Boolean    = false,
+    val lastVoidCreditEvent: String?    = null
 )
 
 @HiltViewModel
@@ -112,83 +103,6 @@ class DashboardViewModel @Inject constructor(
         resolveFiscalDevice()
         deviceMonitor.start()
         fetchZwgRate()
-
-        // Start SSE listener for real-time void/credit events
-        startSseListener()
-    }
-    // SSE (Server-Sent Events) logic for real-time void/credit events
-    private var eventSource: EventSource? = null
-    private var sseReconnectJob: Job? = null
-
-    private fun startSseListener() {
-        sseReconnectJob = viewModelScope.launch {
-            while (true) {
-                try {
-                    connectSse()
-                } catch (e: Exception) {
-                    // Connection failed, wait before retrying
-                    delay(5000L)
-                }
-            }
-        }
-    }
-
-    private suspend fun connectSse(): Nothing = coroutineScope {
-        val client = OkHttpClient()
-        val sseUrl = "${BuildConfig.BASE_URL}/api/events/void-credit"
-        val request = Request.Builder().url(sseUrl).build()
-        
-        eventSource = EventSources.createFactory(client).newEventSource(request, object : EventSourceListener() {
-            override fun onOpen(eventSource: EventSource, response: okhttp3.Response) {
-                // Connection opened successfully
-            }
-
-            override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) {
-                // Parse event data (assume JSON with type and details)
-                try {
-                    val json = JSONObject(data)
-                    val eventType = json.optString("type") // e.g. "void" or "credit"
-                    val details = json.optString("details")
-                    val operatorName = json.optString("operatorName", "Unknown")
-                    val amount = json.optString("amount", "0.00")
-                    
-                    // Update dashboard state immediately
-                    viewModelScope.launch {
-                        // Trigger a data refresh to update counters
-                        fetchDashboard()
-                        
-                        // For supervisor, show popup notification
-                        val role = sessionManager.getRole() ?: ""
-                        if (role.uppercase() == "SUPERVISOR" || role.uppercase() == "ADMIN") {
-                            _uiState.value = _uiState.value.copy(
-                                showVoidCreditPopup = true,
-                                lastVoidCreditEvent = "$eventType by $operatorName: $$amount"
-                            )
-                        }
-                    }
-                } catch (e: Exception) {
-                    // Ignore malformed events
-                }
-            }
-
-            override fun onClosed(eventSource: EventSource) {
-                // Connection closed normally
-            }
-
-            override fun onFailure(eventSource: EventSource, t: Throwable?, response: okhttp3.Response?) {
-                // Connection failed, will trigger reconnection in the outer loop
-            }
-        })
-        
-        // This suspends until the connection is closed or failed
-        awaitCancellation()
-    }
-
-    fun dismissVoidCreditPopup() {
-        _uiState.value = _uiState.value.copy(
-            showVoidCreditPopup = false,
-            lastVoidCreditEvent = null
-        )
     }
 
     private fun loadUserInfo() {
@@ -259,15 +173,20 @@ class DashboardViewModel @Inject constructor(
             // Step 1: Local Room DB — instant, no network
             val cached = localRepo.getByPhoneSerial(phoneSerial)
             if (cached != null) {
-                devicePreferences.saveLinkedDevice(
-                    deviceSerial  = cached.deviceSerialNo,
-                    deviceId      = cached.deviceId,
-                    stationId     = cached.stationId   ?: "",
-                    stationName   = cached.stationName ?: "",
-                    certValidTill = cached.certValidTill ?: "",
-                    registeredAt  = cached.linkedAt     ?: ""
-                )
-                cached.fiscalDayStatus?.let { devicePreferences.saveFiscalDayStatus(it) }
+                // Only write to DataStore when deviceId is valid (> 0).
+                // deviceId = 0 means Gson couldn't deserialise "deviceID" yet — writing
+                // it back would overwrite the correct value set by link/sync.
+                if (cached.deviceId > 0) {
+                    devicePreferences.saveLinkedDevice(
+                        deviceSerial  = cached.deviceSerialNo,
+                        deviceId      = cached.deviceId,
+                        stationId     = cached.stationId   ?: "",
+                        stationName   = cached.stationName ?: "",
+                        certValidTill = cached.certValidTill ?: "",
+                        registeredAt  = cached.linkedAt     ?: ""
+                    )
+                    cached.fiscalDayStatus?.let { devicePreferences.saveFiscalDayStatus(it) }
+                }
                 _uiState.value = _uiState.value.copy(
                     deviceId       = cached.deviceId,
                     deviceSerial   = cached.deviceSerialNo,
@@ -543,7 +462,6 @@ class DashboardViewModel @Inject constructor(
         }
     }
     fun stopPolling()        { pollingJob?.cancel() }
-    fun stopSse()           { sseReconnectJob?.cancel(); eventSource?.cancel() }
 
     fun logout() {
         viewModelScope.launch {
@@ -555,7 +473,7 @@ class DashboardViewModel @Inject constructor(
 
     fun onNavigationHandled() { _uiState.value = _uiState.value.copy(navigateTo = null) }
 
-    override fun onCleared() { super.onCleared(); stopPolling(); stopSse(); deviceMonitor.stop() }
+    override fun onCleared() { super.onCleared(); stopPolling(); deviceMonitor.stop() }
 
     fun printTestPage() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -650,5 +568,9 @@ class DashboardViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    fun dismissVoidCreditPopup() {
+        _uiState.value = _uiState.value.copy(showVoidCreditPopup = false, lastVoidCreditEvent = null)
     }
 }

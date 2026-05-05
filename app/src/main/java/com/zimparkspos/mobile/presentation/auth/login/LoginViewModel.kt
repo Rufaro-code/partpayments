@@ -92,10 +92,19 @@ class LoginViewModel @Inject constructor(
                         navigateTo = NavRoutes.startDestinationForRole(role)
                     )
                 }
-                is AuthResult.Error -> _uiState.value = _uiState.value.copy(
-                    isLoading    = false,
-                    errorMessage = result.message
-                )
+                is AuthResult.Error -> {
+                    val normalizedMessage = when {
+                        result.message.contains("not registered", ignoreCase = true) ->
+                            "Device not registered proceed to register"
+                        result.message.contains("not configured", ignoreCase = true) ->
+                            "Device not configured please register"
+                        else -> result.message
+                    }
+                    _uiState.value = _uiState.value.copy(
+                        isLoading    = false,
+                        errorMessage = normalizedMessage
+                    )
+                }
             }
         }
     }

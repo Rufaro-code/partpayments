@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
+import android.util.Log
+import com.google.gson.Gson
 
 // ─── UI-layer model for a single confirmed payment line ───────────────────────
 
@@ -127,6 +129,8 @@ class CreateTransactionViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(CreateTransactionUiState())
     val uiState: StateFlow<CreateTransactionUiState> = _uiState
+
+    private val gson = Gson()
 
     init {
         loadProducts()
@@ -638,10 +642,12 @@ class CreateTransactionViewModel @Inject constructor(
     fun submitTransaction() {
         val state = _uiState.value
         if (state.cartItems.isEmpty()) {
+            Log.d("CreateTransactionVM", "submitTransaction: Cart is empty")
             _uiState.value = state.copy(errorMessage = "Cart is empty.")
             return
         }
         if (!isFullyPaid) {
+            Log.d("CreateTransactionVM", "submitTransaction: Payment does not cover total. Total: ${cartTotal}, Paid: ${totalPaidUSD}")
             _uiState.value = state.copy(errorMessage = "Payment does not cover the total amount.")
             return
         }
@@ -657,17 +663,38 @@ class CreateTransactionViewModel @Inject constructor(
             // Primary source: DataStore KEY_DEVICE_ID (set by applyFromDb after every sync).
             // Fallback: Room DB by phone serial.
             val deviceIdFromPrefs = devicePreferences.getDeviceId()
+            val phoneSerial = devicePreferences.getPhoneSerial()
+            val deviceSerial = devicePreferences.getDeviceSerial()
+            val virtualDeviceIdFromSession = sessionManager.getVirtualDeviceId()
+            Log.d("CreateTransactionVM", "submitTransaction: deviceIdFromPrefs=$deviceIdFromPrefs phoneSerial=$phoneSerial deviceSerial=$deviceSerial sessionVirtualDeviceId=$virtualDeviceIdFromSession")
+            val fallbackDeviceByPhone = localRepo.getByPhoneSerial(phoneSerial)
+            val fallbackDeviceBySerial = deviceSerial?.let { localRepo.getBySerialNo(it) }
+            Log.d("CreateTransactionVM", "submitTransaction: fallbackByPhone=${fallbackDeviceByPhone?.deviceId} fallbackBySerial=${fallbackDeviceBySerial?.deviceId}")
+
             val virtualDeviceId = when {
                 (deviceIdFromPrefs ?: 0L) > 0L -> deviceIdFromPrefs.toString()
-                else -> {
-                    val phoneSerial  = devicePreferences.getPhoneSerial()
-                    val fiscalDevice = localRepo.getByPhoneSerial(phoneSerial)
-                        ?: localRepo.getBySerialNo(devicePreferences.getDeviceSerial() ?: "")
-                    if ((fiscalDevice?.deviceId ?: 0L) > 0L)
-                        fiscalDevice!!.deviceId.toString()
-                    else null
-                }
+                !virtualDeviceIdFromSession.isNullOrBlank() -> virtualDeviceIdFromSession
+                (fallbackDeviceByPhone?.deviceId ?: 0L) > 0L -> fallbackDeviceByPhone!!.deviceId.toString()
+                (fallbackDeviceBySerial?.deviceId ?: 0L) > 0L -> fallbackDeviceBySerial!!.deviceId.toString()
+                else -> null
             }
+
+            if (virtualDeviceId != null && (deviceIdFromPrefs ?: 0L) == 0L) {
+                val persisted = fallbackDeviceByPhone ?: fallbackDeviceBySerial
+                if (persisted != null && persisted.deviceId > 0) {
+                    devicePreferences.saveLinkedDevice(
+                        deviceSerial  = persisted.deviceSerialNo,
+                        deviceId      = persisted.deviceId,
+                        stationId     = persisted.stationId ?: "",
+                        stationName   = persisted.stationName ?: "",
+                        certValidTill = persisted.certValidTill ?: "",
+                        registeredAt  = persisted.linkedAt ?: ""
+                    )
+                }
+                sessionManager.saveVirtualDeviceId(virtualDeviceId)
+            }
+
+            Log.d("CreateTransactionVM", "submitTransaction: virtualDeviceId=$virtualDeviceId")
 
             // Block if fiscal device still not found
 
@@ -726,9 +753,13 @@ class CreateTransactionViewModel @Inject constructor(
                 },
                 vehicle = vehicle
             )
+            Log.d("CreateTransactionVM", "submitTransaction: About to call API with virtualDeviceId=$virtualDeviceId")
 
             when (val result = transactionRepository.createTransaction(request)) {
                 is ApiResult.Success -> {
+                    Log.d("CreateTransactionVM", "submitTransaction: API Success, response ref=${result.data.ref}")
+                    Log.d("CreateTransactionVM", "API Response JSON: ${gson.toJson(result.data)}")
+
                     val localId = devicePreferences.getDeviceId()
                     val txnData = if (result.data.virtualDeviceId.isNullOrBlank() && (localId ?: 0L) > 0L)
                         result.data.copy(virtualDeviceId = localId.toString())
@@ -761,10 +792,13 @@ class CreateTransactionViewModel @Inject constructor(
                         }
                     }
                 }
-                is ApiResult.Error -> _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    errorMessage = result.exception.message
-                )
+                is ApiResult.Error -> {
+                    Log.d("CreateTransactionVM", "submitTransaction: API Error: ${result.exception.message}", result.exception)
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        errorMessage = result.exception.message
+                    )
+                }
                 else -> {}
             }
         }

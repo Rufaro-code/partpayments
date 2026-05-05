@@ -50,9 +50,11 @@ class TransactionHistoryViewModel @Inject constructor(
 
                 "OPERATOR" -> {
                     val shiftUuid = sessionManager.getShiftId() ?: ""
+                    println("TransactionHistoryVM: Loading transactions for OPERATOR with shiftId: $shiftUuid")
                     when (val result = repository.getTransactions(shiftId = shiftUuid)) {
                         is ApiResult.Success -> {
                             val txns = result.data
+                            println("TransactionHistoryVM: OPERATOR: Loaded ${txns.size} transactions")
                             val filtered = applyFilter(txns, normalizedFilter)
                             _uiState.value = _uiState.value.copy(
                                 allTransactions = txns,
@@ -68,6 +70,7 @@ class TransactionHistoryViewModel @Inject constructor(
                             )
                         }
                         is ApiResult.Error -> {
+                            println("TransactionHistoryVM: OPERATOR: API Error: ${result.exception.message}")
                             _uiState.value = _uiState.value.copy(
                                 isLoading = false,
                                 errorMessage = result.exception.message
@@ -80,10 +83,12 @@ class TransactionHistoryViewModel @Inject constructor(
                 else -> {
                     // ── Supervisor/Admin: load all, filter by today's date
                     val todayLabel = SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH).format(Date())
+                    println("TransactionHistoryVM: Loading transactions for SUPERVISOR/ADMIN, role: $role")
 
                     when (val result = repository.getTransactions()) {
                         is ApiResult.Success -> {
                             val todayTxns = result.data.filter { it.txDate == todayLabel }
+                            println("TransactionHistoryVM: SUPERVISOR: Loaded ${result.data.size} total, ${todayTxns.size} today")
                             val filtered = applyFilter(todayTxns, normalizedFilter)
                             _uiState.value = _uiState.value.copy(
                                 allTransactions = todayTxns,
@@ -99,6 +104,7 @@ class TransactionHistoryViewModel @Inject constructor(
                             )
                         }
                         is ApiResult.Error -> {
+                            println("TransactionHistoryVM: SUPERVISOR: API Error: ${result.exception.message}")
                             _uiState.value = _uiState.value.copy(
                                 isLoading = false,
                                 errorMessage = result.exception.message

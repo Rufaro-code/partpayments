@@ -61,9 +61,13 @@ interface FiscalizationApiService {
      */
     @POST("fiscalization/link-device")
     suspend fun linkDevice(
-        @Body request: LinkDeviceRequest,
-        @Query("stationId") stationId: String
+        @Body request: LinkDeviceRequest
     ): FiscalDeviceResponse
+
+    @POST("fiscalization/{phoneSerial}/unlink")
+    suspend fun unlinkDevice(
+        @Path("phoneSerial") phoneSerial: String
+    ): Map<String, String>
 
     /**
      * All stations — for the Link Device station dropdown.

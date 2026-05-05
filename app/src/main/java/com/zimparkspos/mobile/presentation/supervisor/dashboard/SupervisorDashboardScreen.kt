@@ -63,7 +63,6 @@ fun SupervisorDashboardScreen(
     var pendingCashupCount by remember { mutableStateOf(0) }
     var showCashupBanner by remember { mutableStateOf(true) }
     var showCashupPopup by remember { mutableStateOf(uiState.pendingCashupCount > 0) }
-    var showPendingActionPopup by remember { mutableStateOf(false) }
     var showVoidCreditBanner by remember { mutableStateOf(false) }
 
     // Real-time void/credit popup
@@ -78,19 +77,10 @@ fun SupervisorDashboardScreen(
         }
     }
 
-    // Show balloon popup when there are pending supervisor actions
-    LaunchedEffect(uiState.supervisorData?.pendingVoids, uiState.supervisorData?.pendingCreditNotes) {
-        val pendingVoids = uiState.supervisorData?.pendingVoids ?: 0
-        val pendingCreditNotes = uiState.supervisorData?.pendingCreditNotes ?: 0
-        if (pendingVoids + pendingCreditNotes > 0) {
-            showPendingActionPopup = true
-        }
-    }
-
     LaunchedEffect(showVoidCreditPopup, lastVoidCreditEvent) {
         if (showVoidCreditPopup && !lastVoidCreditEvent.isNullOrBlank()) {
             showVoidCreditBanner = true
-            snackbarHostState.showSnackbar(lastVoidCreditEvent)
+            snackbarHostState.showSnackbar(lastVoidCreditEvent ?: "")
             kotlinx.coroutines.delay(3500L)
             viewModel.dismissVoidCreditPopup()
             showVoidCreditBanner = false
@@ -198,16 +188,6 @@ fun SupervisorDashboardScreen(
                     )
                 }
 
-                // Pending action balloon for supervisor voids/credits
-                uiState.supervisorData?.let { supervisorData ->
-                    if (showPendingActionPopup) {
-                        PendingActionPopup(
-                            pendingVoids       = supervisorData.pendingVoids,
-                            pendingCreditNotes = supervisorData.pendingCreditNotes,
-                            onDismiss          = { showPendingActionPopup = false }
-                        )
-                    }
-                }
 
                 // Real-time void/credit event banner
                 if (showVoidCreditBanner && lastVoidCreditEvent != null) {
@@ -272,41 +252,6 @@ private fun VoidCreditEventBanner(
                     color = ZimTextSecondary,
                     fontSize = 13.sp
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PendingActionPopup(
-    pendingVoids: Long,
-    pendingCreditNotes: Long,
-    onDismiss: () -> Unit
-) {
-    Dialog(onDismissRequest = onDismiss) {
-        Card(shape = RoundedCornerShape(20.dp), elevation = CardDefaults.cardElevation(8.dp)) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text("📣", fontSize = 44.sp)
-                Text(
-                    "Pending Actions Available",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = ZimGreen
-                )
-                Text(
-                    "You have $pendingVoids pending voids and $pendingCreditNotes pending credit notes.",
-                    fontSize = 15.sp,
-                    color = ZimTextSecondary,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
-                )
-                Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)) {
-                    Text("Dismiss", color = Color.White)
-                }
             }
         }
     }
@@ -392,12 +337,6 @@ fun PendingActionsCard(navController: NavController, data: SupervisorDashboardDa
                 textColor = Color.White,
                 onClick   = { navController.navigate(NavRoutes.VOID_TRANSACTIONS) { launchSingleTop = true } }
             )
-            if (data.pendingVoids > 0) {
-                Badge(
-                    containerColor = Color.Yellow,
-                    modifier = Modifier.align(Alignment.TopEnd).offset((-4).dp, 4.dp)
-                ) { Text(data.pendingVoids.toString(), color = Color.Black, fontSize = 10.sp) }
-            }
         }
         Box(modifier = Modifier.weight(1f)) {
             StatTile(
@@ -409,12 +348,6 @@ fun PendingActionsCard(navController: NavController, data: SupervisorDashboardDa
                 textColor = Color.White,
                 onClick   = { navController.navigate(NavRoutes.CREDIT_NOTES) { launchSingleTop = true } }
             )
-            if (data.pendingCreditNotes > 0) {
-                Badge(
-                    containerColor = Color.Yellow,
-                    modifier = Modifier.align(Alignment.TopEnd).offset((-4).dp, 4.dp)
-                ) { Text(data.pendingCreditNotes.toString(), color = Color.Black, fontSize = 10.sp) }
-            }
         }
     }
 }

@@ -1,8 +1,10 @@
 package com.zimparkspos.mobile.presentation.operator.fiscal
 
 import androidx.lifecycle.ViewModel
+import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.device.DevicePreferences
+import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
 import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
 import com.zimparkspos.mobile.data.remote.dto.BankResponse
@@ -44,7 +46,8 @@ data class FiscalDetailsUiState(
 class FiscalDetailsViewModel @Inject constructor(
     private val api: FiscalizationApiService,
     private val devicePreferences: DevicePreferences,
-    private val localRepo: FiscalDeviceLocalRepository
+    private val localRepo: FiscalDeviceLocalRepository,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FiscalDetailsUiState())
@@ -59,6 +62,8 @@ class FiscalDetailsViewModel @Inject constructor(
             val phoneSerial   = devicePreferences.getPhoneSerial()
             val certValidTill = devicePreferences.getCertValidTill() ?: ""
 
+            Log.d("FiscalDetails", "Refreshing for phoneSerial=$phoneSerial")
+
             if (phoneSerial.isNullOrBlank()) {
                 _uiState.value = FiscalDetailsUiState(
                     isLoading = false,
@@ -70,13 +75,20 @@ class FiscalDetailsViewModel @Inject constructor(
 
             // Step 1: local Room DB — instant, no network
             val cached = localRepo.getByPhoneSerial(phoneSerial)
+            val storedDeviceId = devicePreferences.getDeviceId() ?: 0L
+            val sessionVirtualDeviceId = sessionManager.getVirtualDeviceId()
+            val sessionDeviceId = sessionVirtualDeviceId?.toLongOrNull() ?: 0L
+            val effectiveStoredDeviceId = maxOf(storedDeviceId, sessionDeviceId)
+            Log.d("FiscalDetails", "Cached device: serial=${cached?.deviceSerialNo} deviceId=${cached?.deviceId} storedDeviceId=$storedDeviceId sessionDeviceId=$sessionDeviceId effectiveStoredDeviceId=$effectiveStoredDeviceId")
             if (cached != null) {
                 val banks = localRepo.parseBanks(cached)
+                val cachedDeviceId = if (cached.deviceId > 0) cached.deviceId else effectiveStoredDeviceId
+                Log.d("FiscalDetails", "Resolved cachedDeviceId=$cachedDeviceId")
                 _uiState.value = FiscalDetailsUiState(
                     isLoading       = false,
                     isLinked        = cached.linked,
                     deviceSerial    = cached.deviceSerialNo,
-                    deviceId        = cached.deviceId,
+                    deviceId        = cachedDeviceId,
                     taxpayerName    = cached.taxpayerName  ?: "",
                     linkedAt        = cached.linkedAt      ?: "",
                     certValidTill   = cached.certValidTill ?: certValidTill,
@@ -91,6 +103,11 @@ class FiscalDetailsViewModel @Inject constructor(
                     fiscalDayStatus = cached.fiscalDayStatus ?: ""
                 )
                 // Still refresh in background for latest status
+            } else if (effectiveStoredDeviceId > 0L) {
+                _uiState.value = FiscalDetailsUiState(
+                    isLoading = false,
+                    deviceId  = effectiveStoredDeviceId
+                )
             }
 
             // Step 2: backend API — GET /api/fiscalization (list all) → filter by phoneSerial
@@ -100,11 +117,16 @@ class FiscalDetailsViewModel @Inject constructor(
                     val device = allDevices.firstOrNull {
                         it.phoneSerialNumber?.equals(phoneSerial, ignoreCase = true) == true
                     }
+                    Log.d(
+                        "FiscalDetails",
+                        "API returned ${allDevices.size} devices, found match=${device?.deviceSerialNo} deviceId=${device?.deviceId}"
+                    )
                     if (device == null) {
                         if (cached == null) {
                             _uiState.value = FiscalDetailsUiState(
                                 isLoading = false,
-                                error     = "Device not registered. Contact admin to register this device."
+                                deviceId  = effectiveStoredDeviceId,
+                                error     = "Device not registered proceed to register"
                             )
                         } else {
                             // Cached data is already shown — just clear loading
@@ -120,11 +142,20 @@ class FiscalDetailsViewModel @Inject constructor(
                     val liveStatus = device.fiscalDayStatus ?: ""
                     if (liveStatus.isNotBlank()) devicePreferences.saveFiscalDayStatus(liveStatus)
 
+                    val resolvedDeviceId = when {
+                        device.deviceId > 0 -> device.deviceId
+                        cached?.deviceId ?: 0L > 0L -> cached!!.deviceId
+                        else -> effectiveStoredDeviceId
+                    }
+                    Log.d(
+                        "FiscalDetails",
+                        "Resolved API deviceId=$resolvedDeviceId from API=${device.deviceId} cache=${cached?.deviceId} effectiveStored=$effectiveStoredDeviceId"
+                    )
                     _uiState.value = FiscalDetailsUiState(
                         isLoading       = false,
                         isLinked        = device.linked,
                         deviceSerial    = device.deviceSerialNo,
-                        deviceId        = device.deviceId,
+                        deviceId        = resolvedDeviceId,
                         taxpayerName    = device.taxpayerName  ?: "",
                         linkedAt        = device.linkedAt ?: device.createdAt ?: "",
                         certValidTill   = device.certValidTill ?: certValidTill,
@@ -144,6 +175,7 @@ class FiscalDetailsViewModel @Inject constructor(
                     if (cached == null) {
                         _uiState.value = FiscalDetailsUiState(
                             isLoading = false,
+                            deviceId  = effectiveStoredDeviceId,
                             error     = "Could not load device details. Check your connection."
                         )
                     } else {

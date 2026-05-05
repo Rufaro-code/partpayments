@@ -1,8 +1,10 @@
 package com.zimparkspos.mobile.data.remote.dto
 
+import com.google.gson.annotations.SerializedName
+
 
 data class FiscalDeviceResponse(
-    val deviceId: Long,
+    @SerializedName("deviceID") val deviceId: Long,
     val deviceSerialNo: String,
     val fiscalDayStatus: String?,
     val certValidTill: String?,
@@ -67,7 +69,8 @@ data class UpdateFiscalConfigRequest(
 // ── Link request ──────────────────────────────────────────────────────────────
 data class LinkDeviceRequest(
     val deviceID: Long,
-    val phoneSerialNumber: String
+    val phoneSerialNumber: String,
+    val stationId: String
 )
 
 // ── Fiscal day status ─────────────────────────────────────────────────────────

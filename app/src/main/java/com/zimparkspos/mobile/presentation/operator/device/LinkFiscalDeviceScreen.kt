@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -32,10 +33,7 @@ fun LinkFiscalDeviceScreen(
     viewModel: LinkFiscalDeviceViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-
-    LaunchedEffect(uiState.isLinked) {
-        if (uiState.isLinked) navController.popBackStack()
-    }
+    val successMessage = uiState.successMessage
 
     Scaffold(
         topBar = {
@@ -56,14 +54,26 @@ fun LinkFiscalDeviceScreen(
                     CircularProgressIndicator(color = ZimGreen)
                 }
             }
-            uiState.isLinked -> {
+            successMessage != null -> {
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.CheckCircle, null,
                             tint = ZimGreen, modifier = Modifier.size(64.dp))
                         Spacer(Modifier.height(16.dp))
-                        Text("Device Linked!", fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold, color = ZimGreen)
+                        Text(successMessage, fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold, color = ZimGreen, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(12.dp))
+                        Text("You can now use the linked fiscal device.", fontSize = 14.sp,
+                            color = ZimTextSecondary, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(20.dp))
+                        Button(
+                            onClick = { navController.popBackStack() },
+                            modifier = Modifier.fillMaxWidth(0.7f).height(44.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+                        ) {
+                            Text("Done", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }

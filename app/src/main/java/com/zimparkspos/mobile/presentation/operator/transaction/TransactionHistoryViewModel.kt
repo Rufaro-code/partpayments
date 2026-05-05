@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
@@ -87,7 +89,7 @@ class TransactionHistoryViewModel @Inject constructor(
 
                     when (val result = repository.getTransactions()) {
                         is ApiResult.Success -> {
-                            val todayTxns = result.data.filter { it.txDate == todayLabel }
+                            val todayTxns = result.data.filter { isTransactionToday(it) }
                             println("TransactionHistoryVM: SUPERVISOR: Loaded ${result.data.size} total, ${todayTxns.size} today")
                             val filtered = applyFilter(todayTxns, normalizedFilter)
                             _uiState.value = _uiState.value.copy(
@@ -125,6 +127,23 @@ class TransactionHistoryViewModel @Inject constructor(
                 it.status.startsWith("CN") || it.status.contains("CREDIT", ignoreCase = true)
             }
             else -> transactions
+        }
+    }
+
+    private fun isTransactionToday(transaction: TransactionResponse): Boolean {
+        val patterns = listOf(
+            DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH),
+            DateTimeFormatter.ISO_LOCAL_DATE,
+            DateTimeFormatter.ofPattern("dd-MM-yyyy", Locale.ENGLISH),
+            DateTimeFormatter.ofPattern("yyyyMMdd", Locale.ENGLISH)
+        )
+        val txDate = transaction.txDate
+        return patterns.any {
+            try {
+                LocalDate.parse(txDate, it) == LocalDate.now()
+            } catch (_: Exception) {
+                false
+            }
         }
     }
 

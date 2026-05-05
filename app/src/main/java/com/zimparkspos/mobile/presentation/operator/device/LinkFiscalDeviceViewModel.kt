@@ -147,7 +147,11 @@ class LinkFiscalDeviceViewModel @Inject constructor(
                 // Save to Room DB — FiscalDetailsScreen + DashboardViewModel read from here
                 localRepo.saveFromLocalConfig(result)
 
-                _uiState.value = _uiState.value.copy(isLinking = false, isLinked = true)
+                _uiState.value = _uiState.value.copy(
+                    isLinking      = false,
+                    isLinked       = true,
+                    successMessage = "Fiscal device linked successfully."
+                )
             } else {
                 _uiState.value = _uiState.value.copy(
                     isLinking    = false,

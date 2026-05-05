@@ -152,8 +152,8 @@ class TransactionDetailViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(errorMessage = "Please select a reason.")
             return
         }
-        if (reason == "Personal Illness" && noticeDate.isBlank()) {
-            _uiState.value = _uiState.value.copy(errorMessage = "Notice date is required for Personal Illness.")
+        if (noticeDate.isBlank()) {
+            _uiState.value = _uiState.value.copy(errorMessage = "Please select a notice date.")
             return
         }
 
@@ -167,7 +167,7 @@ class TransactionDetailViewModel @Inject constructor(
                     txRef = tx.ref,
                     client = tx.customerName ?: "Walk-in",
                     reason = reason,
-                    noticeDate = noticeDate.ifBlank { "" },
+                    noticeDate = noticeDate,
                     raisedBy = username,
                     shiftId = shiftId
                 )

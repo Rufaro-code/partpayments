@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import com.zimparkspos.mobile.data.remote.dto.OperatorResponse
 import com.zimparkspos.mobile.data.remote.dto.ShiftResponse
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.ui.theme.ZimGreen
@@ -89,6 +90,8 @@ fun ShiftManagementScreen(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = "Open New Shift", fontWeight = FontWeight.Bold)
             }
+
+            OperatorsAtStationCard(operators = uiState.operators)
 
             when {
                 uiState.isLoading -> {
@@ -254,6 +257,57 @@ fun ActiveShiftCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun OperatorsAtStationCard(operators: List<OperatorResponse>) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(4.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "Station Operators", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ZimGreen)
+                Text(text = operators.size.toString(), fontSize = 12.sp, color = Color.Gray)
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            if (operators.isEmpty()) {
+                Text(text = "No operators found for this station.", color = Color.Gray, fontSize = 13.sp)
+            } else {
+                operators.forEachIndexed { index, operator ->
+                    OperatorCard(operator)
+                    if (index < operators.lastIndex) {
+                        Divider(modifier = Modifier.padding(vertical = 10.dp), color = Color.LightGray.copy(alpha = 0.5f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun OperatorCard(operator: OperatorResponse) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column {
+            Text(text = operator.fullName, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(text = operator.username, color = Color.Gray, fontSize = 12.sp)
+        }
+        Text(
+            text = if (operator.active) "Active" else "Inactive",
+            color = if (operator.active) ZimGreen else Color.Gray,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 

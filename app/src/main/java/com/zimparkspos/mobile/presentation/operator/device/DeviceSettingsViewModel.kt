@@ -172,6 +172,7 @@ class DeviceSettingsViewModel @Inject constructor(
                         else -> "Sync failed: $msg"
                     }
                 )
+                
                 return@launch
             }
 

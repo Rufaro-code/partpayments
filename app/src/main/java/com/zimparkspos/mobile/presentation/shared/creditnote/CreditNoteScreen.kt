@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
-import androidx.navigation.compose.currentBackStackEntryAsState
 import com.zimparkspos.mobile.data.remote.dto.CreditNoteResponse
 import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
 import com.zimparkspos.mobile.navigation.NavRoutes
@@ -46,9 +45,6 @@ fun CreditNoteScreen(
         viewModel.onTabSelected(defaultTab)
     }
     val snackbarHostState = remember { SnackbarHostState() }
-
-    val pendingCreditNotes = uiState.allCreditNotes.count { it.status == "PENDING" }
-    val pendingVoids = uiState.allVoids.count { it.status == "VOID_PENDING" }
 
     LaunchedEffect(uiState.successMessage) {
         uiState.successMessage?.let {
@@ -127,20 +123,6 @@ fun CreditNoteScreen(
                                 fontWeight = if (uiState.selectedTab == 0)
                                     FontWeight.Bold else FontWeight.Normal
                             )
-                            if (pendingCreditNotes > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .background(Color.White, CircleShape)
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = pendingCreditNotes.toString(),
-                                        color = ZimGreen,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
                         }
                     }
                 )
@@ -161,20 +143,6 @@ fun CreditNoteScreen(
                                 fontWeight = if (uiState.selectedTab == 1)
                                     FontWeight.Bold else FontWeight.Normal
                             )
-                            if (pendingVoids > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .background(Color.White, CircleShape)
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = pendingVoids.toString(),
-                                        color = ZimGreen,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
                         }
                     }
                 )
@@ -488,7 +456,7 @@ fun VoidCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = transaction.customerName ?: "N/A", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(text = transaction.customerName ?: "Walk-in", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(text = transaction.ref, color = Color.Gray, fontSize = 12.sp)
                     Text(
                         text = "${transaction.currency} ${String.format("%.2f", transaction.amount)}",
@@ -538,7 +506,11 @@ fun VoidCard(
                 CreditNoteDetailRow("Operator", transaction.operatorName)
                 CreditNoteDetailRow("Station", transaction.station.name)
                 transaction.voidReason?.let { CreditNoteDetailRow("Void Reason", it) }
-                transaction.voidRequestedBy?.let { CreditNoteDetailRow("Requested By", it) }
+                CreditNoteDetailRow(
+                    "Requested By",
+                    transaction.voidRequestedBy?.takeIf { it.isNotBlank() }
+                        ?: transaction.operatorName
+                )
 
                 if (transaction.status == "VOID_PENDING") {
                     Spacer(modifier = Modifier.height(12.dp))

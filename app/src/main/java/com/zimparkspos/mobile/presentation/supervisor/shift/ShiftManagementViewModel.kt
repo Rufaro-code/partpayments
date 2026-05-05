@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.data.remote.dto.ActiveShiftResponse
+import com.zimparkspos.mobile.data.remote.dto.OperatorResponse
 import com.zimparkspos.mobile.data.remote.dto.ShiftResponse
 import com.zimparkspos.mobile.data.repository.ShiftRepository
 import com.zimparkspos.mobile.domain.model.ShiftResult
@@ -15,6 +16,7 @@ import javax.inject.Inject
 
 data class ShiftManagementUiState(
     val activeShifts   : List<ShiftResponse> = emptyList(),
+    val operators      : List<OperatorResponse> = emptyList(),
     val isLoading      : Boolean             = false,
     val closingUsername: String?             = null,   // username being closed (shows spinner on that row)
     val successMessage : String?             = null,
@@ -39,9 +41,11 @@ class ShiftManagementViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
             val stationId = sessionManager.getStationId() ?: ""
             val shifts = repository.getStationShifts(stationId)
+            val operators = repository.getOperators(stationId)
             _uiState.value = _uiState.value.copy(
                 activeShifts = shifts.filter { it.status == "Open" },
-                isLoading = false
+                operators    = operators,
+                isLoading    = false
             )
         }
     }

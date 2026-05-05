@@ -21,7 +21,6 @@ import androidx.compose.material3.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.offset
-import androidx.compose.material3.Badge
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,36 +59,12 @@ fun SupervisorDashboardScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
-    var pendingCashupCount by remember { mutableStateOf(0) }
     var showCashupBanner by remember { mutableStateOf(true) }
-    var showCashupPopup by remember { mutableStateOf(uiState.pendingCashupCount > 0) }
-    var showVoidCreditBanner by remember { mutableStateOf(false) }
 
-    // Real-time void/credit popup
-    val showVoidCreditPopup = uiState.showVoidCreditPopup
-    val lastVoidCreditEvent = uiState.lastVoidCreditEvent
-
-    // Show popup once when pending cashups detected (triggers on any count change > 0)
+    // Show banner when pending cashups detected
     LaunchedEffect(uiState.pendingCashupCount) {
         if (uiState.pendingCashupCount > 0) {
-            showCashupPopup  = true
             showCashupBanner = true
-        }
-    }
-
-    LaunchedEffect(showVoidCreditPopup, lastVoidCreditEvent) {
-        if (showVoidCreditPopup && !lastVoidCreditEvent.isNullOrBlank()) {
-            showVoidCreditBanner = true
-            snackbarHostState.showSnackbar(lastVoidCreditEvent ?: "")
-            kotlinx.coroutines.delay(3500L)
-            viewModel.dismissVoidCreditPopup()
-            showVoidCreditBanner = false
-        }
-    }
-
-    LaunchedEffect(showVoidCreditPopup) {
-        if (!showVoidCreditPopup) {
-            showVoidCreditBanner = false
         }
     }
 
@@ -179,22 +154,6 @@ fun SupervisorDashboardScreen(
 
                 // ── Pending Cashup Reviews Banner ────────────────────────
 
-                // Popup balloon dialog on first detection
-                if (showCashupPopup) {
-                    CashupPendingPopup(
-                        count         = uiState.pendingCashupCount,
-                        navController = navController,
-                        onDismiss     = { showCashupPopup = false }
-                    )
-                }
-
-
-                // Real-time void/credit event banner
-                if (showVoidCreditBanner && lastVoidCreditEvent != null) {
-                    VoidCreditEventBanner(eventText = lastVoidCreditEvent)
-                }
-
-                // Persistent banner
                 if (uiState.pendingCashupCount > 0 && showCashupBanner) {
                     PendingCashupReviewsBanner(
                         count         = uiState.pendingCashupCount,
@@ -217,45 +176,6 @@ fun SupervisorDashboardScreen(
     }
 }
 
-// ─── Void/Credit Event Banner ─────────────────────────────────────────────
-
-@Composable
-private fun VoidCreditEventBanner(
-    eventText: String
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 12.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = ZimGreenSurface),
-        elevation = CardDefaults.cardElevation(4.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Default.Warning, contentDescription = null,
-                tint = ZimGreen, modifier = Modifier.size(28.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "Void / Credit Alert",
-                    fontWeight = FontWeight.Bold,
-                    color = ZimGreen,
-                    fontSize = 15.sp
-                )
-                Text(
-                    text = eventText,
-                    color = ZimTextSecondary,
-                    fontSize = 13.sp
-                )
-            }
-        }
-    }
-}
 
 // ─── Station Overview Card ────────────────────────────────────────────────────
 
@@ -542,68 +462,6 @@ fun PendingCashupReviewsBanner(
             Icon(
                 Icons.Default.ChevronRight, null,
                 tint = Color.White, modifier = androidx.compose.ui.Modifier.size(20.dp))
-        }
-    }
-}
-// ─── Cashup Pending Popup Dialog ─────────────────────────────────────────────
-
-@Composable
-private fun CashupPendingPopup(
-    count        : Int,
-    navController: NavController,
-    onDismiss    : () -> Unit
-) {
-    Dialog(onDismissRequest = onDismiss) {
-        Card(shape = RoundedCornerShape(20.dp), elevation = CardDefaults.cardElevation(8.dp)) {
-            Column(
-                modifier            = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text("📋", fontSize = 44.sp)
-
-                Text(
-                    "$count Cashup ${if (count == 1) "Submission" else "Submissions"} Pending",
-                    fontSize   = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color      = ZimOrange,
-                    textAlign  = androidx.compose.ui.text.style.TextAlign.Center
-                )
-
-                Card(
-                    shape  = RoundedCornerShape(10.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E1))
-                ) {
-                    Text(
-                        "Operator${if (count == 1) "" else "s"} ${if (count == 1) "has" else "have"} submitted " +
-                                "${if (count == 1) "a cashup" else "cashups"} for your review. " +
-                                "Please review the declared amounts against system records.",
-                        fontSize = 13.sp,
-                        color    = Color(0xFF5D4037),
-                        modifier = Modifier.padding(14.dp),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                }
-
-                Button(
-                    onClick = {
-                        onDismiss()
-                        navController.navigate(NavRoutes.SUPERVISOR_CASHUP)
-                    },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape    = RoundedCornerShape(12.dp),
-                    colors   = ButtonDefaults.buttonColors(containerColor = ZimOrange)
-                ) {
-                    Icon(Icons.Default.AccountBalance, null,
-                        modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Review Now", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                }
-
-                TextButton(onClick = onDismiss) {
-                    Text("Review Later", color = ZimTextSecondary)
-                }
-            }
         }
     }
 }

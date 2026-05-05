@@ -218,9 +218,11 @@ fun TransactionDetailContent(
                     Spacer(modifier = Modifier.height(8.dp))
                     HorizontalDivider()
                     Spacer(modifier = Modifier.height(8.dp))
-                    transaction.voidRequestedBy?.let { TxDetailRow("Requested By", it) }
-                    transaction.voidReason?.let { TxDetailRow("Void Reason", it) }
-                    transaction.voidedBy?.let { TxDetailRow("Voided By", it) }
+                    val requestedBy = transaction.voidRequestedBy?.takeIf { it.isNotBlank() }
+                    ?: transaction.operatorName
+                TxDetailRow("Requested By", requestedBy)
+                transaction.voidReason?.let { TxDetailRow("Void Reason", it) }
+                transaction.voidedBy?.let { TxDetailRow("Voided By", it) }
                 }
             }
         }
@@ -532,29 +534,28 @@ fun CreditNoteBottomSheet(
             }
 
             // Notice Date
-            if (reason == "Personal Illness") {
-                OutlinedTextField(
-                    value = noticeDate,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Notice Date") },
-                    placeholder = { Text("Select date") },
-                    leadingIcon = {
-                        Icon(Icons.Default.DateRange, contentDescription = null)
-                    },
-                    trailingIcon = {
-                        IconButton(onClick = { showDatePicker = true }) {
-                            Icon(Icons.Default.CalendarMonth, contentDescription = "Pick date", tint = ZimGreen)
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showDatePicker = true },
-                    singleLine = true,
-                    shape = RoundedCornerShape(8.dp)
-                )
+            OutlinedTextField(
+                value = noticeDate,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Notice Date") },
+                placeholder = { Text("Select date") },
+                leadingIcon = {
+                    Icon(Icons.Default.DateRange, contentDescription = null)
+                },
+                trailingIcon = {
+                    IconButton(onClick = { showDatePicker = true }) {
+                        Icon(Icons.Default.CalendarMonth, contentDescription = "Pick date", tint = ZimGreen)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showDatePicker = true },
+                singleLine = true,
+                shape = RoundedCornerShape(8.dp)
+            )
 
-                // ── Notice warning ────────────────────────────────────────────────────
+            if (reason == "Personal Illness") {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -576,8 +577,9 @@ fun CreditNoteBottomSheet(
                         color = Color(0xFFFF9800)
                     )
                 }
+            }
 
-                // ── Credit info card ──────────────────────────────────────────────────
+            if (reason == "Personal Illness") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(8.dp),
@@ -627,7 +629,7 @@ fun CreditNoteBottomSheet(
             Button(
                 onClick = onConfirm,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
-                enabled = !isLoading && reason.isNotBlank(),
+                enabled = !isLoading && reason.isNotBlank() && noticeDate.isNotBlank(),
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
             ) {

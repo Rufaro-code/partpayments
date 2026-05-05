@@ -24,7 +24,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.data.remote.dto.ExternalFiscalDeviceResponse
 import com.zimparkspos.mobile.data.remote.dto.StationSimpleResponse
+import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.ui.theme.*
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,6 +36,15 @@ fun LinkFiscalDeviceScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val successMessage = uiState.successMessage
+
+    LaunchedEffect(successMessage) {
+        if (successMessage != null) {
+            delay(2000L)
+            navController.navigate(NavRoutes.LOGIN) {
+                popUpTo(NavRoutes.LOGIN) { inclusive = true }
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -65,15 +76,9 @@ fun LinkFiscalDeviceScreen(
                         Spacer(Modifier.height(12.dp))
                         Text("You can now use the linked fiscal device.", fontSize = 14.sp,
                             color = ZimTextSecondary, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(20.dp))
-                        Button(
-                            onClick = { navController.popBackStack() },
-                            modifier = Modifier.fillMaxWidth(0.7f).height(44.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
-                        ) {
-                            Text("Done", fontWeight = FontWeight.Bold)
-                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text("Redirecting to login...", fontSize = 12.sp,
+                            color = ZimTextHint, textAlign = TextAlign.Center)
                     }
                 }
             }

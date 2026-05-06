@@ -591,7 +591,7 @@ class CreateTransactionViewModel @Inject constructor(
             entryItems.forEachIndexed { idx, item ->
                 repeat(item.quantity) { i ->
                     val ticket = EntryTicketData(
-                        ticketNo    = "${txn.ref}-E${idx + 1}-${i + 1}",
+                        ticketNo    = txn.ref,
                         parkName    = txn.station.name,
                         date        = ticketDateTime,
                         entryType   = item.descr,

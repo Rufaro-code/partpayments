@@ -575,51 +575,45 @@ class CreateTransactionViewModel @Inject constructor(
             val entryItems = txn.itemsList.filter {
                 it.productCode in entryProductCodes || entryProductCodes.isEmpty()
             }
+            // Pre-generate a pool of unique 4-digit refs (1000–9999) for this print run.
+            // Each ticket gets its own number so no two tickets in the same batch share a ref.
+            val usedRefs = mutableSetOf<Int>()
+            fun uniqueFourDigitRef(): String {
+                var n: Int
+                do { n = (1000..9999).random() } while (!usedRefs.add(n))
+                return n.toString()
+            }
 
-            // Build all tickets with unique sequential refs (1, 2, 3, ... N)
-            var ticketCounter = 0
-            val allTickets = mutableListOf<EntryTicketData>()
-            entryItems.forEach { item ->
-                repeat(item.quantity) {
-                    ticketCounter++
+            // Combine txDate + txTime so the ticket shows e.g. "04 May 2026 09:04 AM"
+            val ticketDateTime = "${txn.txDate} ${txn.txTime}"
+
+            var lastResult: PrintResult = PrintResult.NotAvailable
+            entryItems.forEachIndexed { idx, item ->
+                repeat(item.quantity) { i ->
                     val ticket = EntryTicketData(
-                        ticketNo    = txn.ref,  // Transaction reference (same for all)
+                        ticketNo    = "${txn.ref}-E${idx + 1}-${i + 1}",
                         parkName    = txn.station.name,
-                        date        = txn.txDate,
+                        date        = ticketDateTime,
                         entryType   = item.descr,
                         vehiclePlate = txn.vehicle?.plate,
-                        txRef       = ticketCounter.toString(),  // Sequential counter: 1, 2, 3, ...
+                        txRef       = uniqueFourDigitRef(),
                         receiptNo   = txn.receipt?.receiptNumber ?: "",
-                        qrContent   = qrContent  // Now includes ZIMRA verify URL
+                        qrContent   = qrContent
                     )
-                    allTickets.add(ticket)
+                    lastResult = printerManager.printEntryTicket(ticket)
                 }
             }
-
-            // Print all tickets sequentially, awaiting each one
-            var lastResult: PrintResult = PrintResult.NotAvailable
-            var ticketsPrinted = 0
-            allTickets.forEachIndexed { index, ticket ->
-                lastResult = printerManager.printEntryTicket(ticket)
-                if (lastResult is PrintResult.Success) ticketsPrinted++
-                // Small delay between prints to allow printer to process
-                if (index < allTickets.size - 1) {
-                    kotlinx.coroutines.delay(200)
-                }
-            }
-            val totalTickets = allTickets.size
             _uiState.value = _uiState.value.copy(
                 isPrinting   = false,
-                entryTicketsPrinted = ticketsPrinted > 0,
-                printMessage = when {
-                    ticketsPrinted == totalTickets -> "Entry tickets printed ✓ ($ticketsPrinted/$totalTickets)"
-                    ticketsPrinted > 0             -> "Partial print: $ticketsPrinted/$totalTickets tickets printed"
-                    lastResult is PrintResult.NotAvailable -> "Printer not available on this device"
-                    lastResult is PrintResult.NoPaper      -> "Out of paper — please reload"
-                    else                        -> "Print error: Unable to print entry tickets"
+                entryTicketsPrinted = lastResult is PrintResult.Success,
+                printMessage = when (lastResult) {
+                    is PrintResult.Success      -> "Entry tickets printed ✓"
+                    is PrintResult.NotAvailable -> "Printer not available on this device"
+                    is PrintResult.NoPaper      -> "Out of paper — please reload"
+                    else                        -> "Print error"
                 }
             )
-            if (ticketsPrinted > 0) devicePreferences.markEntryTicketsPrinted(txn.ref)
+            if (lastResult is PrintResult.Success) devicePreferences.markEntryTicketsPrinted(txn.ref)
         }
     }
 

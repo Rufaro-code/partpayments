@@ -582,14 +582,13 @@ class CreateTransactionViewModel @Inject constructor(
             entryItems.forEach { item ->
                 repeat(item.quantity) {
                     ticketCounter++
-                    val entryRef = "${txn.ref}-E$ticketCounter"
                     val ticket = EntryTicketData(
-                        ticketNo    = entryRef,
+                        ticketNo    = txn.ref,  // Transaction reference (same for all)
                         parkName    = txn.station.name,
                         date        = txn.txDate,
                         entryType   = item.descr,
                         vehiclePlate = txn.vehicle?.plate,
-                        txRef       = entryRef,
+                        txRef       = ticketCounter.toString(),  // Sequential counter: 1, 2, 3, ...
                         receiptNo   = txn.receipt?.receiptNumber ?: "",
                         qrContent   = qrContent  // Now includes ZIMRA verify URL
                     )

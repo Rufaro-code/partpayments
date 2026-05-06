@@ -575,33 +575,52 @@ class CreateTransactionViewModel @Inject constructor(
             val entryItems = txn.itemsList.filter {
                 it.productCode in entryProductCodes || entryProductCodes.isEmpty()
             }
-            var lastResult: PrintResult = PrintResult.NotAvailable
-            entryItems.forEachIndexed { idx, item ->
-                repeat(item.quantity) { i ->
+
+            // Build all tickets with unique sequential refs (1, 2, 3, ... N)
+            var ticketCounter = 0
+            val allTickets = mutableListOf<EntryTicketData>()
+            entryItems.forEach { item ->
+                repeat(item.quantity) {
+                    ticketCounter++
+                    val entryRef = "${txn.ref}-E$ticketCounter"
                     val ticket = EntryTicketData(
-                        ticketNo    = "${txn.ref}-E${idx + 1}-${i + 1}",
+                        ticketNo    = entryRef,
                         parkName    = txn.station.name,
                         date        = txn.txDate,
                         entryType   = item.descr,
                         vehiclePlate = txn.vehicle?.plate,
-                        txRef       = txn.ref,
+                        txRef       = entryRef,
                         receiptNo   = txn.receipt?.receiptNumber ?: "",
                         qrContent   = qrContent  // Now includes ZIMRA verify URL
                     )
-                    lastResult = printerManager.printEntryTicket(ticket)
+                    allTickets.add(ticket)
                 }
             }
+
+            // Print all tickets sequentially, awaiting each one
+            var lastResult: PrintResult = PrintResult.NotAvailable
+            var ticketsPrinted = 0
+            allTickets.forEachIndexed { index, ticket ->
+                lastResult = printerManager.printEntryTicket(ticket)
+                if (lastResult is PrintResult.Success) ticketsPrinted++
+                // Small delay between prints to allow printer to process
+                if (index < allTickets.size - 1) {
+                    kotlinx.coroutines.delay(200)
+                }
+            }
+            val totalTickets = allTickets.size
             _uiState.value = _uiState.value.copy(
                 isPrinting   = false,
-                entryTicketsPrinted = lastResult is PrintResult.Success,
-                printMessage = when (lastResult) {
-                    is PrintResult.Success      -> "Entry tickets printed ✓"
-                    is PrintResult.NotAvailable -> "Printer not available on this device"
-                    is PrintResult.NoPaper      -> "Out of paper — please reload"
-                    else                        -> "Print error"
+                entryTicketsPrinted = ticketsPrinted > 0,
+                printMessage = when {
+                    ticketsPrinted == totalTickets -> "Entry tickets printed ✓ ($ticketsPrinted/$totalTickets)"
+                    ticketsPrinted > 0             -> "Partial print: $ticketsPrinted/$totalTickets tickets printed"
+                    lastResult is PrintResult.NotAvailable -> "Printer not available on this device"
+                    lastResult is PrintResult.NoPaper      -> "Out of paper — please reload"
+                    else                        -> "Print error: Unable to print entry tickets"
                 }
             )
-            if (lastResult is PrintResult.Success) devicePreferences.markEntryTicketsPrinted(txn.ref)
+            if (ticketsPrinted > 0) devicePreferences.markEntryTicketsPrinted(txn.ref)
         }
     }
 

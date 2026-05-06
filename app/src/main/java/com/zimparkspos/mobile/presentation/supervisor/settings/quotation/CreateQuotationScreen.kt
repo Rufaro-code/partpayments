@@ -5,10 +5,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -117,10 +117,11 @@ fun CreateQuotationScreen(
             )
         },
         bottomBar = {
-            // Total + Save pinned at bottom
             Column(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
                     .background(ZimSurface)
+                    .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -161,7 +162,6 @@ fun CreateQuotationScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(ZimBackground)
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
@@ -170,38 +170,40 @@ fun CreateQuotationScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = ZimSurface),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(12.dp),
+                elevation = CardDefaults.cardElevation(2.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Quotation Summary", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ZimTextPrimary)
-                    Text("Add items, set dates and save the quotation.", fontSize = 13.sp, color = ZimTextSecondary)
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Quotation Summary", fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp, color = ZimTextPrimary)
+                    Text("Add items, set dates and save the quotation.", fontSize = 13.sp,
+                        color = ZimTextSecondary)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Items", fontSize = 13.sp, color = ZimTextSecondary)
-                        Text("${uiState.items.size}", fontWeight = FontWeight.Bold, color = ZimTextPrimary)
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Expected total", fontSize = 13.sp, color = ZimTextSecondary)
-                        Text("USD ${uiState.total.takeIf { it.isNotBlank() } ?: "0.00"}", fontWeight = FontWeight.Bold, color = ZimGreen)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            FormLabel("Items")
+                            Text("${uiState.items.size}", fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp, color = ZimTextPrimary)
+                        }
+                        Column(horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            FormLabel("Expected total")
+                            Text("USD ${uiState.total.takeIf { it.isNotBlank() } ?: "0.00"}",
+                                fontWeight = FontWeight.Bold, fontSize = 15.sp, color = ZimGreen)
+                        }
                     }
                 }
             }
 
-            // ── Section: Quotation Info ───────────────────────────────────────
             SectionCard(title = "QUOTATION INFO", icon = Icons.Default.Description) {
 
-                // Reference
+                FormLabel("Reference")
                 OutlinedTextField(
                     value         = uiState.ref,
                     onValueChange = viewModel::onRefChange,
-                    label         = { Text("Reference *") },
                     placeholder   = { Text("e.g. QUO-2026-001", color = ZimTextHint) },
                     modifier      = Modifier.fillMaxWidth(),
                     singleLine    = true,
@@ -213,11 +215,10 @@ fun CreateQuotationScreen(
                     }
                 )
 
-                // Customer name
+                FormLabel("Customer Name")
                 OutlinedTextField(
                     value         = uiState.customerName,
                     onValueChange = viewModel::onCustomerNameChange,
-                    label         = { Text("Customer Name") },
                     placeholder   = { Text("Walk-in if blank", color = ZimTextHint) },
                     modifier      = Modifier.fillMaxWidth(),
                     singleLine    = true,
@@ -229,11 +230,10 @@ fun CreateQuotationScreen(
                     }
                 )
 
-                // Expiry date
+                FormLabel("Expiry Date")
                 OutlinedTextField(
                     value         = uiState.expiryDate.ifBlank { "" },
                     onValueChange = {},
-                    label         = { Text("Expiry Date") },
                     placeholder   = { Text("Tap to pick a date", color = ZimTextHint) },
                     modifier      = Modifier.fillMaxWidth(),
                     readOnly      = true,
@@ -252,11 +252,10 @@ fun CreateQuotationScreen(
                     }
                 )
 
-                // Notes
+                FormLabel("Notes")
                 OutlinedTextField(
                     value         = uiState.notes,
                     onValueChange = viewModel::onNotesChange,
-                    label         = { Text("Notes (optional)") },
                     placeholder   = { Text("Any additional details...", color = ZimTextHint) },
                     modifier      = Modifier.fillMaxWidth(),
                     minLines      = 2,
@@ -270,7 +269,6 @@ fun CreateQuotationScreen(
                 )
             }
 
-            // ── Section: Line Items ───────────────────────────────────────────
             SectionCard(
                 title = "LINE ITEMS",
                 icon  = Icons.Default.ReceiptLong,
@@ -303,8 +301,7 @@ fun CreateQuotationScreen(
                 }
             }
 
-            // ── Error ─────────────────────────────────────────────────────────
-            uiState.error?.let { err ->
+            if (uiState.error != null) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape    = RoundedCornerShape(10.dp),
@@ -319,12 +316,11 @@ fun CreateQuotationScreen(
                         Icon(Icons.Default.Error, null,
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(18.dp))
-                        Text(err, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                        Text(uiState.error ?: "", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                     }
                 }
             }
 
-            // Bottom spacer so last item isn't hidden by bottom bar
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -341,7 +337,7 @@ private fun SectionCard(
 ) {
     Card(
         modifier  = Modifier.fillMaxWidth(),
-        shape     = RoundedCornerShape(16.dp),
+        shape     = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(2.dp),
         colors    = CardDefaults.cardColors(containerColor = ZimSurface)
     ) {
@@ -390,7 +386,7 @@ private fun ItemCard(
     Card(
         modifier  = Modifier.fillMaxWidth(),
         shape     = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(0.dp),
+        elevation = CardDefaults.cardElevation(2.dp),
         border    = BorderStroke(1.dp, ZimDivider),
         colors    = CardDefaults.cardColors(containerColor = ZimBackground)
     ) {
@@ -532,6 +528,12 @@ private fun ItemCard(
             }
         }
     }
+}
+
+@Composable
+private fun FormLabel(text: String) {
+    Text(text, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+        color = ZimTextSecondary, letterSpacing = 0.8.sp)
 }
 
 // ── Field colors helper ───────────────────────────────────────────────────────

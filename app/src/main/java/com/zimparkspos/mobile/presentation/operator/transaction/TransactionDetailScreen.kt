@@ -211,10 +211,11 @@ fun TransactionDetailContent(
                 TxDetailRow("Shift", transaction.shiftId)
                 TxDetailRow("Customer", transaction.customerName ?: "Walk-in")
                 transaction.receipt?.let { TxDetailRow("Receipt No.", it.receiptNumber) }
-                transaction.receipt?.fiscalReceiptId?.let { TxDetailRow("fiscalReceiptId", it.toString()) }
-                transaction.receipt?.fiscalVerificationCode?.let { TxDetailRow("Code", it) }
                 transaction.receipt?.fiscalDay?.let { TxDetailRow("Fiscal Day No", it) }
-                transaction.receipt?.fiscalOperationId?.let { TxDetailRow("Fiscal Operation ID", it) }
+                transaction.virtualDeviceId?.takeIf { it.isNotBlank() }?.let { TxDetailRow("Device ID", it) }
+                transaction.receipt?.fiscalVerificationCode?.let { TxDetailRow("Code", it) }
+                transaction.receipt?.fiscalReceiptId?.let { TxDetailRow("Fiscal Receipt ID", it.toString()) }
+                transaction.receipt?.fiscalOperationId?.let { TxDetailRow("Operation ID", it) }
                 TxDetailRow("VAT Rate", "${transaction.vatRate}%")
                 TxDetailRow("VAT Amount", "${transaction.currency} ${String.format("%.2f", transaction.vatAmount)}")
 

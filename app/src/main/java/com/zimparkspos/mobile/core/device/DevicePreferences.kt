@@ -1,6 +1,7 @@
 package com.zimparkspos.mobile.core.device
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -87,6 +88,7 @@ class DevicePreferences @Inject constructor(
      * Never calls TelephonyManager.getImei() — that requires READ_PRIVILEGED_PHONE_STATE
      * which is only granted to system apps.
      */
+    @SuppressLint("MissingPermission")
     private fun readSerial(): String? {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

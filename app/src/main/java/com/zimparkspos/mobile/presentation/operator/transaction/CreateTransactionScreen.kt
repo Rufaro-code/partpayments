@@ -1138,6 +1138,10 @@ fun ReceiptCard(
             ReceiptDetailRow("Date :",     transaction.txDate)
             ReceiptDetailRow("Time :",     transaction.txTime)
             ReceiptDetailRow("Customer :", transaction.customerName ?: "Walk-in")
+            transaction.receipt?.fiscalDay?.takeIf { it.isNotBlank() }?.let { ReceiptDetailRow("Fiscal Day No", it) }
+            transaction.virtualDeviceId?.takeIf { it.isNotBlank() }?.let { ReceiptDetailRow("Device ID", it) }
+            transaction.receipt?.fiscalVerificationCode?.takeIf { it.isNotBlank() }?.let { ReceiptDetailRow("Code", it) }
+            transaction.receipt?.fiscalReceiptId?.let { ReceiptDetailRow("Fiscal Receipt ID", it.toString()) }
 
             Spacer(Modifier.height(8.dp))
             DashedDivider()

@@ -236,7 +236,7 @@ class TransactionDetailViewModel @Inject constructor(
                 fiscalVerificationCode = txn.receipt?.receiptNumber ?: "",
                 fiscalDeviceId= txn.virtualDeviceId ?: "",
                 fiscalDayNo   = txn.shiftId,
-                fiscalOperationId = txn.receipt?.fiscalReceiptId?.toString() ?: "",
+                fiscalOperationId = txn.receipt?.fiscalOperationId ?: "",
                 zimraInvoiceNo= txn.receipt?.fiscalReceiptId?.toString() ?: "",
                 payments      = txn.breakdown.map { b ->
                     com.zimparkspos.mobile.core.printer.ReceiptPayment(
@@ -259,7 +259,8 @@ class TransactionDetailViewModel @Inject constructor(
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             printerManager.init()
             val entryTickets = _uiState.value.entryTickets
-            entryTickets.forEach { entry ->
+            // Print each ticket sequentially, awaiting each one to complete
+            entryTickets.forEachIndexed { index, entry ->
                 val ticketData = com.zimparkspos.mobile.core.printer.EntryTicketData(
                     ticketNo    = entry.txRef,
                     parkName    = "Zimbabwe National Parks",
@@ -271,6 +272,10 @@ class TransactionDetailViewModel @Inject constructor(
                     qrContent   = txn.receipt?.receiptNumber?.let { "https://fdms.zimra.co.zw/verify/$it" } ?: ""
                 )
                 printerManager.printEntryTicket(ticketData)
+                // Small delay between prints
+                if (index < entryTickets.size - 1) {
+                    kotlinx.coroutines.delay(200)
+                }
             }
             devicePreferences.markEntryTicketsPrinted(txn.ref)
             _uiState.value = _uiState.value.copy(isTicketsPrinted = true)

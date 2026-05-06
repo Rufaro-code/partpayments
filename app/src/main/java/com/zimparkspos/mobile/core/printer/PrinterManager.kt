@@ -96,11 +96,11 @@ class PrinterManager @Inject constructor(
     suspend fun printTransactionReceipt(receipt: TransactionReceiptData): PrintResult =
         withContext(Dispatchers.IO) {
             val logo = downloadLogo()
-            print(buildReceiptBitmap(receipt, logo))
+            print(buildReceiptBitmap(receipt, logo), skipCooldown = false)
         }
 
     suspend fun printEntryTicket(ticket: EntryTicketData): PrintResult =
-        withContext(Dispatchers.IO) { print(buildTicketBitmap(ticket)) }
+        withContext(Dispatchers.IO) { print(buildTicketBitmap(ticket), skipCooldown = true) }
 
     // ── Logo download ─────────────────────────────────────────────────────────
 
@@ -113,15 +113,16 @@ class PrinterManager @Inject constructor(
 
     // ── Core print with cooldown guard ────────────────────────────────────────
 
-    private suspend fun print(bitmap: Bitmap): PrintResult {
+    private suspend fun print(bitmap: Bitmap, skipCooldown: Boolean = false): PrintResult {
         val p = printer
         if (!initialized || p == null) return PrintResult.NotAvailable
 
         // ── Cooldown: reject if a job was started less than PRINT_COOLDOWN_MS ago ──
         // This prevents operators from double-tapping Print and queueing two jobs.
+        // Entry tickets skip this cooldown to allow rapid sequential printing.
         val now     = System.currentTimeMillis()
         val elapsed = now - lastPrintStartedAt
-        if (lastPrintStartedAt > 0L && elapsed < PRINT_COOLDOWN_MS) {
+        if (!skipCooldown && lastPrintStartedAt > 0L && elapsed < PRINT_COOLDOWN_MS) {
             val remaining = ((PRINT_COOLDOWN_MS - elapsed) / 1000) + 1
             Log.d(TAG, "Print rejected — cooldown active (${remaining}s remaining)")
             return PrintResult.Error("Please wait ${remaining}s before printing again.")
@@ -208,8 +209,7 @@ class PrinterManager @Inject constructor(
         if (d.fiscalDayNo.isNotBlank())            lines += L.Row("Fiscal Day No",          d.fiscalDayNo)
         if (d.fiscalDeviceId.isNotBlank())         lines += L.Row("Device ID",              d.fiscalDeviceId)
         if (d.fiscalVerificationCode.isNotBlank()) lines += L.Row("Code",                   d.fiscalVerificationCode)
-        if (d.zimraInvoiceNo.isNotBlank())         lines += L.Row("fiscalReceiptId",        d.zimraInvoiceNo)
-        // if (d.fiscalOperationId.isNotBlank())   lines += L.SmallRow("Operation ID",      d.fiscalOperationId)
+        if (d.zimraInvoiceNo.isNotBlank())         lines += L.Row("Fiscal Receipt ID",    d.zimraInvoiceNo)
         lines += L.Divider
         lines += L.SmallCenter("Thank you for visiting Zimbabwe National Parks!")
         lines += L.Spacer
@@ -339,7 +339,7 @@ data class EntryTicketData(
     val date        : String,
     val entryType   : String,
     val vehiclePlate: String? = null,
-    val txRef       : String  = "",   // transaction reference for QR
+    val txRef       : String  = "",   // unique ticket reference printed as Ref
     val receiptNo   : String  = "",   // fiscal receipt number
     val qrContent   : String  = ""    // ZIMRA verify URL — same as main receipt QR
 )

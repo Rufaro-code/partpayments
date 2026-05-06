@@ -23,6 +23,8 @@ import java.util.UUID
 import javax.inject.Inject
 import android.util.Log
 import com.google.gson.Gson
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 
 // ─── UI-layer model for a single confirmed payment line ───────────────────────
 
@@ -83,6 +85,15 @@ data class CreateTransactionUiState(
     // Payment — confirmed lines
     val paymentLines: List<PaymentLineEntry> = emptyList(),
 
+    // Online payment
+    val currentPaymentMethod: String = "",
+    val customerCell: String = "",
+    val showOnlinePaymentDialog: Boolean = false,
+    val onlinePaymentStatus: String? = null,
+    val isPollingPayment: Boolean = false,
+    val onlinePaymentError: String? = null,
+    val onlinePaymentTxRef: String? = null,
+
     // Available currencies from API
     val currencies: List<CurrencyResponse> = emptyList(),
 
@@ -124,13 +135,15 @@ class CreateTransactionViewModel @Inject constructor(
     private val quotationRepository: QuotationRepository,
     private val printerManager: PrinterManager,
     private val devicePreferences: com.zimparkspos.mobile.core.device.DevicePreferences,
-    private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
+    private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository,
+    private val onlinePaymentRepository: OnlinePaymentRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CreateTransactionUiState())
     val uiState: StateFlow<CreateTransactionUiState> = _uiState
 
     private val gson = Gson()
+    private var pollingJob: Job? = null
 
     init {
         loadProducts()
@@ -397,17 +410,229 @@ class CreateTransactionViewModel @Inject constructor(
     }
 
     fun onPaymentTypeChange(type: String) {
-        // Clear bank selection when switching to a type that doesn't need one
-        val requiresBank = type in listOf("CARD", "BANK_TRANSFER")
+        val newCurrency = if (type == "ONLINE_PAYMENT") {
+            val current = _uiState.value.currentCurrency
+            if (current in listOf("USD", "ZWG")) current else "USD"
+        } else {
+            _uiState.value.currentCurrency
+        }
+        val newRate = _uiState.value.currencies.find { it.code == newCurrency }?.exchangeRate ?: 1.0
         _uiState.value = _uiState.value.copy(
             currentPaymentType = type,
-            currentStationBank = if (requiresBank) _uiState.value.currentStationBank else ""
+            currentCurrency = newCurrency,
+            selectedCurrencyRate = newRate,
+            currentPaymentMethod = if (type != "ONLINE_PAYMENT") "" else _uiState.value.currentPaymentMethod,
+            customerCell = if (type != "ONLINE_PAYMENT") "" else _uiState.value.customerCell
         )
     }
 
     fun onPaymentAmountChange(amount: String) {
         _uiState.value = _uiState.value.copy(currentPaymentAmount = amount)
     }
+
+    // ─── Online Payment ────────────────────────────────────────────────────────
+
+    fun onPaymentMethodChange(method: String) {
+        _uiState.value = _uiState.value.copy(currentPaymentMethod = method)
+    }
+
+    fun onCustomerCellChange(cell: String) {
+        _uiState.value = _uiState.value.copy(customerCell = cell)
+    }
+
+    fun initiateOnlinePayment() {
+        val state = _uiState.value
+        if (state.cartItems.isEmpty()) {
+            _uiState.value = state.copy(errorMessage = "Cart is empty.")
+            return
+        }
+        if (state.customerCell.isBlank()) {
+            _uiState.value = state.copy(errorMessage = "Please enter the customer's phone number.")
+            return
+        }
+        if (state.currentPaymentMethod.isBlank()) {
+            _uiState.value = state.copy(errorMessage = "Please select a payment method.")
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.value = state.copy(isLoading = true, errorMessage = null)
+
+            val stationId   = sessionManager.getStationId() ?: ""
+            val fullName    = sessionManager.getFullName() ?: ""
+            val username    = sessionManager.getUsername() ?: ""
+            val shiftId     = sessionManager.getShiftId() ?: ""
+            val phoneSerial = devicePreferences.getPhoneSerial()
+            val fiscalDevice = localRepo.getByPhoneSerial(phoneSerial)
+            val deviceIdLong = fiscalDevice?.deviceId ?: devicePreferences.getDeviceId()
+            val virtualDeviceId = if ((deviceIdLong ?: 0L) > 0L) deviceIdLong.toString() else ""
+
+            val vehicle = if (state.addVehicle && state.vehiclePlate.isNotBlank()) {
+                TransactionVehicle(
+                    plate  = state.vehiclePlate,
+                    make   = state.vehicleMake,
+                    model  = state.vehicleModel,
+                    colour = state.vehicleColour
+                )
+            } else null
+
+            val request = OnlinePaymentRequest(
+                cell             = state.customerCell,
+                productCode      = state.cartItems.first().productCode,
+                items            = state.cartItems.sumOf { it.quantity * it.numberOfDays },
+                amount           = cartTotal,
+                txTotalAmount    = cartTotal,
+                currency         = state.currentCurrency,
+                customerName     = state.selectedCustomer?.name,
+                customerId       = state.selectedCustomer?.id,
+                operatorName     = fullName,
+                operatorUsername = username,
+                stationId        = stationId,
+                shiftId          = shiftId,
+                virtualDeviceId  = virtualDeviceId,
+                bankCode         = state.currentStationBank,
+                quotationRef     = state.quotationRef,
+                paymentMethod    = state.currentPaymentMethod,
+                breakdown = listOf(
+                    OnlinePaymentBreakdown(
+                        type     = "ONLINE PAYMENT",
+                        currency = state.currentCurrency,
+                        amount   = cartTotal
+                    )
+                ),
+                itemsList = state.cartItems.map {
+                    TransactionItem(
+                        productCode = it.productCode,
+                        descr       = it.description,
+                        quantity    = it.quantity * it.numberOfDays,
+                        unitPrice   = it.unitPrice,
+                        totalPrice  = it.totalPrice
+                    )
+                },
+                vehicle = vehicle
+            )
+
+            when (val result = onlinePaymentRepository.initiate(request)) {
+                is ApiResult.Success -> {
+                    val response = result.data
+                    // The server may surface errors in the body even on HTTP 200
+                    if (!response.errorMessage.isNullOrBlank()) {
+                        _uiState.value = _uiState.value.copy(
+                            isLoading    = false,
+                            errorMessage = response.errorMessage
+                        )
+                    } else {
+                        _uiState.value = _uiState.value.copy(
+                            isLoading               = false,
+                            showOnlinePaymentDialog = true,
+                            onlinePaymentTxRef      = response.txRef,
+                            onlinePaymentStatus     = response.status,
+                            onlinePaymentError      = null
+                        )
+                        startPollingPaymentStatus(response.paynowRef)
+                    }
+                }
+                is ApiResult.Error -> _uiState.value = _uiState.value.copy(
+                    isLoading    = false,
+                    errorMessage = result.exception.message
+                )
+                else -> {}
+            }
+        }
+    }
+
+    private fun startPollingPaymentStatus(paynowRef: String) {
+        if (paynowRef.isBlank()) return
+        pollingJob?.cancel()
+        pollingJob = viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isPollingPayment = true)
+
+            delay(15_000)
+
+            while (isActive) {
+                when (val result = onlinePaymentRepository.getStatus(paynowRef)) {
+                    is ApiResult.Success -> {
+                        val status = result.data.status.uppercase()
+                        _uiState.value = _uiState.value.copy(onlinePaymentStatus = status)
+
+                        when (status) {
+                            "PAID" -> {
+                                onOnlinePaymentConfirmed(result.data.txRef)
+                                return@launch
+                            }
+                            "CANCELLED" -> {
+                                _uiState.value = _uiState.value.copy(
+                                    isPollingPayment   = false,
+                                    onlinePaymentError = result.data.errorMessage
+                                        ?: "Payment was cancelled. Please try again."
+                                )
+                                return@launch
+                            }
+                            "SENT" -> {
+                                // Prompt delivered — keep polling, UI countdown handles expiry
+                            }
+                            else -> {
+                                // Any other status (e.g. PENDING, INITIATED) — keep polling
+                            }
+                        }
+                    }
+                    else -> { /* network hiccup — retry on next cycle */ }
+                }
+
+                delay(5_000)
+            }
+        }
+    }
+
+    private fun onOnlinePaymentConfirmed(txRef: String) {
+        viewModelScope.launch {
+            when (val result = transactionRepository.getTransaction(txRef)) {
+                is ApiResult.Success -> {
+                    _uiState.value = _uiState.value.copy(
+                        isPollingPayment        = false,
+                        showOnlinePaymentDialog = false,
+                        successTransaction      = result.data,
+                        receiptPrinted          = devicePreferences.isReceiptPrinted(result.data.ref),
+                        entryTicketsPrinted     = devicePreferences.isEntryTicketsPrinted(result.data.ref)
+                    )
+                    if (_uiState.value.cartItems.any { it.isEntry }) fetchEntryTickets(txRef)
+                }
+                is ApiResult.Error -> {
+                    _uiState.value = _uiState.value.copy(
+                        isPollingPayment   = false,
+                        onlinePaymentError = "Payment received ✓\nRef: $txRef\n\nFailed to load receipt: ${result.exception.message}"
+                    )
+                }
+                else -> {}
+            }
+        }
+    }
+
+    fun cancelOnlinePayment() {
+        pollingJob?.cancel()
+        pollingJob = null
+        _uiState.value = _uiState.value.copy(
+            showOnlinePaymentDialog = false,
+            isPollingPayment        = false,
+            onlinePaymentStatus     = null,
+            onlinePaymentError      = null,
+            onlinePaymentTxRef      = null
+        )
+    }
+
+    fun dismissOnlinePaymentError() {
+        pollingJob?.cancel()
+        pollingJob = null
+        _uiState.value = _uiState.value.copy(
+            showOnlinePaymentDialog = false,
+            isPollingPayment        = false,
+            onlinePaymentError      = null,
+            onlinePaymentStatus     = null,
+            onlinePaymentTxRef      = null
+        )
+    }
+
+    // ─── Regular payment lines ────────────────────────────────────────────────
 
     fun addPaymentLine() {
         val state = _uiState.value

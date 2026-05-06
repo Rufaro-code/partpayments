@@ -14,6 +14,7 @@ import com.zimparkspos.mobile.data.remote.api.CustomerApiService
 import com.zimparkspos.mobile.data.remote.api.DashboardApiService
 import com.zimparkspos.mobile.data.remote.api.DeviceApiService
 import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
+import com.zimparkspos.mobile.data.remote.api.OnlinePaymentApiService
 import com.zimparkspos.mobile.data.remote.api.ProductApiService
 import com.zimparkspos.mobile.data.remote.api.QuotationApiService
 import com.zimparkspos.mobile.data.remote.api.ShiftApiService
@@ -87,4 +88,5 @@ object NetworkModule {
     @Provides @Singleton fun provideBankApiService(r: Retrofit): BankApiService = r.create(BankApiService::class.java)
     @Provides @Singleton fun provideDeviceApiService(r: Retrofit): DeviceApiService = r.create(DeviceApiService::class.java)
     @Provides @Singleton fun provideQuotationApiService(r: Retrofit): QuotationApiService = r.create(QuotationApiService::class.java)
+    @Provides @Singleton fun provideOnlinePaymentApiService(r: Retrofit): OnlinePaymentApiService = r.create(OnlinePaymentApiService::class.java)
 }

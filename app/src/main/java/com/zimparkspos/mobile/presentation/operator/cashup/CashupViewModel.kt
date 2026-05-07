@@ -68,10 +68,6 @@ class CashupViewModel @Inject constructor(
             errorMessage    = null
         )
         viewModelScope.launch(Dispatchers.IO) {
-            // If a cashup was already submitted for this shift (any status),
-            // the shift is closed — show the form with actuals but the operator
-            // can't resubmit. In practice the operator won't reach this screen
-            // if the shift is closed (login blocks them), but guard here too.
             val rows = buildRows(shiftId)
             _uiState.value = _uiState.value.copy(
                 rows        = rows,
@@ -109,15 +105,6 @@ class CashupViewModel @Inject constructor(
     fun submitCashup() {
         val state = _uiState.value
 
-        if (state.rows.isEmpty()) {
-            _uiState.value = state.copy(errorMessage = "No payment activity found.")
-            return
-        }
-        if (state.rows.none { (it.declared.replace(",", ".").toDoubleOrNull() ?: 0.0) > 0.0 }) {
-            _uiState.value = state.copy(errorMessage = "Please enter at least one declared amount.")
-            return
-        }
-
         viewModelScope.launch {
             val username = sessionManager.getUsername() ?: run {
                 _uiState.value = _uiState.value.copy(errorMessage = "Session expired.")
@@ -136,8 +123,6 @@ class CashupViewModel @Inject constructor(
             when (val result = shiftRepository.closeShift(username, lines)) {
                 is ShiftResult.CloseSuccess,
                 is ShiftResult.Success -> {
-                    // Show SUCCESS screen briefly — CashupScreen's LaunchedEffect
-                    // will call logout + navigate after the delay.
                     _uiState.value = _uiState.value.copy(
                         isSubmitting = false,
                         screenState  = CashupScreenState.SUCCESS

@@ -308,7 +308,7 @@ private fun FormState(
                 Button(
                     onClick  = { viewModel.submitCashup() },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
-                    enabled  = !uiState.isSubmitting && uiState.rows.isNotEmpty(),
+                    enabled  = !uiState.isSubmitting,
                     shape    = RoundedCornerShape(12.dp),
                     colors   = ButtonDefaults.buttonColors(containerColor = ZimRed)
                 ) {

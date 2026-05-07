@@ -1,5 +1,6 @@
 package com.zimparkspos.mobile.presentation.supervisor.settings.products
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -31,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -53,6 +56,7 @@ import com.zimparkspos.mobile.data.remote.dto.ProductResponse
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
+import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,15 +96,32 @@ fun ManageProductsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // ── Add product button ─────────────────────────────────────────────
-            Button(
-                onClick = { navController.navigate(NavRoutes.ADD_PRODUCT) },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Add Product", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                OutlinedButton(
+                    onClick = { viewModel.syncRevenueCodes() },
+                    modifier = Modifier.weight(1f).height(50.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimGreen),
+                    border = BorderStroke(1.dp, ZimGreen)
+                ) {
+                    Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Sync Codes", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+                Button(
+                    onClick = { navController.navigate(NavRoutes.ADD_PRODUCT) },
+                    modifier = Modifier.weight(1f).height(50.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Add Product", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
             }
 
             // ── Search ─────────────────────────────────────────────────────────

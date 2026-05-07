@@ -1,14 +1,13 @@
 package com.zimparkspos.mobile.presentation.supervisor.settings.quotation
 
-import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -16,12 +15,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -39,35 +35,43 @@ fun CreateQuotationScreen(
     val uiState by viewModel.uiState.collectAsState()
     var showDatePicker by remember { mutableStateOf(false) }
 
-    // Fix: show success state briefly, then navigate
+    // Show success briefly then navigate back
     LaunchedEffect(uiState.success) {
         if (uiState.success) {
-            kotlinx.coroutines.delay(2000L)
+            kotlinx.coroutines.delay(1800L)
             navController.popBackStack()
         }
     }
 
-    // ── Success overlay ───────────────────────────────────────────────────────
+    // ── Success screen ────────────────────────────────────────────────────────
     if (uiState.success) {
-        AlertDialog(
-            onDismissRequest = { navController.popBackStack() },
-            title = { Text("Quotation Saved!", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Ref: ${uiState.ref}", color = ZimTextSecondary)
-                    if (uiState.total.isNotBlank()) {
-                        Text("Total: USD ${uiState.total}", fontWeight = FontWeight.SemiBold)
-                    }
+        Box(
+            modifier = Modifier.fillMaxSize().background(ZimGreen),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.padding(32.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(80.dp)
+                        .background(Color.White.copy(alpha = 0.15f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.CheckCircle, null,
+                        tint = ZimYellow, modifier = Modifier.size(52.dp))
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { navController.popBackStack() }) {
-                    Text("OK")
+                Text("Quotation Saved!", fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold, color = Color.White)
+                Text(uiState.ref, fontSize = 14.sp,
+                    color = Color.White.copy(alpha = 0.75f))
+                if (uiState.total.isNotBlank()) {
+                    Text("USD ${uiState.total}", fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold, color = ZimYellow)
                 }
-            },
-            containerColor = ZimSurface,
-            tonalElevation = 8.dp
-        )
+            }
+        }
         return
     }
 
@@ -97,23 +101,17 @@ fun CreateQuotationScreen(
     }
 
     Scaffold(
-        containerColor = ZimBackground,
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text("Create Quotation", fontWeight = FontWeight.Bold,
-                            color = ZimTextPrimary, fontSize = 18.sp)
-                        Text("${uiState.items.size} item${if (uiState.items.size != 1) "s" else ""}",
-                            fontSize = 12.sp, color = ZimTextSecondary)
-                    }
+                    Text("New Quotation", fontWeight = FontWeight.Bold, color = ZimYellow)
                 },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = ZimGreen)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = ZimYellow)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = ZimSurface)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = ZimGreen)
             )
         },
         bottomBar = {
@@ -121,9 +119,8 @@ fun CreateQuotationScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(ZimSurface)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (uiState.total.isNotBlank()) {
                     Row(
@@ -131,10 +128,10 @@ fun CreateQuotationScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("TOTAL", fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                            color = ZimTextSecondary, letterSpacing = 1.sp)
-                        Text("USD ${uiState.total}", fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold, color = ZimGreen)
+                        Text("TOTAL", fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            color = ZimTextSecondary, letterSpacing = 0.8.sp)
+                        Text("USD ${uiState.total}", fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold, color = ZimGreen)
                     }
                     HorizontalDivider(color = ZimDivider)
                 }
@@ -142,7 +139,7 @@ fun CreateQuotationScreen(
                     onClick  = viewModel::save,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     enabled  = !uiState.isSaving,
-                    shape    = RoundedCornerShape(14.dp),
+                    shape    = RoundedCornerShape(12.dp),
                     colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
                 ) {
                     if (uiState.isSaving) {
@@ -167,146 +164,131 @@ fun CreateQuotationScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+
+            // ── Quotation Details ─────────────────────────────────────────────
             Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = ZimSurface),
-                shape = RoundedCornerShape(12.dp),
-                elevation = CardDefaults.cardElevation(2.dp)
+                modifier  = Modifier.fillMaxWidth(),
+                shape     = RoundedCornerShape(12.dp),
+                elevation = CardDefaults.cardElevation(4.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Quotation Summary", fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp, color = ZimTextPrimary)
-                    Text("Add items, set dates and save the quotation.", fontSize = 13.sp,
-                        color = ZimTextSecondary)
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text("Quotation Details", fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold, color = ZimGreen)
+
+                    OutlinedTextField(
+                        value         = uiState.ref,
+                        onValueChange = viewModel::onRefChange,
+                        label         = { Text("Reference *") },
+                        placeholder   = { Text("e.g. QUO-2026-001", color = ZimTextHint) },
+                        modifier      = Modifier.fillMaxWidth(),
+                        singleLine    = true,
+                        shape         = RoundedCornerShape(8.dp),
+                        isError       = uiState.error?.contains("reference") == true
+                    )
+
+                    OutlinedTextField(
+                        value         = uiState.customerName,
+                        onValueChange = viewModel::onCustomerNameChange,
+                        label         = { Text("Customer Name") },
+                        placeholder   = { Text("e.g Rufaro Jones", color = ZimTextHint) },
+                        modifier      = Modifier.fillMaxWidth(),
+                        singleLine    = true,
+                        shape         = RoundedCornerShape(8.dp)
+                    )
+
+                    OutlinedTextField(
+                        value         = uiState.expiryDate,
+                        onValueChange = {},
+                        label         = { Text("Expiry Date") },
+                        placeholder   = { Text("Tap to select", color = ZimTextHint) },
+                        modifier      = Modifier.fillMaxWidth(),
+                        readOnly      = true,
+                        singleLine    = true,
+                        shape         = RoundedCornerShape(8.dp),
+                        trailingIcon  = {
+                            IconButton(onClick = { showDatePicker = true }) {
+                                Icon(Icons.Default.CalendarMonth, null,
+                                    tint = ZimGreen, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    )
+
+                    OutlinedTextField(
+                        value         = uiState.notes,
+                        onValueChange = viewModel::onNotesChange,
+                        label         = { Text("Notes (optional)") },
+                        placeholder   = { Text("Any additional details...", color = ZimTextHint) },
+                        modifier      = Modifier.fillMaxWidth(),
+                        minLines      = 2,
+                        maxLines      = 4,
+                        shape         = RoundedCornerShape(8.dp)
+                    )
+                }
+            }
+
+            // ── Line Items ────────────────────────────────────────────────────
+            Card(
+                modifier  = Modifier.fillMaxWidth(),
+                shape     = RoundedCornerShape(12.dp),
+                elevation = CardDefaults.cardElevation(4.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            FormLabel("Items")
-                            Text("${uiState.items.size}", fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp, color = ZimTextPrimary)
-                        }
-                        Column(horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            FormLabel("Expected total")
-                            Text("USD ${uiState.total.takeIf { it.isNotBlank() } ?: "0.00"}",
-                                fontWeight = FontWeight.Bold, fontSize = 15.sp, color = ZimGreen)
-                        }
+                        Text("Line Items", fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold, color = ZimGreen)
+                        Text("${uiState.items.size} item${if (uiState.items.size != 1) "s" else ""}",
+                            fontSize = 12.sp, color = ZimTextSecondary)
                     }
-                }
-            }
+                    HorizontalDivider(color = ZimDivider)
 
-            SectionCard(title = "QUOTATION INFO", icon = Icons.Default.Description) {
-
-                FormLabel("Reference")
-                OutlinedTextField(
-                    value         = uiState.ref,
-                    onValueChange = viewModel::onRefChange,
-                    placeholder   = { Text("e.g. QUO-2026-001", color = ZimTextHint) },
-                    modifier      = Modifier.fillMaxWidth(),
-                    singleLine    = true,
-                    shape         = RoundedCornerShape(10.dp),
-                    colors        = fieldColors(),
-                    leadingIcon   = {
-                        Icon(Icons.Default.Tag, null,
-                            tint = ZimGreen, modifier = Modifier.size(18.dp))
-                    }
-                )
-
-                FormLabel("Customer Name")
-                OutlinedTextField(
-                    value         = uiState.customerName,
-                    onValueChange = viewModel::onCustomerNameChange,
-                    placeholder   = { Text("Walk-in if blank", color = ZimTextHint) },
-                    modifier      = Modifier.fillMaxWidth(),
-                    singleLine    = true,
-                    shape         = RoundedCornerShape(10.dp),
-                    colors        = fieldColors(),
-                    leadingIcon   = {
-                        Icon(Icons.Default.Person, null,
-                            tint = ZimGreen, modifier = Modifier.size(18.dp))
-                    }
-                )
-
-                FormLabel("Expiry Date")
-                OutlinedTextField(
-                    value         = uiState.expiryDate.ifBlank { "" },
-                    onValueChange = {},
-                    placeholder   = { Text("Tap to pick a date", color = ZimTextHint) },
-                    modifier      = Modifier.fillMaxWidth(),
-                    readOnly      = true,
-                    singleLine    = true,
-                    shape         = RoundedCornerShape(10.dp),
-                    colors        = fieldColors(),
-                    leadingIcon   = {
-                        Icon(Icons.Default.CalendarMonth, null,
-                            tint = ZimGreen, modifier = Modifier.size(18.dp))
-                    },
-                    trailingIcon  = {
-                        IconButton(onClick = { showDatePicker = true }) {
-                            Icon(Icons.Default.EditCalendar, null,
-                                tint = ZimGreen, modifier = Modifier.size(20.dp))
+                    uiState.items.forEachIndexed { index, item ->
+                        ItemCard(
+                            index             = index,
+                            item              = item,
+                            canRemove         = uiState.items.size > 1,
+                            onDescrChange     = { viewModel.onItemDescrChange(index, it) },
+                            onUnitPriceChange = { viewModel.onItemUnitPriceChange(index, it) },
+                            onQtyChange       = { viewModel.onItemQtyChange(index, it) },
+                            onHsCodeChange    = { viewModel.onItemHsCodeChange(index, it) },
+                            onRemove          = { viewModel.removeItem(index) }
+                        )
+                        if (index < uiState.items.size - 1) {
+                            HorizontalDivider(color = ZimDivider)
                         }
                     }
-                )
 
-                FormLabel("Notes")
-                OutlinedTextField(
-                    value         = uiState.notes,
-                    onValueChange = viewModel::onNotesChange,
-                    placeholder   = { Text("Any additional details...", color = ZimTextHint) },
-                    modifier      = Modifier.fillMaxWidth(),
-                    minLines      = 2,
-                    maxLines      = 4,
-                    shape         = RoundedCornerShape(10.dp),
-                    colors        = fieldColors(),
-                    leadingIcon   = {
-                        Icon(Icons.Default.Notes, null,
-                            tint = ZimGreen, modifier = Modifier.size(18.dp))
-                    }
-                )
-            }
-
-            SectionCard(
-                title = "LINE ITEMS",
-                icon  = Icons.Default.ReceiptLong,
-                trailing = {
                     OutlinedButton(
-                        onClick      = viewModel::addItem,
-                        shape        = RoundedCornerShape(20.dp),
-                        border       = BorderStroke(1.dp, ZimGreen.copy(alpha = 0.6f)),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        onClick = viewModel::addItem,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape    = RoundedCornerShape(8.dp),
+                        border   = BorderStroke(1.dp, ZimGreen.copy(alpha = 0.5f))
                     ) {
                         Icon(Icons.Default.Add, null,
-                            tint = ZimGreen, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Add", fontSize = 12.sp, color = ZimGreen,
-                            fontWeight = FontWeight.SemiBold)
+                            tint = ZimGreen, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Add Item", color = ZimGreen,
+                            fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
-                }
-            ) {
-                uiState.items.forEachIndexed { index, item ->
-                    ItemCard(
-                        index            = index,
-                        item             = item,
-                        canRemove        = uiState.items.size > 1,
-                        onDescrChange    = { viewModel.onItemDescrChange(index, it) },
-                        onUnitPriceChange= { viewModel.onItemUnitPriceChange(index, it) },
-                        onQtyChange      = { viewModel.onItemQtyChange(index, it) },
-                        onHsCodeChange   = { viewModel.onItemHsCodeChange(index, it) },
-                        onRemove         = { viewModel.removeItem(index) }
-                    )
                 }
             }
 
-            if (uiState.error != null) {
+            // ── Error ─────────────────────────────────────────────────────────
+            uiState.error?.let { err ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape    = RoundedCornerShape(10.dp),
+                    shape    = RoundedCornerShape(8.dp),
                     colors   = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer)
+                        containerColor = Color(0xFFFFEBEE))
                 ) {
                     Row(
                         modifier = Modifier.padding(12.dp),
@@ -314,57 +296,13 @@ fun CreateQuotationScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(Icons.Default.Error, null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp))
-                        Text(uiState.error ?: "", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                            tint = ZimRed, modifier = Modifier.size(18.dp))
+                        Text(err, color = ZimRed, fontSize = 13.sp)
                     }
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
-        }
-    }
-}
-
-// ── Section card wrapper ──────────────────────────────────────────────────────
-
-@Composable
-private fun SectionCard(
-    title   : String,
-    icon    : androidx.compose.ui.graphics.vector.ImageVector,
-    trailing: @Composable (() -> Unit)? = null,
-    content : @Composable ColumnScope.() -> Unit
-) {
-    Card(
-        modifier  = Modifier.fillMaxWidth(),
-        shape     = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(2.dp),
-        colors    = CardDefaults.cardColors(containerColor = ZimSurface)
-    ) {
-        Column(modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Section header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(
-                        modifier = Modifier.size(28.dp)
-                            .background(ZimGreen.copy(alpha = 0.1f), RoundedCornerShape(8.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(icon, null, tint = ZimGreen, modifier = Modifier.size(15.dp))
-                    }
-                    Text(title, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                        color = ZimTextSecondary, letterSpacing = 1.sp)
-                }
-                trailing?.invoke()
-            }
-            HorizontalDivider(color = ZimDivider)
-            content()
+            Spacer(Modifier.height(4.dp))
         }
     }
 }
@@ -383,166 +321,126 @@ private fun ItemCard(
     onHsCodeChange   : (String) -> Unit,
     onRemove         : () -> Unit
 ) {
-    Card(
-        modifier  = Modifier.fillMaxWidth(),
-        shape     = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(2.dp),
-        border    = BorderStroke(1.dp, ZimDivider),
-        colors    = CardDefaults.cardColors(containerColor = ZimBackground)
-    ) {
-        Column(modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
-            // Item header — number badge + remove
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        modifier = Modifier.size(26.dp)
-                            .background(ZimGreen, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("${index + 1}", fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold, color = Color.White)
-                    }
-                    Text("Item ${index + 1}", fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold, color = ZimTextPrimary)
-                }
-                if (canRemove) {
-                    IconButton(
-                        onClick  = onRemove,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(Icons.Default.RemoveCircleOutline, "Remove",
-                            tint = ZimRed, modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-
-            // Description
-            OutlinedTextField(
-                value         = item.descr,
-                onValueChange = onDescrChange,
-                label         = { Text("Description *") },
-                placeholder   = { Text("e.g. Park Entry Adult", color = ZimTextHint) },
-                modifier      = Modifier.fillMaxWidth(),
-                singleLine    = true,
-                shape         = RoundedCornerShape(10.dp),
-                colors        = fieldColors()
-            )
-
-            // Price + Qty
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value         = item.unitPrice,
-                    onValueChange = onUnitPriceChange,
-                    label         = { Text("Unit Price") },
-                    placeholder   = { Text("0.00", color = ZimTextHint) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier      = Modifier.weight(1.2f),
-                    singleLine    = true,
-                    shape         = RoundedCornerShape(10.dp),
-                    colors        = fieldColors(),
-                    prefix        = {
-                        Text("USD ", fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold, color = ZimGreen)
-                    }
-                )
-                OutlinedTextField(
-                    value         = item.quantity,
-                    onValueChange = onQtyChange,
-                    label         = { Text("Qty") },
-                    placeholder   = { Text("1", color = ZimTextHint) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier      = Modifier.weight(0.8f),
-                    singleLine    = true,
-                    shape         = RoundedCornerShape(10.dp),
-                    colors        = fieldColors()
-                )
-            }
-
-            // Line total chip
-            val lineTotal = run {
-                val price = item.unitPrice.toBigDecimalOrNull()
-                val qty   = item.quantity.toIntOrNull() ?: 1
-                if (price != null && price.toDouble() > 0)
-                    "Line total: USD ${String.format("%.2f", price.toDouble() * qty)}"
-                else null
-            }
-            lineTotal?.let {
-                Text(it, fontSize = 11.sp, color = ZimGreenLight,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(start = 2.dp))
-            }
-
-            // HS Code dropdown
-            var showHsDropdown by remember { mutableStateOf(false) }
-            val hsCodes = listOf(
-                "99001000" to "15.5% VAT — Standard services",
-                "99002000" to "0% VAT — Zero rated services",
-                "99003000" to "VAT Exempt services"
-            )
-            ExposedDropdownMenuBox(
-                expanded         = showHsDropdown,
-                onExpandedChange = { showHsDropdown = it }
-            ) {
-                OutlinedTextField(
-                    value         = if (item.hsCode.isBlank()) "" else
-                        hsCodes.find { it.first == item.hsCode }
-                            ?.let { "${it.first} — ${it.second}" } ?: item.hsCode,
-                    onValueChange = {},
-                    readOnly      = true,
-                    label         = { Text("HS Code (Fiscal)") },
-                    trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showHsDropdown) },
-                    modifier      = Modifier.fillMaxWidth()
-                        .menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                    singleLine    = true,
-                    shape         = RoundedCornerShape(10.dp),
-                    colors        = fieldColors(),
-                    placeholder   = { Text("Select for ZIMRA compliance", color = ZimTextHint) }
-                )
-                ExposedDropdownMenu(
-                    expanded         = showHsDropdown,
-                    onDismissRequest = { showHsDropdown = false }
+        // Item header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Item ${index + 1}", fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold, color = ZimTextSecondary)
+            if (canRemove) {
+                TextButton(
+                    onClick = onRemove,
+                    contentPadding = PaddingValues(0.dp)
                 ) {
-                    hsCodes.forEach { (code, label) ->
-                        DropdownMenuItem(
-                            text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(code, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                                        color = ZimGreen)
-                                    Text(label, fontSize = 11.sp, color = ZimTextSecondary)
-                                }
-                            },
-                            onClick = {
-                                onHsCodeChange(code)
-                                showHsDropdown = false
+                    Icon(Icons.Default.RemoveCircleOutline, "Remove",
+                        tint = ZimRed, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Remove", color = ZimRed, fontSize = 12.sp)
+                }
+            }
+        }
+
+        // Description
+        OutlinedTextField(
+            value         = item.descr,
+            onValueChange = onDescrChange,
+            label         = { Text("Description *") },
+            placeholder   = { Text("e.g. Park Entry Adult", color = ZimTextHint) },
+            modifier      = Modifier.fillMaxWidth(),
+            singleLine    = true,
+            shape         = RoundedCornerShape(8.dp)
+        )
+
+        // Price + Qty
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(
+                value           = item.unitPrice,
+                onValueChange   = onUnitPriceChange,
+                label           = { Text("Unit Price") },
+                placeholder     = { Text("0.00", color = ZimTextHint) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier        = Modifier.weight(1f),
+                singleLine      = true,
+                shape           = RoundedCornerShape(8.dp),
+                prefix          = {
+                    Text("USD ", fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold, color = ZimGreen)
+                }
+            )
+            OutlinedTextField(
+                value           = item.quantity,
+                onValueChange   = onQtyChange,
+                label           = { Text("Qty") },
+                placeholder     = { Text("1", color = ZimTextHint) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier        = Modifier.weight(0.6f),
+                singleLine      = true,
+                shape           = RoundedCornerShape(8.dp)
+            )
+        }
+
+        // Line total
+        val price = item.unitPrice.toDoubleOrNull()
+        val qty   = item.quantity.toIntOrNull() ?: 1
+        if (price != null && price > 0) {
+            Text(
+                "Line total: USD ${String.format("%.2f", price * qty)}",
+                fontSize = 12.sp, color = ZimGreenLight,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 2.dp)
+            )
+        }
+
+        // HS Code
+        var showHsDropdown by remember { mutableStateOf(false) }
+        val hsCodes = listOf(
+            "99001000" to "15.5% VAT — Standard services",
+            "99002000" to "0% VAT — Zero rated",
+            "99003000" to "VAT Exempt"
+        )
+        val selectedLabel = hsCodes.find { it.first == item.hsCode }
+            ?.let { "${it.first} · ${it.second}" } ?: item.hsCode
+
+        ExposedDropdownMenuBox(
+            expanded         = showHsDropdown,
+            onExpandedChange = { showHsDropdown = it }
+        ) {
+            OutlinedTextField(
+                value         = selectedLabel,
+                onValueChange = {},
+                readOnly      = true,
+                label         = { Text("HS Code (Fiscal)") },
+                placeholder   = { Text("Select for ZIMRA compliance", color = ZimTextHint) },
+                trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showHsDropdown) },
+                modifier      = Modifier.fillMaxWidth()
+                    .menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                singleLine    = true,
+                shape         = RoundedCornerShape(8.dp)
+            )
+            ExposedDropdownMenu(
+                expanded         = showHsDropdown,
+                onDismissRequest = { showHsDropdown = false }
+            ) {
+                hsCodes.forEach { (code, label) ->
+                    DropdownMenuItem(
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(code, fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp, color = ZimGreen)
+                                Text(label, fontSize = 11.sp, color = ZimTextSecondary)
                             }
-                        )
-                    }
+                        },
+                        onClick = {
+                            onHsCodeChange(code)
+                            showHsDropdown = false
+                        }
+                    )
                 }
             }
         }
     }
 }
-
-@Composable
-private fun FormLabel(text: String) {
-    Text(text, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-        color = ZimTextSecondary, letterSpacing = 0.8.sp)
-}
-
-// ── Field colors helper ───────────────────────────────────────────────────────
-
-@Composable
-private fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor      = ZimGreen,
-    unfocusedBorderColor    = ZimBorder,
-    focusedLabelColor       = ZimGreen,
-    focusedContainerColor   = Color.White,
-    unfocusedContainerColor = Color.White
-)

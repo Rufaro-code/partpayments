@@ -18,6 +18,7 @@ data class ManageProductsUiState(
     val searchQuery: String = "",
     val updatedCount: Int? = null,
     val isLoading: Boolean = false,
+    val successMessage: String? = null,
     val errorMessage: String? = null
 )
 
@@ -57,7 +58,8 @@ class ManageProductsViewModel @Inject constructor(
             when (val result = productRepository.syncRevenueCodes()) {
                 is ApiResult.Success -> _uiState.value = _uiState.value.copy(
                     isLoading    = false,
-                    updatedCount = result.data.updated
+                    updatedCount = result.data.updated,
+                    successMessage = "Products synced with category revenue codes."
                 )
                 is ApiResult.Error -> _uiState.value = _uiState.value.copy(
                     isLoading    = false,

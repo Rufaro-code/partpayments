@@ -9,7 +9,7 @@ data class TransactionResponse(
     val txTime: String,
     val txDate: String,
     val currency: String,
-    val customerName: String?,
+    val customerName: String,
     val customerId: String?,
     val operatorName: String,
     val station: TransactionStation,

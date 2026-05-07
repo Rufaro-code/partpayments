@@ -22,9 +22,11 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
 import android.util.Log
+import androidx.compose.ui.unit.dp
 import com.google.gson.Gson
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
+import java.math.RoundingMode
 
 // ─── UI-layer model for a single confirmed payment line ───────────────────────
 
@@ -458,6 +460,8 @@ class CreateTransactionViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, errorMessage = null)
 
+            val rate     = state.selectedCurrencyRate
+            val amount = "%.2f".format(cartTotal * rate).toDouble()
             val stationId   = sessionManager.getStationId() ?: ""
             val fullName    = sessionManager.getFullName() ?: ""
             val username    = sessionManager.getUsername() ?: ""
@@ -480,10 +484,10 @@ class CreateTransactionViewModel @Inject constructor(
                 cell             = state.customerCell,
                 productCode      = state.cartItems.first().productCode,
                 items            = state.cartItems.sumOf { it.quantity * it.numberOfDays },
-                amount           = cartTotal,
+                amount           = amount,
                 txTotalAmount    = cartTotal,
                 currency         = state.currentCurrency,
-                customerName     = state.selectedCustomer?.name,
+                customerName     = state.selectedCustomer?.name ?: "Walk-in",
                 customerId       = state.selectedCustomer?.id,
                 operatorName     = fullName,
                 operatorUsername = username,
@@ -495,9 +499,9 @@ class CreateTransactionViewModel @Inject constructor(
                 paymentMethod    = state.currentPaymentMethod,
                 breakdown = listOf(
                     OnlinePaymentBreakdown(
-                        type     = "ONLINE PAYMENT",
+                        type     = state.currentPaymentMethod,
                         currency = state.currentCurrency,
-                        amount   = cartTotal
+                        amount   = amount
                     )
                 ),
                 itemsList = state.cartItems.map {
@@ -958,7 +962,7 @@ class CreateTransactionViewModel @Inject constructor(
                 items       = state.cartItems.sumOf { it.quantity * it.numberOfDays },
                 amount      = cartTotal,
                 currency    = "USD",
-                customerName = state.selectedCustomer?.name,
+                customerName = state.selectedCustomer?.name ?: "Walk-in",
                 customerId   = state.selectedCustomer?.id,
                 operatorName = fullName,
                 station = TransactionStation(id = stationId, name = stationName),

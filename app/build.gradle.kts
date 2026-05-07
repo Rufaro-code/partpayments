@@ -28,10 +28,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "BASE_URL", "\"${localProperties["BASE_URL"]}\"")
-                buildConfigField("String", "DEVICE_SETTINGS_PIN", "\"${localProperties.getProperty("DEVICE_SETTINGS_PIN", "1234")}\"")
+        buildConfigField("String", "DEVICE_SETTINGS_PIN", "\"${localProperties.getProperty("DEVICE_SETTINGS_PIN", "1234")}\"")
         buildConfigField("String", "DB_NAME", "\"${localProperties.getProperty("DB_NAME", "zimparks_fiscal.db")}\"")
-//        buildConfigField("String", "FISCAL_CODE", "\"${localProperties.getProperty("FISCAL_CODE", "")}\"")
-//        buildConfigField("String", "ZIMRA_INVOICE_NO", "\"${localProperties.getProperty("ZIMRA_INVOICE_NO", "")}\"")
         buildConfigField("String", "BLIND_CASHUP", "\"${localProperties.getProperty("BLIND_CASHUP", "true")}\"")
         buildConfigField("String", "CASHUP_HISTORY_ENABLED", "\"${localProperties.getProperty("CASHUP_HISTORY_ENABLED", "true")}\"")
     }

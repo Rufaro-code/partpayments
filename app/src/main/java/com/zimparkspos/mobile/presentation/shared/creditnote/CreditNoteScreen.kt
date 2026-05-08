@@ -23,12 +23,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.data.remote.dto.CreditNoteResponse
 import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
-import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.presentation.shared.viewmodel.CreditNoteUiState
 import com.zimparkspos.mobile.presentation.shared.viewmodel.CreditNoteViewModel
 import com.zimparkspos.mobile.ui.theme.ZimBrown
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import com.zimparkspos.mobile.ui.theme.ZimGreen
+import com.zimparkspos.mobile.ui.theme.ZimOrangeLight
 import com.zimparkspos.mobile.ui.theme.ZimRed
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -39,7 +39,6 @@ fun CreditNoteScreen(
     viewModel: CreditNoteViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val screenTitle = if (defaultTab == 1) "Pending Voids" else "Credit Notes"
 
     LaunchedEffect(defaultTab) {
         viewModel.onTabSelected(defaultTab)
@@ -65,10 +64,9 @@ fun CreditNoteScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = screenTitle,
+                        text = "Approvals",
                         fontWeight = FontWeight.Bold,
-                        color = ZimYellow,
-                        fontSize = 18.sp
+                        color = ZimYellow
                     )
                 },
                 navigationIcon = {
@@ -103,7 +101,7 @@ fun CreditNoteScreen(
                     TabRowDefaults.SecondaryIndicator(
                         modifier = Modifier.tabIndicatorOffset(tabPositions[uiState.selectedTab]),
                         height = 3.dp,
-                        color = ZimYellow // ← Gold underline on active tab
+                        color = ZimYellow
                     )
                 }
             ) {
@@ -123,6 +121,20 @@ fun CreditNoteScreen(
                                 fontWeight = if (uiState.selectedTab == 0)
                                     FontWeight.Bold else FontWeight.Normal
                             )
+                            if (uiState.filteredCreditNotes.count() > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .background(ZimYellow, CircleShape)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = uiState.filteredCreditNotes.count().toString(),
+                                        color = ZimGreen,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
                 )
@@ -143,6 +155,20 @@ fun CreditNoteScreen(
                                 fontWeight = if (uiState.selectedTab == 1)
                                     FontWeight.Bold else FontWeight.Normal
                             )
+                            if (uiState.filteredVoids.count() > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .background(ZimYellow, CircleShape)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = uiState.filteredVoids.count().toString(),
+                                        color = ZimGreen,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
                 )
@@ -191,7 +217,7 @@ fun CreditNotesTab(uiState: CreditNoteUiState, viewModel: CreditNoteViewModel) {
             }
             uiState.filteredCreditNotes.isEmpty() -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No credit notes found", color = Color.Gray)
+                    Text("No pending credit notes aprroval.", color = Color.Gray)
                 }
             }
             else -> {
@@ -245,7 +271,7 @@ fun VoidsTab(uiState: CreditNoteUiState, viewModel: CreditNoteViewModel) {
             }
             uiState.filteredVoids.isEmpty() -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No voids found", color = Color.Gray)
+                    Text("No pending voids requests.", color = Color.Gray)
                 }
             }
             else -> {
@@ -275,13 +301,6 @@ fun CreditNoteCard(
 ) {
     var expanded by remember { mutableStateOf(false) }
 
-    val statusColor = when (note.status) {
-        "PENDING" -> Color(0xFFFF9800)
-        "APPROVED" -> Color(0xFF4CAF50)
-        "REJECTED" -> Color(0xFFE53935)
-        else -> Color.Gray
-    }
-
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -302,8 +321,8 @@ fun CreditNoteCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = note.client, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text(text = note.txRef, color = Color.Gray, fontSize = 12.sp)
+                        Text(text = note.id, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(text = note.client, color = Color.Gray, fontSize = 12.sp)
                         Text(
                             text = "USD ${String.format("%.2f", note.amount)}",
                             color = ZimGreen,
@@ -318,14 +337,14 @@ fun CreditNoteCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .background(statusColor, RoundedCornerShape(20.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .background(ZimOrangeLight.copy(0.2f), RoundedCornerShape(20.dp))
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
                     ) {
                         Text(
                             text = note.status,
-                            color = Color.White,
+                            color = ZimOrangeLight,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
                     Icon(
@@ -343,9 +362,9 @@ fun CreditNoteCard(
                 HorizontalDivider()
                 Spacer(modifier = Modifier.height(12.dp))
 
-                CreditNoteDetailRow("Credit Note ID", note.id)
+                CreditNoteDetailRow("Booking Ref", note.txRef)
                 CreditNoteDetailRow("Reason", note.reason)
-                CreditNoteDetailRow("Note Date", note.noteDate)
+                CreditNoteDetailRow("Date", note.noteDate)
                 CreditNoteDetailRow("Notice Date", note.noticeDate ?: "N/A")
                 CreditNoteDetailRow("Full Value", "USD ${String.format("%.2f", note.fullValue)}")
                 CreditNoteDetailRow("Deduction", "${note.deductionPercentage}%")
@@ -357,43 +376,42 @@ fun CreditNoteCard(
                 CreditNoteDetailRow("Raised By", "${note.raisedBy} (${note.raisedByRole})")
                 note.approvedBy?.let { CreditNoteDetailRow("Approved By", it) }
 
-                if (note.status == "PENDING") {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onReject,
+                        modifier = Modifier.weight(1f),
+                        enabled = !isProcessing,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = ZimRed
+                        )
                     ) {
-                        OutlinedButton(
-                            onClick = onReject,
-                            modifier = Modifier.weight(1f),
-                            enabled = !isProcessing,
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = Color(0xFFE53935)
-                            )
-                        ) {
-                            if (isProcessing) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Reject")
-                            }
+                        if (isProcessing) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Reject")
                         }
-                        Button(
-                            onClick = onApprove,
-                            modifier = Modifier.weight(1f),
-                            enabled = !isProcessing,
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
-                        ) {
-                            if (isProcessing) {
-                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Approve")
-                            }
+                    }
+                    Button(
+                        onClick = onApprove,
+                        modifier = Modifier.weight(1f),
+                        enabled = !isProcessing,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+                    ) {
+                        if (isProcessing) {
+                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Approve")
                         }
                     }
                 }
@@ -426,20 +444,6 @@ fun VoidCard(
 ) {
     var expanded by remember { mutableStateOf(false) }
 
-    val statusColor = when (transaction.status) {
-        "VOID_PENDING" -> ZimBrown
-        "VOIDED" -> ZimRed
-        "VOID_REJECTED" -> ZimRed
-        else -> Color.Gray
-    }
-
-    val statusLabel = when (transaction.status) {
-        "VOID_PENDING" -> "PENDING"
-        "VOIDED" -> "VOIDED"
-        "VOID_REJECTED" -> "REJECTED"
-        else -> transaction.status
-    }
-
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -456,8 +460,8 @@ fun VoidCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = transaction.customerName ?: "Walk-in", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text(text = transaction.ref, color = Color.Gray, fontSize = 12.sp)
+                    Text(text = transaction.ref, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(text = transaction.customerName, color = Color.Gray, fontSize = 12.sp)
                     Text(
                         text = "${transaction.currency} ${String.format("%.2f", transaction.amount)}",
                         color = ZimGreen,
@@ -471,14 +475,14 @@ fun VoidCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .background(statusColor, RoundedCornerShape(20.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .background(ZimBrown.copy(0.2f), RoundedCornerShape(20.dp))
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
                     ) {
                         Text(
-                            text = statusLabel,
-                            color = Color.White,
+                            text = "VOID REQUESTED",
+                            color = ZimBrown,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
                     Icon(
@@ -496,6 +500,7 @@ fun VoidCard(
                 HorizontalDivider()
                 Spacer(modifier = Modifier.height(12.dp))
 
+                transaction.voidReason?.let { CreditNoteDetailRow("Void Reason", it) }
                 CreditNoteDetailRow("Date", transaction.txDate)
                 CreditNoteDetailRow("Time", transaction.txTime)
                 CreditNoteDetailRow(
@@ -504,51 +509,48 @@ fun VoidCard(
                     valueColor = ZimGreen
                 )
                 CreditNoteDetailRow("Operator", transaction.operatorName)
-                CreditNoteDetailRow("Station", transaction.station.name)
-                transaction.voidReason?.let { CreditNoteDetailRow("Void Reason", it) }
                 CreditNoteDetailRow(
                     "Requested By",
                     transaction.voidRequestedBy?.takeIf { it.isNotBlank() }
                         ?: transaction.operatorName
                 )
 
-                if (transaction.status == "VOID_PENDING") {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onReject,
+                        modifier = Modifier.weight(1f),
+                        enabled = !isProcessing,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = ZimRed
+                        )
                     ) {
-                        OutlinedButton(
-                            onClick = onReject,
-                            modifier = Modifier.weight(1f),
-                            enabled = !isProcessing,
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = Color(0xFFE53935)
-                            )
-                        ) {
-                            if (isProcessing) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Reject")
-                            }
+                        if (isProcessing) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Reject")
                         }
-                        Button(
-                            onClick = onApprove,
-                            modifier = Modifier.weight(1f),
-                            enabled = !isProcessing,
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
-                        ) {
-                            if (isProcessing) {
-                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Approve")
-                            }
+                    }
+                    Button(
+                        onClick = onApprove,
+                        modifier = Modifier.weight(1f),
+                        enabled = !isProcessing,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+                    ) {
+                        if (isProcessing) {
+                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Approve")
                         }
                     }
                 }

@@ -230,7 +230,7 @@ fun PendingActionsCard(navController: NavController, data: SupervisorDashboardDa
             value = "USD ${String.format("%.2f", data.totalRevenue)}",
             tileColor = ZimGreen,
             textColor = ZimYellow,
-            onClick = { navController.navigate(NavRoutes.SHIFT_MANAGEMENT) }
+            onClick = {  }
         )
         StatTile(
             modifier = Modifier.weight(1f),

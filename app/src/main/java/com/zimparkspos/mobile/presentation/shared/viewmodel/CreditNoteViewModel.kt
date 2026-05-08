@@ -60,21 +60,11 @@ class CreditNoteViewModel @Inject constructor(
     fun loadCreditNotes() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoadingCreditNotes = true)
-            when (val result = creditNoteRepository.getCreditNotes()) {
+            when (val result = creditNoteRepository.getCreditNotes(status = "PENDING")) {
                 is ApiResult.Success -> {
-                    val sorted = result.data.sortedWith(
-                        compareBy {
-                            when (it.status) {
-                                "PENDING" -> 0
-                                "APPROVED" -> 1
-                                "REJECTED" -> 2
-                                else -> 3
-                            }
-                        }
-                    )
                     _uiState.value = _uiState.value.copy(
-                        allCreditNotes = sorted,
-                        filteredCreditNotes = sorted,
+                        allCreditNotes = result.data,
+                        filteredCreditNotes = result.data,
                         isLoadingCreditNotes = false
                     )
                 }
@@ -149,24 +139,11 @@ class CreditNoteViewModel @Inject constructor(
     fun loadVoids() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoadingVoids = true)
-            when (val result = transactionRepository.getTransactions()) {
+            when (val result = transactionRepository.getTransactions(status = "VOID_PENDING")) {
                 is ApiResult.Success -> {
-                    val voids = result.data.filter {
-                        it.status.contains("VOID", ignoreCase = true)
-                    }
-                    val sorted = voids.sortedWith(
-                        compareBy {
-                            when (it.status) {
-                                "VOID_PENDING" -> 0
-                                "VOIDED" -> 1
-                                "VOID_REJECTED" -> 2
-                                else -> 3
-                            }
-                        }
-                    )
                     _uiState.value = _uiState.value.copy(
-                        allVoids = sorted,
-                        filteredVoids = sorted,
+                        allVoids = result.data,
+                        filteredVoids = result.data,
                         isLoadingVoids = false
                     )
                 }

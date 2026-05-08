@@ -89,9 +89,6 @@ fun ShiftSummaryScreen(
                 title = {
                     Column {
                         Text("Shift Review", fontWeight = FontWeight.Bold, color = ZimYellow, fontSize = 18.sp)
-                        uiState.summary?.let {
-                            Text(it.id, color = ZimYellow.copy(alpha = 0.7f), fontSize = 12.sp)
-                        }
                     }
                 },
                 navigationIcon = {
@@ -310,64 +307,6 @@ fun ShiftSummaryContent(summary: CloseShiftData, transactions: List<TransactionR
                             value = String.format("%.2f", amount),
                             valueColor = ZimGreen
                         )
-                    }
-                }
-            }
-        }
-
-        // ── Transactions list ────────────────────────────────────────────────
-        if (transactions.isNotEmpty()) {
-            Text(
-                text = "Transactions (${transactions.size})",
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-            transactions.forEach { txn ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    elevation = CardDefaults.cardElevation(2.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(txn.ref, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(
-                                text = txn.itemsList.joinToString(", ") { it.descr },
-                                fontSize = 11.sp, color = Color.Gray,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                            )
-                            Text("${txn.txDate}  ${txn.txTime}", fontSize = 11.sp, color = Color.Gray)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = "${txn.currency} ${String.format("%.2f", txn.amount)}",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = if (txn.status == "PAID") ZimGreen else ZimRed
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .background(
-                                        if (txn.status == "PAID") Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
-                                        RoundedCornerShape(4.dp)
-                                    )
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = txn.status,
-                                    fontSize = 10.sp,
-                                    color = if (txn.status == "PAID") ZimGreen else ZimRed
-                                )
-                            }
-                        }
                     }
                 }
             }

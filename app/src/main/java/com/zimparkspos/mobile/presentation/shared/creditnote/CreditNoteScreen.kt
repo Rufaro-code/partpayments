@@ -217,7 +217,7 @@ fun CreditNotesTab(uiState: CreditNoteUiState, viewModel: CreditNoteViewModel) {
             }
             uiState.filteredCreditNotes.isEmpty() -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No pending credit notes aprroval.", color = Color.Gray)
+                    Text("No pending credit notes.", color = Color.Gray)
                 }
             }
             else -> {

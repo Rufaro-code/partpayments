@@ -60,7 +60,6 @@ import com.zimparkspos.mobile.data.remote.dto.ProductResponse
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
-import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -130,7 +129,7 @@ fun ManageProductsScreen(
                 ) {
                     Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Sync Codes", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("Sync Codes", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
                 Button(
                     onClick = { navController.navigate(NavRoutes.ADD_PRODUCT) },
@@ -140,7 +139,7 @@ fun ManageProductsScreen(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Add Product", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("Add Product", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
 

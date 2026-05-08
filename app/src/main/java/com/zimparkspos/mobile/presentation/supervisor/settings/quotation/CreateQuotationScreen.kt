@@ -181,7 +181,7 @@ fun CreateQuotationScreen(
                     OutlinedTextField(
                         value         = uiState.ref,
                         onValueChange = viewModel::onRefChange,
-                        label         = { Text("Reference *") },
+                        label         = { Text("Reference *", color = ZimTextHint) },
                         placeholder   = { Text("e.g. QUO-2026-001", color = ZimTextHint) },
                         modifier      = Modifier.fillMaxWidth(),
                         singleLine    = true,
@@ -192,7 +192,7 @@ fun CreateQuotationScreen(
                     OutlinedTextField(
                         value         = uiState.customerName,
                         onValueChange = viewModel::onCustomerNameChange,
-                        label         = { Text("Customer Name") },
+                        label         = { Text("Customer Name", color = ZimTextHint) },
                         placeholder   = { Text("e.g Rufaro Jones", color = ZimTextHint) },
                         modifier      = Modifier.fillMaxWidth(),
                         singleLine    = true,
@@ -202,7 +202,7 @@ fun CreateQuotationScreen(
                     OutlinedTextField(
                         value         = uiState.expiryDate,
                         onValueChange = {},
-                        label         = { Text("Expiry Date") },
+                        label         = { Text("Expiry Date", color = ZimTextHint) },
                         placeholder   = { Text("Tap to select", color = ZimTextHint) },
                         modifier      = Modifier.fillMaxWidth(),
                         readOnly      = true,
@@ -219,7 +219,7 @@ fun CreateQuotationScreen(
                     OutlinedTextField(
                         value         = uiState.notes,
                         onValueChange = viewModel::onNotesChange,
-                        label         = { Text("Notes (optional)") },
+                        label         = { Text("Notes (optional)", color = ZimTextHint) },
                         placeholder   = { Text("Any additional details...", color = ZimTextHint) },
                         modifier      = Modifier.fillMaxWidth(),
                         minLines      = 2,
@@ -348,11 +348,11 @@ private fun ItemCard(
         OutlinedTextField(
             value         = item.descr,
             onValueChange = onDescrChange,
-            label         = { Text("Description *") },
+            label         = { Text("Description *", color = ZimTextHint) },
             placeholder   = { Text("e.g. Park Entry Adult", color = ZimTextHint) },
             modifier      = Modifier.fillMaxWidth(),
             singleLine    = true,
-            shape         = RoundedCornerShape(8.dp)
+            shape         = RoundedCornerShape(8.dp),
         )
 
         // Price + Qty
@@ -360,21 +360,22 @@ private fun ItemCard(
             OutlinedTextField(
                 value           = item.unitPrice,
                 onValueChange   = onUnitPriceChange,
-                label           = { Text("Unit Price") },
+                label           = { Text("Unit Price", color = ZimTextHint) },
                 placeholder     = { Text("0.00", color = ZimTextHint) },
+                leadingIcon = {
+                    Box(
+                        modifier = Modifier.padding(start = 8.dp).background(ZimGreen, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) { Text("USD", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier        = Modifier.weight(1f),
                 singleLine      = true,
                 shape           = RoundedCornerShape(8.dp),
-                prefix          = {
-                    Text("USD ", fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold, color = ZimGreen)
-                }
             )
             OutlinedTextField(
                 value           = item.quantity,
                 onValueChange   = onQtyChange,
-                label           = { Text("Qty") },
+                label           = { Text("Qty", color = ZimTextHint) },
                 placeholder     = { Text("1", color = ZimTextHint) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier        = Modifier.weight(0.6f),

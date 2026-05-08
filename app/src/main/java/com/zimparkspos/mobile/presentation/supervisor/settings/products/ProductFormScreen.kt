@@ -224,15 +224,6 @@ fun ProductFormScreen(
                         }
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Checkbox(
-                            checked = uiState.isEntryProduct,
-                            onCheckedChange = viewModel::onEntryProductChange,
-                            colors = CheckboxDefaults.colors(checkedColor = ZimGreen)
-                        )
-                        Text("Entry Product", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    }
-
                     var showHsDropdown by remember { mutableStateOf(false) }
                     val hsCodes = listOf(
                         "99001000" to "99001000 – Services at 15.5% VAT",
@@ -272,6 +263,36 @@ fun ProductFormScreen(
                                 )
                             }
                         }
+                    }
+
+                    OutlinedTextField(
+                        value = uiState.parksProductCode,
+                        onValueChange = viewModel::onParksProductCodeChange,
+                        label = { Text("Parks Product Code", color = Color.Gray) },
+                        placeholder = { Text("e.g. ZWL-ENT-001", color = Color.Gray) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+
+                    OutlinedTextField(
+                        value = uiState.revenueCode,
+                        onValueChange = viewModel::onRevenueCodeChange,
+                        label = { Text("Revenue Code", color = Color.Gray) },
+                        placeholder = { Text("e.g. REV-001", color = Color.Gray) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Checkbox(
+                            checked = uiState.isEntryProduct,
+                            onCheckedChange = viewModel::onEntryProductChange,
+                            colors = CheckboxDefaults.colors(checkedColor = ZimGreen)
+                        )
+                        Text("Entry Product", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
                 }
             }

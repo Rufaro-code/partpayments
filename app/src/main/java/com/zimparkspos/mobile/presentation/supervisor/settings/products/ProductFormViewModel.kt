@@ -22,9 +22,12 @@ data class ProductFormUiState(
     val price: String = "",
     val selectedCategory: String = "",
     val selectedCategoryCode: String = "",
+    val selectedRevenueCode: String = "",
     val categories: List<ProductCategory> = emptyList(),
     val isEntryProduct: Boolean = false,
     val hsCode: String = "",
+    val parksProductCode: String = "",
+    val revenueCode: String = "",
     val isLoading: Boolean = false,
     val isSaved: Boolean = false,
     val successMessage: String? = null,
@@ -64,7 +67,9 @@ class ProductFormViewModel @Inject constructor(
                 selectedCategory     = product?.category?.description ?: "",
                 selectedCategoryCode = product?.category?.code ?: "",
                 isEntryProduct       = product?.entryProduct ?: false,
-                hsCode                = product?.hsCode ?: "",
+                hsCode               = product?.hsCode ?: "",
+                parksProductCode     = product?.parksProductCode ?: "",
+                revenueCode          = product?.revenueCode ?: "",
                 isLoading            = false,
                 errorMessage         = if (productCode != null && product == null)
                     "Product not found." else null
@@ -74,9 +79,14 @@ class ProductFormViewModel @Inject constructor(
 
     fun onDescriptionChange(v: String)     { _uiState.value = _uiState.value.copy(description = v) }
     fun onPriceChange(v: String)           { _uiState.value = _uiState.value.copy(price = v) }
-    fun onCategoryChange(v: ProductCategory)        { _uiState.value = _uiState.value.copy(selectedCategory = v.description, selectedCategoryCode = v.code) }
+    fun onCategoryChange(v: ProductCategory)        {
+        _uiState.value = _uiState.value.copy(selectedCategory = v.description, selectedCategoryCode = v.code, selectedRevenueCode = v.revenueCode)
+        onRevenueCodeChange(v.revenueCode)
+    }
     fun onEntryProductChange(v: Boolean)   { _uiState.value = _uiState.value.copy(isEntryProduct = v) }
     fun onHsCodeChange(v: String)          { _uiState.value = _uiState.value.copy(hsCode = v) }
+    fun onParksProductCodeChange(v: String)          { _uiState.value = _uiState.value.copy(parksProductCode = v) }
+    fun onRevenueCodeChange(v: String)          { _uiState.value = _uiState.value.copy(revenueCode = v) }
 
     fun save() {
         val state = _uiState.value
@@ -91,9 +101,11 @@ class ProductFormViewModel @Inject constructor(
                 id           = ProductId(code = state.productCode, stationId = state.stationId),
                 descr        = state.description,
                 price        = state.price.toDouble(),
-                category     = ProductCategory(code = state.selectedCategoryCode, description = state.selectedCategory),
+                category     = ProductCategory(code = state.selectedCategoryCode, description = state.selectedCategory, revenueCode = state.selectedRevenueCode),
                 entryProduct = state.isEntryProduct,
-                hsCode       = state.hsCode.ifBlank { null }
+                hsCode       = state.hsCode.ifBlank { null },
+                parksProductCode        = state.parksProductCode,
+                revenueCode        = state.selectedRevenueCode,
             )
 
             val result = if (state.productCode.isBlank())

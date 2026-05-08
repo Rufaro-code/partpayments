@@ -6,6 +6,7 @@ import com.zimparkspos.mobile.data.remote.api.ProductApiService
 import com.zimparkspos.mobile.data.remote.dto.ProductCategory
 import com.zimparkspos.mobile.data.remote.dto.ProductRequest
 import com.zimparkspos.mobile.data.remote.dto.ProductResponse
+import com.zimparkspos.mobile.data.remote.dto.SyncRevenueCodesResponse
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -43,4 +44,7 @@ class ProductRepository @Inject constructor(
 
     suspend fun getCategories(): ApiResult<List<ProductCategory>> =
         errorHandler.safeApiCall { api.getCategories() }
+
+    suspend fun syncRevenueCodes(): ApiResult<SyncRevenueCodesResponse> =
+        errorHandler.safeApiCall { api.syncRevenueCodes() }
 }

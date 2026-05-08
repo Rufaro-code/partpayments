@@ -16,7 +16,9 @@ data class ManageProductsUiState(
     val allProducts: List<ProductResponse> = emptyList(),
     val filteredProducts: List<ProductResponse> = emptyList(),
     val searchQuery: String = "",
+    val updatedCount: Int? = null,
     val isLoading: Boolean = false,
+    val successMessage: String? = null,
     val errorMessage: String? = null
 )
 
@@ -46,6 +48,24 @@ class ManageProductsViewModel @Inject constructor(
                     errorMessage = result.exception.message
                 )
                 else -> _uiState.value = _uiState.value.copy(isLoading = false)
+            }
+        }
+    }
+
+    fun syncRevenueCodes() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null, updatedCount = null)
+            when (val result = productRepository.syncRevenueCodes()) {
+                is ApiResult.Success -> _uiState.value = _uiState.value.copy(
+                    isLoading    = false,
+                    updatedCount = result.data.updated,
+                    successMessage = "Products synced with category revenue codes."
+                )
+                is ApiResult.Error -> _uiState.value = _uiState.value.copy(
+                    isLoading    = false,
+                    errorMessage = result.exception.message
+                )
+                else -> {}
             }
         }
     }

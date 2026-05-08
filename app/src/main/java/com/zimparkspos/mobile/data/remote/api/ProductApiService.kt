@@ -4,6 +4,7 @@ import com.zimparkspos.mobile.data.remote.dto.PagedProductResponse
 import com.zimparkspos.mobile.data.remote.dto.ProductCategory
 import com.zimparkspos.mobile.data.remote.dto.ProductRequest
 import com.zimparkspos.mobile.data.remote.dto.ProductResponse
+import com.zimparkspos.mobile.data.remote.dto.SyncRevenueCodesResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -41,4 +42,7 @@ interface ProductApiService {
         @Path("code") code: String,
         @Body request: ProductRequest
     ): Response<ProductResponse>
+
+    @POST("products/sync-revenue-codes")
+    suspend fun syncRevenueCodes(): Response<SyncRevenueCodesResponse>
 }

@@ -211,11 +211,17 @@ class PrinterManager @Inject constructor(
             lines += L.SmallCenter("https://fdms.zimra.co.zw")
         }
         lines += L.Divider
-        // ── ZIMRA Fiscal block — uniform small font, label-left value-right ──
-        if (d.fiscalDayNo.isNotBlank())            lines += L.Row("Fiscal Day No",          d.fiscalDayNo)
-        if (d.fiscalDeviceId.isNotBlank())         lines += L.Row("Device ID",              d.fiscalDeviceId)
-        if (d.fiscalVerificationCode.isNotBlank()) lines += L.Row("Code",                   d.fiscalVerificationCode)
+        // ── ZIMRA Fiscal block ──────────────────────────────────────────────
+        // Device ID is always printed when available (independent of fiscal status)
+        if (d.fiscalDeviceId.isNotBlank())         lines += L.Row("Device ID",           d.fiscalDeviceId)
+        if (d.fiscalDayNo.isNotBlank())            lines += L.Row("Fiscal Day No",        d.fiscalDayNo)
+        if (d.fiscalVerificationCode.isNotBlank()) lines += L.Row("Code",                 d.fiscalVerificationCode)
         if (d.zimraInvoiceNo.isNotBlank())         lines += L.Row("Fiscal Receipt ID",    d.zimraInvoiceNo)
+        // If fiscalization failed, print the reason so the hard copy reflects it
+        if (!d.fiscalFailedReason.isNullOrBlank()) {
+            lines += L.SmallCenter("-- Fiscalization Failed --")
+            lines += L.SmallCenter(d.fiscalFailedReason)
+        }
         lines += L.Divider
         lines += L.SmallCenter("Thank you for visiting Zimbabwe National Parks!")
         lines += L.Spacer
@@ -336,6 +342,8 @@ data class TransactionReceiptData(
     val fiscalOperationId: String = "",
     val zimraInvoiceNo: String = "", val changeAmount: String = "",
     val isFiscalized: Boolean = false,
+    // Set when fiscalStatus == "FAILED" — printed on receipt so hard copy reflects failure
+    val fiscalFailedReason: String? = null,
     // Vehicle details — blank when not recorded
     val vehiclePlate : String = "",
     val vehicleMake  : String = "",

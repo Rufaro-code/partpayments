@@ -121,6 +121,7 @@ data class CreateTransactionUiState(
     val isPrinting: Boolean           = false,
     val printMessage: String?         = null,
     val receiptPrinted: Boolean        = false,  // true after successful receipt print
+    val receiptPrintedWithFiscal: Boolean = false,// true if fiscal data was present when printed
     val entryTicketsPrinted: Boolean   = false   // true after successful entry ticket print
 )
 
@@ -759,6 +760,12 @@ class CreateTransactionViewModel @Inject constructor(
                 fiscalOperationId      = txn.receipt?.fiscalOperationId ?: "",
                 zimraInvoiceNo         = txn.receipt?.fiscalReceiptId?.toString() ?: "",
                 isFiscalized           = txn.receipt?.fiscalStatus == "SUCCESS",
+                fiscalFailedReason     = if (txn.receipt?.fiscalStatus == "FAILED")
+                    txn.receipt.fiscalError
+                        ?.replace(Regex("""^\d{3} [A-Z_]+:\s*"""), "")
+                        ?.trim()?.removeSurrounding("\"")?.removeSurrounding("{", "}")
+                        ?.replace("\"error\":", "")?.trim()?.removeSurrounding("\"")
+                else null,
                 payments      = txn.breakdown.map { b ->
                     ReceiptPayment(
                         type     = b.type,
@@ -774,12 +781,17 @@ class CreateTransactionViewModel @Inject constructor(
                 vehicleColour = txn.vehicle?.colour ?: ""
             )
             val result = printerManager.printTransactionReceipt(receiptData)
-            if (result is PrintResult.Success) devicePreferences.markReceiptPrinted(txn.ref)
+            val printedOk = result is PrintResult.Success
+            if (printedOk) devicePreferences.markReceiptPrinted(txn.ref)
             _uiState.value = _uiState.value.copy(
-                isPrinting     = false,
-                receiptPrinted = result is PrintResult.Success,
+                isPrinting               = false,
+                receiptPrinted           = printedOk,
+                // Record whether fiscal data was present at print time.
+                // If it wasn't, we'll offer a reprint once it arrives.
+                receiptPrintedWithFiscal = printedOk && hasFiscalData(txn),
                 printMessage   = when (result) {
-                    is PrintResult.Success      -> "Receipt printed ✓"
+                    is PrintResult.Success      -> if (hasFiscalData(txn)) "Receipt printed ✓"
+                    else "Receipt printed ✓ (fiscal data pending — reprint will be available)"
                     is PrintResult.NotAvailable -> "Printer not available on this device"
                     is PrintResult.NoPaper      -> "Out of paper — please reload"
                     is PrintResult.Busy         -> "Printer busy — try again"

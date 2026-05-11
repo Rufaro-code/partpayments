@@ -767,7 +767,11 @@ class CreateTransactionViewModel @Inject constructor(
                     )
                 },
                 changeAmount  = if (changeOriginal > 0.001)
-                    String.format("%.2f", changeOriginal) else ""
+                    String.format("%.2f", changeOriginal) else "",
+                vehiclePlate  = txn.vehicle?.plate  ?: "",
+                vehicleMake   = txn.vehicle?.make   ?: "",
+                vehicleModel  = txn.vehicle?.model  ?: "",
+                vehicleColour = txn.vehicle?.colour ?: ""
             )
             val result = printerManager.printTransactionReceipt(receiptData)
             if (result is PrintResult.Success) devicePreferences.markReceiptPrinted(txn.ref)

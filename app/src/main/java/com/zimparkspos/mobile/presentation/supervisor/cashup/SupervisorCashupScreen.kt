@@ -26,6 +26,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.zimparkspos.mobile.data.remote.dto.PendingCashupResponse
 import androidx.navigation.NavController
@@ -59,10 +61,10 @@ fun SupervisorCashupScreen(
                     Column {
                         Text("Cashup Reviews", fontWeight = FontWeight.Bold,
                             color = ZimYellow, fontSize = 16.sp)
-                        if (uiState.pendingItems.isNotEmpty()) {
-                            Text("${uiState.pendingItems.size} pending",
-                                fontSize = 11.sp, color = ZimYellow.copy(alpha = 0.75f))
-                        }
+//                        if (uiState.pendingItems.isNotEmpty()) {
+//                            Text("${uiState.pendingItems.size} pending",
+//                                fontSize = 11.sp, color = ZimYellow.copy(alpha = 0.75f))
+//                        }
                     }
                 },
                 navigationIcon = {
@@ -94,7 +96,7 @@ fun SupervisorCashupScreen(
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = if (isApproved) ZimGreenSurface
-                            else Color(0xFFFFF3E0))) {
+                            else ZimOrange.copy(alpha = 0.08f))) {
                         Row(modifier = Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -147,15 +149,16 @@ fun SupervisorCashupScreen(
                 } else {
                     // ── Pending list ──────────────────────────────────────────
                     Row(verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Badge(containerColor = ZimOrange) {
-                            Text("${uiState.pendingItems.size}",
-                                color = Color.White, fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold)
-                        }
-                        Text("Pending Cashup Reviews",
-                            fontWeight = FontWeight.Bold,
-                            color = ZimOrange, fontSize = 16.sp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp))
+                    {
+//                        Badge(containerColor = ZimOrange) {
+//                            Text("${uiState.pendingItems.size}",
+//                                color = Color.White, fontSize = 12.sp,
+//                                fontWeight = FontWeight.Bold)
+//                        }
+//                        Text("Pending Cashup Reviews",
+//                            fontWeight = FontWeight.Bold,
+//                            color = ZimOrange, fontSize = 16.sp)
                     }
 
                     uiState.pendingItems.forEach { item ->
@@ -242,7 +245,7 @@ private fun ReviewDialog(
                 // ── Header ────────────────────────────────────────────────────
                 Box(modifier = Modifier.fillMaxWidth()
                     .background(
-                        Brush.linearGradient(listOf(ZimBlue, Color(0xFF1976D2))),
+                        Brush.linearGradient(listOf(ZimBlue, ZimBlue.copy(alpha = 0.8f))),
                         RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                     .padding(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -260,13 +263,13 @@ private fun ReviewDialog(
                         // Status badge
                         val (badgeBg, badgeIcon, badgeText) = when {
                             hasShortfalls && hasOverages -> Triple(
-                                Color(0xFFB71C1C).copy(alpha = 0.5f), Icons.Default.Warning,
+                                ZimRed.copy(alpha = 0.5f), Icons.Default.Warning,
                                 "Shortfalls & overages — edit declared amounts or use Waive")
                             hasShortfalls -> Triple(
-                                Color(0xFFB71C1C).copy(alpha = 0.5f), Icons.Default.Warning,
+                                ZimRed.copy(alpha = 0.5f), Icons.Default.Warning,
                                 "Shortfalls detected — update declared amounts if rectified, then approve or waive")
                             hasOverages -> Triple(
-                                Color(0xFFE65100).copy(alpha = 0.4f), Icons.Default.Warning,
+                                ZimOrange.copy(alpha = 0.4f), Icons.Default.Warning,
                                 "Overages detected — correct declared amounts or use Waive")
                             else -> Triple(
                                 ZimGreen.copy(alpha = 0.3f), Icons.Default.CheckCircle,
@@ -336,8 +339,8 @@ private fun ReviewDialog(
                                 else             -> "✓"
                             }
                             val rowBg = when {
-                                variance > 0.01  -> Color(0xFFF1F8E9)
-                                variance < -0.01 -> Color(0xFFFFEBEE)
+                                variance > 0.01  -> ZimGreenLight.copy(alpha = 0.08f)
+                                variance < -0.01 -> ZimRed.copy(alpha = 0.06f)
                                 else             -> Color.Transparent
                             }
 
@@ -496,7 +499,7 @@ private fun ReviewDialog(
     }
 }
 
-// ─── Declared amount input — BasicTextField with "0.00" placeholder ───────────
+// ─── Declared amount input — BasicTextField with cursor-at-end guarantee ────────
 
 @Composable
 private fun DeclaredInputField(
@@ -505,51 +508,78 @@ private fun DeclaredInputField(
     modifier: Modifier = Modifier
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val displayValue = if (isFocused) value
-    else if (value.isBlank()) ""
-    else value.replace(",", ".").toDoubleOrNull()
-        ?.let { String.format(Locale.US, "%.2f", it) }
-        ?: value
+
+    val numericValue  = value.replace(",", ".").toDoubleOrNull()
+    val isZeroOrBlank = value.isBlank() || numericValue == 0.0
+
+    // What text should show right now
+    val displayText = when {
+        isFocused    -> if (isZeroOrBlank) "" else value
+        isZeroOrBlank -> ""
+        else          -> numericValue?.let { String.format(Locale.US, "%.2f", it) } ?: value
+    }
+
+    // TextFieldValue lets us pin the cursor to the END, preventing
+    // insert-at-0 "prepending" that happens with right-aligned plain String fields
+    var tfValue by remember {
+        mutableStateOf(TextFieldValue(displayText, TextRange(displayText.length)))
+    }
+
+    // Keep internal TextFieldValue in sync when external value/focus changes,
+    // always placing cursor at the end of the new text
+    LaunchedEffect(displayText) {
+        if (tfValue.text != displayText) {
+            tfValue = TextFieldValue(displayText, TextRange(displayText.length))
+        }
+    }
+
     val borderColor = if (isFocused) ZimGreen else ZimBorder
 
     BasicTextField(
-        value           = displayValue,
-        onValueChange   = { onChange(it.replace(",", ".")) },
+        value           = tfValue,
+        onValueChange   = { newTfv ->
+            tfValue = newTfv
+            onChange(newTfv.text.replace(",", "."))
+        },
         singleLine      = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         textStyle       = TextStyle(
             fontSize   = 14.sp,
             fontWeight = FontWeight.Bold,
             textAlign  = TextAlign.End,
-            color      = Color(0xFF1A1A1A)
+            color      = ZimTextPrimary
         ),
         modifier = modifier
             .height(44.dp)
             .onFocusChanged { fs ->
-                if (!fs.isFocused && value.isNotBlank()) {
-                    val cleaned = value.replace(",", ".").toDoubleOrNull() ?: 0.0
-                    onChange(String.format(Locale.US, "%.2f", cleaned))
-                }
                 isFocused = fs.isFocused
+                if (fs.isFocused) {
+                    // On focus: show raw value (or empty if zero), cursor at end
+                    val text = if (isZeroOrBlank) "" else value
+                    tfValue = TextFieldValue(text, TextRange(text.length))
+                } else if (value.isNotBlank()) {
+                    // On blur: format; store "" for zero so next focus starts clean
+                    val cleaned = value.replace(",", ".").toDoubleOrNull() ?: 0.0
+                    onChange(if (cleaned == 0.0) "" else String.format(Locale.US, "%.2f", cleaned))
+                }
             },
         decorationBox = { innerTextField ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.White, RoundedCornerShape(8.dp))
+                    .background(ZimSurface, RoundedCornerShape(8.dp))
                     .border(1.5.dp, borderColor, RoundedCornerShape(8.dp))
                     .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
-                // Grey "0.00" hint shown when field is empty
-                if (displayValue.isEmpty()) {
+                if (tfValue.text.isEmpty()) {
                     Text(
-                        text  = "0.00",
+                        "0.00",
                         style = TextStyle(
                             fontSize   = 14.sp,
                             fontWeight = FontWeight.Normal,
                             textAlign  = TextAlign.End,
-                            color      = Color(0xFFBBBBBB)
+                            color      = ZimTextHint
                         )
                     )
                 }

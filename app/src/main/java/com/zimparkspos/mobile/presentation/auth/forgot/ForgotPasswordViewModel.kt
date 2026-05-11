@@ -106,8 +106,8 @@ class ForgotPasswordViewModel @Inject constructor(
             _uiState.value = state.copy(errorMessage = "Passwords do not match.")
             return
         }
-        if (state.newPassword.length < 8) {
-            _uiState.value = state.copy(errorMessage = "Password must be at least 8 characters.")
+        if (state.newPassword.length < 4) {
+            _uiState.value = state.copy(errorMessage = "Password must be at least 4 characters.")
             return
         }
         viewModelScope.launch {

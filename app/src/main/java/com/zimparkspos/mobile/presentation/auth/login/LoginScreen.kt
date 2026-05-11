@@ -134,7 +134,7 @@ fun LoginScreen(
                 error       = painterResource(R.drawable.ic_launcher_foreground),
                 contentDescription = "ZimParks Logo",
                 modifier = Modifier
-                    .size(120.dp)
+                    .size(100.dp)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication        = null   // no ripple so it's subtle
@@ -149,12 +149,12 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Text("ZimParks",    fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("Point of Sale", fontSize = 16.sp, color = Color.White.copy(alpha = 0.8f))
+            Text("ZimParks",    fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Point of Sale", fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
 
 
 
-            Spacer(modifier = Modifier.height(40.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
             // ── Login card ───────────────────────────────────────────────
             Card(
@@ -169,7 +169,7 @@ fun LoginScreen(
                 ) {
                     Text(
                         text       = "Sign In",
-                        fontSize   = 22.sp,
+                        fontSize   = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color      = ZimGreen
                     )

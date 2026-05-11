@@ -12,15 +12,11 @@ import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ConfirmationNumber
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
-import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
-import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,13 +39,8 @@ import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
-import com.zimparkspos.mobile.ui.theme.ZimBlack
 import com.zimparkspos.mobile.ui.theme.ZimBlue
-import com.zimparkspos.mobile.ui.theme.ZimPurple
 import com.zimparkspos.mobile.ui.theme.ZimOrange
-import com.zimparkspos.mobile.ui.theme.ZimOrangeLight
-import com.zimparkspos.mobile.ui.theme.ZimGreenSurface
-import com.zimparkspos.mobile.ui.theme.ZimTextSecondary
 import com.zimparkspos.mobile.ui.theme.ZimRedLight
 
 @Composable
@@ -239,7 +230,7 @@ fun PendingActionsCard(navController: NavController, data: SupervisorDashboardDa
             value = data.totalTransactions.toString(),
             tileColor = ZimBlue,
             textColor = Color.White,
-            onClick = { navController.navigate(NavRoutes.TRANSACTION_HISTORY) }
+            onClick = {  }
         )
     }
 
@@ -253,7 +244,7 @@ fun PendingActionsCard(navController: NavController, data: SupervisorDashboardDa
                 icon      = Icons.Default.Cancel,
                 label     = "Pending Voids",
                 value     = data.pendingVoids.toString(),
-                tileColor = if (data.pendingVoids > 0) ZimRed else Color(0xFF8B0000),
+                tileColor = ZimRed,
                 textColor = Color.White,
                 onClick   = { navController.navigate(NavRoutes.VOID_TRANSACTIONS) { launchSingleTop = true } }
             )
@@ -264,7 +255,7 @@ fun PendingActionsCard(navController: NavController, data: SupervisorDashboardDa
                 icon      = Icons.Default.ConfirmationNumber,
                 label     = "Pending Credit Notes",
                 value     = data.pendingCreditNotes.toString(),
-                tileColor = if (data.pendingCreditNotes > 0) ZimRedLight else Color(0xFF5D4037),
+                tileColor = ZimRedLight,
                 textColor = Color.White,
                 onClick   = { navController.navigate(NavRoutes.CREDIT_NOTES) { launchSingleTop = true } }
             )
@@ -438,7 +429,7 @@ fun PendingCashupReviewsBanner(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
-                modifier = androidx.compose.ui.Modifier
+                modifier = Modifier
                     .size(44.dp)
                     .background(Color.White.copy(alpha = 0.2f),
                         RoundedCornerShape(22.dp)),
@@ -446,7 +437,7 @@ fun PendingCashupReviewsBanner(
             ) {
                 Text("📋", fontSize = 20.sp)
             }
-            Column(modifier = androidx.compose.ui.Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     "$count Cashup ${if (count == 1) "Review" else "Reviews"} Pending",
                     fontWeight = FontWeight.Bold,
@@ -454,14 +445,14 @@ fun PendingCashupReviewsBanner(
                     color      = Color.White
                 )
                 Text(
-                    "Tap to review operator cashup submissions",
+                    "Tap to review",
                     fontSize = 12.sp,
                     color    = Color.White.copy(alpha = 0.85f)
                 )
             }
             Icon(
                 Icons.Default.ChevronRight, null,
-                tint = Color.White, modifier = androidx.compose.ui.Modifier.size(20.dp))
+                tint = Color.White, modifier = Modifier.size(20.dp))
         }
     }
 }

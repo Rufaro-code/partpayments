@@ -18,27 +18,27 @@ import java.time.LocalDate
 import javax.inject.Inject
 
 data class QuotationItemInput(
-    val descr: String     = "",
+    val descr    : String = "",
     val unitPrice: String = "",
-    val quantity: String  = "",
-    val hsCode: String    = ""
+    val quantity : String = "",
+    val hsCode   : String = ""
 )
 
 data class CreateQuotationUiState(
-    val ref: String          = "",
-    val customerName: String = "",
-    val expiryDate: String   = "",
-    val notes: String        = "",
-    val items: List<QuotationItemInput> = listOf(QuotationItemInput()),
-    val total: String        = "",
-    val isSaving: Boolean    = false,
-    val success: Boolean     = false,
-    val error: String?       = null
+    val ref         : String                  = "",
+    val customerName: String                  = "",
+    val expiryDate  : String                  = "",
+    val notes       : String                  = "",
+    val items       : List<QuotationItemInput> = listOf(QuotationItemInput()),
+    val total       : String                  = "",
+    val isSaving    : Boolean                 = false,
+    val success     : Boolean                 = false,
+    val error       : String?                 = null
 )
 
 @HiltViewModel
 class CreateQuotationViewModel @Inject constructor(
-    private val repository: QuotationRepository,
+    private val repository    : QuotationRepository,
     private val sessionManager: SessionManager
 ) : ViewModel() {
 
@@ -68,15 +68,32 @@ class CreateQuotationViewModel @Inject constructor(
 
     fun save() {
         val state = _uiState.value
+
+        // ── Validation ────────────────────────────────────────────────────────
         if (state.ref.isBlank()) {
             update { copy(error = "Quotation reference is required.") }
             return
         }
         if (state.items.any { it.descr.isBlank() }) {
-            update { copy(error = "All items must have a description.") }
+            update { copy(error = "Item description is required for all line items.") }
+            return
+        }
+        if (state.items.any {
+                it.unitPrice.toBigDecimalOrNull() == null ||
+                        (it.unitPrice.toBigDecimalOrNull() ?: BigDecimal.ZERO) <= BigDecimal.ZERO
+            }) {
+            update { copy(error = "Enter a valid unit price.") }
+            return
+        }
+        if (state.items.any {
+                it.quantity.toIntOrNull() == null ||
+                        (it.quantity.toIntOrNull() ?: 0) < 1
+            }) {
+            update { copy(error = "Quantity must be at least 1 for all items.") }
             return
         }
 
+        // ── Submit ────────────────────────────────────────────────────────────
         viewModelScope.launch(Dispatchers.IO) {
             update { copy(isSaving = true, error = null) }
 
@@ -97,26 +114,40 @@ class CreateQuotationViewModel @Inject constructor(
             }
 
             val request = CreateQuotationRequest(
-                ref          = state.ref.trim(),
-                customerName = state.customerName.ifBlank { null },  // null = Walk-in on backend
-                customerId   = null,
-                currency     = "USD",
+                ref           = state.ref.trim(),
+                customerName  = state.customerName.ifBlank { null },
+                customerId    = null,
+                currency      = "USD",
                 quotationDate = today,
-                expiryDate   = state.expiryDate.ifBlank { null },
-                notes        = state.notes.ifBlank { null },
-                stationId    = stationId,
-                items        = itemDtos
+                expiryDate    = state.expiryDate.ifBlank { null },
+                notes         = state.notes.ifBlank { null },
+                stationId     = stationId,
+                items         = itemDtos
             )
 
             when (val result = repository.create(request)) {
                 is ApiResult.Success -> update { copy(isSaving = false, success = true) }
                 is ApiResult.Error   -> update {
-                    copy(isSaving = false,
-                        error = result.exception.message ?: "Failed to create quotation")
+                    copy(
+                        isSaving = false,
+                        error    = sanitizeApiError(result.exception.message)
+                    )
                 }
                 else -> update { copy(isSaving = false) }
             }
         }
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private fun sanitizeApiError(raw: String?): String {
+        if (raw == null) return "Failed to save quotation. Please try again."
+        val technical = listOf("SQL", "constraint", "violates", "could not",
+            "null value", "execute statement", "JDBC", "hibernate")
+        return if (technical.any { raw.contains(it, ignoreCase = true) })
+            "Failed to save quotation. Please check your inputs and try again."
+        else
+            raw
     }
 
     private fun updateItem(index: Int, block: QuotationItemInput.() -> QuotationItemInput) {

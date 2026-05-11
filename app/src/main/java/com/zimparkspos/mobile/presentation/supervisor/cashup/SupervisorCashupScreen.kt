@@ -1,9 +1,11 @@
 package com.zimparkspos.mobile.presentation.supervisor.cashup
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -13,15 +15,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import java.util.Locale
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.zimparkspos.mobile.data.remote.dto.PendingCashupResponse
 import androidx.navigation.NavController
@@ -54,10 +59,6 @@ fun SupervisorCashupScreen(
                     Column {
                         Text("Cashup Reviews", fontWeight = FontWeight.Bold,
                             color = ZimYellow, fontSize = 16.sp)
-                        if (uiState.pendingItems.isNotEmpty()) {
-                            Text("${uiState.pendingItems.size} pending",
-                                fontSize = 11.sp, color = ZimYellow.copy(alpha = 0.75f))
-                        }
                     }
                 },
                 navigationIcon = {
@@ -142,17 +143,17 @@ fun SupervisorCashupScreen(
                 } else {
                     // ── Pending list ──────────────────────────────────────────
                     // Amber header
-                    Row(verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Badge(containerColor = ZimOrange) {
-                            Text("${uiState.pendingItems.size}",
-                                color = Color.White, fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold)
-                        }
-                        Text("Pending Cashup Reviews",
-                            fontWeight = FontWeight.Bold,
-                            color = ZimOrange, fontSize = 16.sp)
-                    }
+//                    Row(verticalAlignment = Alignment.CenterVertically,
+//                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+//                        Badge(containerColor = ZimOrange) {
+//                            Text("${uiState.pendingItems.size}",
+//                                color = Color.White, fontSize = 12.sp,
+//                                fontWeight = FontWeight.Bold)
+//                        }
+//                        Text("Pending Cashup Reviews",
+//                            fontWeight = FontWeight.Bold,
+//                            color = ZimOrange, fontSize = 16.sp)
+//                    }
 
                     uiState.pendingItems.forEach { item ->
                         PendingCard(item = item, onReview = { viewModel.loadDetail(item) })
@@ -248,7 +249,7 @@ private fun ReviewDialog(
                             Icon(Icons.Default.AccountBalance, null,
                                 tint = Color.White.copy(alpha = 0.8f),
                                 modifier = Modifier.size(14.dp))
-                            Text("Shift ${shift.shiftId} · ${shift.submittedBy}",
+                            Text("Shift ${shift.shiftId} · Submitted by ${shift.submittedBy}",
                                 fontSize = 11.sp, color = Color.White.copy(alpha = 0.8f))
                         }
                         Text("Cashup Review", fontSize = 20.sp,
@@ -258,13 +259,13 @@ private fun ReviewDialog(
                         val (badgeBg, badgeIcon, badgeText) = when {
                             hasShortfalls && hasOverages -> Triple(
                                 Color(0xFFB71C1C).copy(alpha = 0.5f), Icons.Default.Warning,
-                                "Shortfalls & overages — edit declared or use Waive")
+                                "Shortfalls & overages — edit declared amounts or use Waive")
                             hasShortfalls -> Triple(
                                 Color(0xFFB71C1C).copy(alpha = 0.5f), Icons.Default.Warning,
-                                "Shortfalls detected")
+                                "Shortfalls detected — update declared amounts if rectified, then approve or waive")
                             hasOverages -> Triple(
                                 Color(0xFFE65100).copy(alpha = 0.4f), Icons.Default.Warning,
-                                "Overages detected")
+                                "Overages detected — correct declared amounts or use Waive")
                             else -> Triple(
                                 ZimGreen.copy(alpha = 0.3f), Icons.Default.CheckCircle,
                                 "No variances — ready to approve")
@@ -293,17 +294,20 @@ private fun ReviewDialog(
                     if (uiState.reviewRows.isNotEmpty()) {
                         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("METHOD / CCY", fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                                color = ZimTextSecondary, modifier = Modifier.weight(1.4f))
-                            Text("SYSTEM", fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                                color = ZimTextSecondary, textAlign = TextAlign.End,
-                                modifier = Modifier.weight(1f))
+                            Text("METHOD", fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                color = ZimTextSecondary, modifier = Modifier.weight(1.2f))
+                            Text("CCY", fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                color = ZimTextSecondary, textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(0.6f))
                             Text("DECLARED", fontSize = 9.sp, fontWeight = FontWeight.Bold,
                                 color = ZimTextSecondary, textAlign = TextAlign.End,
-                                modifier = Modifier.weight(1f))
-                            Text("+/−", fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1.1f))
+                            Text("ACTUAL", fontSize = 9.sp, fontWeight = FontWeight.Bold,
                                 color = ZimTextSecondary, textAlign = TextAlign.End,
-                                modifier = Modifier.weight(0.8f))
+                                modifier = Modifier.weight(1f))
+                            Text("SHORT", fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                color = ZimTextSecondary, textAlign = TextAlign.End,
+                                modifier = Modifier.weight(1f))
                         }
                         HorizontalDivider(color = ZimDivider)
 
@@ -311,7 +315,7 @@ private fun ReviewDialog(
                         uiState.reviewRows.forEach { row ->
                             val key      = "${row.type}|${row.currency}"
                             val decStr   = uiState.editedDeclared[key]
-                                ?: String.format("%.2f", row.submitted)
+                                ?: String.format(Locale.US, "%.2f", row.submitted)
                             val dec      = decStr.replace(",", ".").toDoubleOrNull() ?: row.submitted
                             val variance = dec - row.actual   // positive = overage, negative = shortfall
                             val varColor = when {
@@ -320,8 +324,8 @@ private fun ReviewDialog(
                                 else             -> ZimGreen
                             }
                             val varText = when {
-                                variance > 0.01  -> "+${String.format("%.2f", variance)}"
-                                variance < -0.01 -> String.format("%.2f", variance)
+                                variance > 0.01  -> "+${String.format(Locale.US, "%.2f", variance)}"
+                                variance < -0.01 -> "−${String.format(Locale.US, "%.2f", kotlin.math.abs(variance))}"
                                 else             -> "✓"
                             }
                             val rowBg = when {
@@ -336,41 +340,30 @@ private fun ReviewDialog(
                                     .padding(horizontal = 4.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Method + currency
-                                Column(modifier = Modifier.weight(1.4f)) {
-                                    Text(row.type.replace("_", " "),
-                                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    Text(row.currency, fontSize = 10.sp, color = ZimTextSecondary)
-                                }
-                                // System actual
-                                Text(String.format("%.2f", row.actual),
-                                    fontSize = 13.sp, color = ZimTextSecondary,
+                                // Method
+                                Text(row.type.replace("_", " "),
+                                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1.2f))
+                                // Currency
+                                Text(row.currency,
+                                    fontSize = 11.sp, color = ZimTextSecondary,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.weight(0.6f))
+                                // Declared — editable
+                                DeclaredInputField(
+                                    value    = decStr,
+                                    onChange = { viewModel.onEditDeclared(key, it) },
+                                    modifier = Modifier.weight(1.1f).padding(horizontal = 4.dp)
+                                )
+                                // Actual
+                                Text(String.format(Locale.US, "%.2f", row.actual),
+                                    fontSize = 11.sp, color = ZimTextSecondary,
                                     textAlign = TextAlign.End,
                                     modifier = Modifier.weight(1f))
-                                // Declared — editable
-                                Box(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                                    OutlinedTextField(
-                                        value = decStr,
-                                        onValueChange = { viewModel.onEditDeclared(key, it.replace(",", ".")) },
-                                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        textStyle = LocalTextStyle.current.copy(
-                                            fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                            textAlign = TextAlign.End, color = ZimTextPrimary),
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = OutlinedTextFieldDefaults.colors(
-                                            focusedBorderColor   = ZimGreen,
-                                            unfocusedBorderColor = ZimBorder,
-                                            focusedContainerColor   = Color.White,
-                                            unfocusedContainerColor = Color.White
-                                        )
-                                    )
-                                }
-                                // Variance
-                                Text(varText, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                // Short
+                                Text(varText, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                     color = varColor, textAlign = TextAlign.End,
-                                    modifier = Modifier.weight(0.8f))
+                                    modifier = Modifier.weight(1f))
                             }
                             HorizontalDivider(color = ZimDivider.copy(alpha = 0.5f))
                         }
@@ -483,21 +476,65 @@ private fun ReviewDialog(
                 }
 
                 // Hint text
-                val hintText = when {
-                    hasShortfalls && hasOverages ->
-                        "Fix variances to Approve · or Waive ⊙ to accept discrepancy"
-                    hasShortfalls -> "Correct declared amounts to Approve · Waive ⊙ to accept shortfall"
-                    hasOverages   -> "Correct declared amounts to Approve · Waive ⊙ to accept overage"
-                    else -> null
-                }
-                hintText?.let {
-                    Text(it, fontSize = 10.sp, color = ZimTextSecondary,
+                if (hasVariances) {
+                    Text(
+                        "Approve is disabled while shortfalls remain. Update declared amounts above, or use Waive.",
+                        fontSize = 10.sp, color = ZimTextSecondary,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp, start = 12.dp, end = 12.dp)
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun DeclaredInputField(
+    value   : String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val displayValue = if (isFocused) value
+    else value.replace(",", ".").toDoubleOrNull()
+        ?.let { String.format(Locale.US, "%.2f", it) }
+        ?: value
+    val borderColor = if (isFocused) ZimGreen else ZimBorder
+
+    BasicTextField(
+        value           = displayValue,
+        onValueChange   = { onChange(it.replace(",", ".")) },
+        singleLine      = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        textStyle       = TextStyle(
+            fontSize   = 14.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign  = TextAlign.End,
+            color      = Color(0xFF1A1A1A)
+        ),
+        modifier = modifier
+            .height(44.dp)
+            .onFocusChanged { fs ->
+                if (!fs.isFocused && value.isNotBlank()) {
+                    val cleaned = value.replace(",", ".").toDoubleOrNull() ?: 0.0
+                    onChange(String.format(Locale.US, "%.2f", cleaned))
+                }
+                isFocused = fs.isFocused
+            },
+        decorationBox = { innerTextField ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.White, RoundedCornerShape(8.dp))
+                    .border(1.5.dp, borderColor, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                innerTextField()
+            }
+        }
+    )
 }
 
 @Composable

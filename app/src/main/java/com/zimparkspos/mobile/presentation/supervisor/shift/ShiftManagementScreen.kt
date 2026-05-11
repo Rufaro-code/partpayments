@@ -138,14 +138,16 @@ fun ShiftManagementScreen(
                                 key   = { it.username }
                             ) { op ->
                                 OperatorShiftCard(
-                                    navController = navController,
-                                    op            = op,
-                                    actionLabel   = "Close Shift",
-                                    actionColor   = ZimRed,
+                                    navController           = navController,
+                                    op                      = op,
+                                    actionLabel             = "Close Shift",
+                                    actionColor             = ZimRed,
+                                    hasCloseShiftPermission = hasCloseShiftPermission,
                                     onAction                = {
                                         if (hasCloseShiftPermission)
                                             navController.navigate(NavRoutes.closeShiftReview(op.username))
-                                    }                                )
+                                    }
+                                )
                             }
                         }
 
@@ -247,7 +249,7 @@ private fun OperatorShiftCard(
     Card(
         modifier  = Modifier
             .fillMaxWidth()
-            .clickable(enabled = op.shiftId != null) {
+            .clickable(enabled = op.shiftId != null && hasCloseShiftPermission) {
                 navController.navigate(NavRoutes.shiftSummary(op.username))
             },
         shape     = RoundedCornerShape(12.dp),

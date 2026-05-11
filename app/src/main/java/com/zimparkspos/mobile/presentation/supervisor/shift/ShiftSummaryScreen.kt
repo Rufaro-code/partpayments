@@ -43,6 +43,7 @@ fun ShiftSummaryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val isBlind = !uiState.userPermissions.contains("BLIND_CASHUP")
+    val hasCloseShiftPermission = uiState.userPermissions.contains("CLOSE_SHIFT")
 
     var showCloseDialog by remember { mutableStateOf(false) }
 
@@ -104,11 +105,17 @@ fun ShiftSummaryScreen(
                                 modifier = Modifier.size(24.dp).padding(end = 8.dp),
                                 color = ZimYellow, strokeWidth = 2.dp
                             )
-                        } else {
+                        } else if (hasCloseShiftPermission) {
                             TextButton(onClick = { showCloseDialog = true }) {
                                 Icon(Icons.Default.Lock, contentDescription = null, tint = ZimYellow, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text("Close Shift", color = ZimYellow, fontSize = 13.sp)
+                            }
+                        } else {
+                            TextButton(onClick = {}, enabled = false) {
+                                Icon(Icons.Default.Lock, contentDescription = null, tint = ZimRed.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Close Shift", color = ZimRed.copy(alpha = 0.7f), fontSize = 13.sp)
                             }
                         }
                     }

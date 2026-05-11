@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
+import com.zimparkspos.mobile.data.remote.api.UserApiService
 /**
  * One row per operator at this station.
  * isActive = they currently have an open shift.
@@ -41,25 +41,33 @@ data class ShiftManagementUiState(
 @HiltViewModel
 class ShiftManagementViewModel @Inject constructor(
     private val repository    : ShiftRepository,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val userApi       : UserApiService
 ) : ViewModel() {
-
     private val _uiState = MutableStateFlow(ShiftManagementUiState())
     val uiState: StateFlow<ShiftManagementUiState> = _uiState
 
     init {
         loadActiveShifts()
-        loadUserPermissions()
     }
 
-    private fun loadUserPermissions() {
-        viewModelScope.launch {
+    private suspend fun loadUserPermissions() {
+        try {
+            val username = sessionManager.getUsername() ?: return
+            val response = userApi.getUsers()
+            if (response.isSuccessful) {
+                val user = response.body()?.content
+                    ?.find { it.username.equals(username, ignoreCase = true) }
+                val permissions: List<String> = user?.permissions ?: emptyList()
+                sessionManager.savePermissions(permissions)
+                _uiState.value = _uiState.value.copy(userPermissions = permissions)
+            }
+        } catch (e: Exception) {
             _uiState.value = _uiState.value.copy(
                 userPermissions = sessionManager.getPermissions()
             )
         }
     }
-
     fun closeShift(username: String) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
@@ -91,9 +99,10 @@ class ShiftManagementViewModel @Inject constructor(
         }
     }
 
-    fun loadActiveShifts() {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+        fun loadActiveShifts() {
+            viewModelScope.launch {
+                _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+                loadUserPermissions()
 
             val stationId = sessionManager.getStationId() ?: ""
 

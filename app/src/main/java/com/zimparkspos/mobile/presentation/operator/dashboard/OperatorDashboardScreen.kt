@@ -61,8 +61,8 @@ fun OperatorDashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val isBlind = !uiState.permissions.contains("BLIND_CASHUP")
-
+    val isBlind       = !uiState.permissions.contains("BLIND_CASHUP")
+    val canCloseShift =  uiState.permissions.contains("CLOSE_SHIFT")
     LaunchedEffect(uiState.navigateTo) {
         uiState.navigateTo?.let {
             navController.navigate(it) { popUpTo(0) { inclusive = true } }
@@ -168,8 +168,9 @@ fun OperatorDashboardScreen(
                 // ── Shift summary banner ───────────────────────────────────────
                 uiState.shiftData?.let { shift ->
                     ShiftBannerCard(
-                        shift        = shift,
-                        onCloseShift = { navController.navigate(NavRoutes.closeShift(uiState.username)) }
+                        shift         = shift,
+                        canCloseShift = canCloseShift,
+                        onCloseShift  = { navController.navigate(NavRoutes.closeShift(uiState.username)) }
                     )
                 }
 
@@ -306,9 +307,13 @@ private fun DashboardHeader(
 
 // ─── Shift Banner Card ────────────────────────────────────────────────────────
 
+
 @Composable
-private fun ShiftBannerCard(shift: ShiftData, onCloseShift: () -> Unit) {
-    Card(
+private fun ShiftBannerCard(
+    shift        : ShiftData,
+    canCloseShift: Boolean,
+    onCloseShift : () -> Unit
+) {    Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = ZimGreen.copy(alpha = 0.06f)),
@@ -341,7 +346,7 @@ private fun ShiftBannerCard(shift: ShiftData, onCloseShift: () -> Unit) {
                 }
                 Text(text = "${shift.type} · Started: ${formatShiftDate(shift.startFull)}", fontSize = 12.sp, color = Color.Gray)
             }
-            if (shift.status == "Open") {
+            if (shift.status == "Open" && canCloseShift) {
                 OutlinedButton(
                     onClick = onCloseShift,
                     shape = RoundedCornerShape(8.dp),

@@ -1153,10 +1153,7 @@ fun ReceiptCard(
                 }
             }
 
-            transaction.receipt?.fiscalDay?.takeIf { it.isNotBlank() }?.let { ReceiptDetailRow("Fiscal Day No", it) }
-            transaction.virtualDeviceId?.takeIf { it.isNotBlank() }?.let { ReceiptDetailRow("Device ID", it) }
-            transaction.receipt?.fiscalVerificationCode?.takeIf { it.isNotBlank() }?.let { ReceiptDetailRow("Code", it) }
-            transaction.receipt?.fiscalReceiptId?.let { ReceiptDetailRow("Fiscal Receipt ID", it.toString()) }
+            FiscalSection(transaction = transaction, isFetchingFiscal = isFetchingFiscal)
 
             Spacer(Modifier.height(8.dp))
             DashedDivider()
@@ -1318,6 +1315,103 @@ fun ReceiptCard(
                     }
                 }
             }
+        }
+    }
+}
+
+// ─── Fiscal info section (used inside ReceiptCard) ───────────────────────────
+
+@Composable
+private fun FiscalSection(transaction: TransactionResponse, isFetchingFiscal: Boolean) {
+    val receipt      = transaction.receipt
+    val fiscalStatus = receipt?.fiscalStatus
+    val deviceId     = transaction.virtualDeviceId
+
+    // Device ID is always on the root transaction — show whenever it is non-blank
+    if (!deviceId.isNullOrBlank()) {
+        ReceiptDetailRow("Device ID :", deviceId)
+    }
+
+    when (fiscalStatus) {
+        "SUCCESS" -> {
+            // All fiscal fields should be populated — show each if present
+            receipt?.fiscalDay
+                ?.takeIf { it.isNotBlank() }
+                ?.let { ReceiptDetailRow("Fiscal Day No :", it) }
+            receipt?.fiscalVerificationCode
+                ?.takeIf { it.isNotBlank() }
+                ?.let { ReceiptDetailRow("Code :", it) }
+            receipt?.fiscalReceiptId
+                ?.let { ReceiptDetailRow("Fiscal Receipt ID :", it.toString()) }
+        }
+
+        "FAILED" -> {
+            // Fiscalization failed — show a visible warning so operator knows why
+            // fiscal fields are absent.  Device ID is still shown above.
+            val rawError  = receipt?.fiscalError ?: "Fiscalization failed"
+            // Strip the HTTP prefix so it reads cleanly e.g.
+            // "Fiscal day is not open for device: 33938"
+            val cleanError = rawError
+                .replace(Regex("""^\d{3} [A-Z_]+:\s*"""), "")
+                .trim()
+                .removeSurrounding("\"")
+                .removeSurrounding("{", "}")
+                .replace("\"error\":", "")
+                .trim()
+                .removeSurrounding("\"")
+
+            Spacer(Modifier.height(4.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape    = RoundedCornerShape(6.dp),
+                colors   = CardDefaults.cardColors(containerColor = ZimRed.copy(alpha = 0.08f)),
+                border   = BorderStroke(1.dp, ZimRed.copy(alpha = 0.25f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(Icons.Default.Warning, null,
+                        tint = ZimRed, modifier = Modifier.size(14.dp).padding(top = 1.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Fiscalization Failed",
+                            fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ZimRed)
+                        Text(cleanError,
+                            fontSize = 10.sp, color = ZimRed.copy(alpha = 0.8f))
+                    }
+                }
+            }
+        }
+
+        null -> {
+            // receipt is null or status not yet known
+            if (isFetchingFiscal) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(
+                        color = ZimGreenLight,
+                        strokeWidth = 1.5.dp,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Text("Fiscal data pending...",
+                        fontSize = 10.sp, color = ZimTextSecondary)
+                }
+            }
+        }
+        // Any other status (e.g. "PENDING") — show what we have
+        else -> {
+            receipt?.fiscalDay
+                ?.takeIf { it.isNotBlank() }
+                ?.let { ReceiptDetailRow("Fiscal Day No :", it) }
+            receipt?.fiscalVerificationCode
+                ?.takeIf { it.isNotBlank() }
+                ?.let { ReceiptDetailRow("Code :", it) }
+            receipt?.fiscalReceiptId
+                ?.let { ReceiptDetailRow("Fiscal Receipt ID :", it.toString()) }
         }
     }
 }

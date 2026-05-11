@@ -108,7 +108,7 @@ data class CreateTransactionUiState(
     val isPrinting: Boolean           = false,
     val printMessage: String?         = null,
     val receiptPrinted: Boolean        = false,  // true after successful receipt print
-    val receiptPrintedWithFiscal: Boolean = false, // true if fiscal data was present when printed
+    val receiptPrintedWithFiscal: Boolean = false,// true if fiscal data was present when printed
     val entryTicketsPrinted: Boolean   = false   // true after successful entry ticket print
 )
 
@@ -531,6 +531,12 @@ class CreateTransactionViewModel @Inject constructor(
                 fiscalOperationId      = txn.receipt?.fiscalOperationId ?: "",
                 zimraInvoiceNo         = txn.receipt?.fiscalReceiptId?.toString() ?: "",
                 isFiscalized           = txn.receipt?.fiscalStatus == "SUCCESS",
+                fiscalFailedReason     = if (txn.receipt?.fiscalStatus == "FAILED")
+                    txn.receipt.fiscalError
+                        ?.replace(Regex("""^\d{3} [A-Z_]+:\s*"""), "")
+                        ?.trim()?.removeSurrounding("\"")?.removeSurrounding("{", "}")
+                        ?.replace("\"error\":", "")?.trim()?.removeSurrounding("\"")
+                else null,
                 payments      = txn.breakdown.map { b ->
                     ReceiptPayment(
                         type     = b.type,

@@ -11,21 +11,23 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
+import com.zimparkspos.mobile.data.remote.api.UserApiService
 data class StationSettingsUiState(
     val stationId: String = "",
     val stationName: String = "",
     val productCount: Int = 0,
     val linkedBanks: List<StationBank> = emptyList(),
-    val userPermissions: List<String> = emptyList()
+    val userPermissions: List<String> = emptyList(),
+    val isLoading: Boolean = false
 ) {
     val linkedBankCount get() = linkedBanks.distinctBy { it.code }.size
 }
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val sessionManager: SessionManager,
-    private val productRepository: ProductRepository
+    private val sessionManager   : SessionManager,
+    private val productRepository: ProductRepository,
+    private val userApi          : UserApiService
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(StationSettingsUiState())
@@ -33,19 +35,31 @@ class SettingsViewModel @Inject constructor(
 
     init {
         load()
-        loadUserPermissions()
     }
 
-    private fun loadUserPermissions() {
-        viewModelScope.launch {
+    private suspend fun loadUserPermissions() {
+        try {
+            val username = sessionManager.getUsername() ?: return
+            val response = userApi.getUsers()
+            if (response.isSuccessful) {
+                val user = response.body()?.content
+                    ?.find { it.username.equals(username, ignoreCase = true) }
+                val permissions: List<String> = user?.permissions ?: emptyList()
+                sessionManager.savePermissions(permissions)
+                _uiState.value = _uiState.value.copy(userPermissions = permissions)
+            }
+        } catch (e: Exception) {
             _uiState.value = _uiState.value.copy(
                 userPermissions = sessionManager.getPermissions()
             )
         }
     }
 
+    fun refresh() { load() }
     private fun load() {
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            loadUserPermissions()
             val stationId   = sessionManager.getStationId() ?: ""
             val linkedBanks = sessionManager.getStationBanks().distinctBy { it.code }
             _uiState.value  = _uiState.value.copy(stationId = stationId, linkedBanks = linkedBanks)
@@ -54,6 +68,7 @@ class SettingsViewModel @Inject constructor(
                 is ApiResult.Success -> _uiState.value = _uiState.value.copy(productCount = result.data.size)
                 else -> {}
             }
+            _uiState.value = _uiState.value.copy(isLoading = false)
         }
     }
 }

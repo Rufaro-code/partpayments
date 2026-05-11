@@ -41,16 +41,29 @@ fun SettingsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Settings", fontWeight = FontWeight.Bold, color = ZimYellow) },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = ZimYellow)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = ZimGreen)
-            )
-        }
+                TopAppBar(
+                    title = { Text("Settings", fontWeight = FontWeight.Bold, color = ZimYellow) },
+                    navigationIcon = {
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = ZimYellow)
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { viewModel.refresh() }, enabled = !uiState.isLoading) {
+                            if (uiState.isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = ZimYellow
+                                )
+                            } else {
+                                Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = ZimYellow)
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = ZimGreen)
+                )
+            },
     ) { padding ->
         Column(
             modifier = Modifier

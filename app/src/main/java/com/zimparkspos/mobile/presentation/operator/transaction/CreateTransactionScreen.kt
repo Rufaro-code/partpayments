@@ -1496,9 +1496,9 @@ fun ReceiptCard(
             ReceiptDetailRow("Shift :",    transaction.shiftId)
             ReceiptDetailRow("Date :",     transaction.txDate)
             ReceiptDetailRow("Time :",     transaction.txTime)
-<<<<<<< HEAD
+
             ReceiptDetailRow("Customer :", transaction.customerName)
-=======
+
             ReceiptDetailRow("Customer :", transaction.customerName ?: "Walk-in")
 
             // ── Vehicle details (shown only when vehicle was recorded) ─────────
@@ -1511,15 +1511,14 @@ fun ReceiptCard(
                 }
             }
 
-<<<<<<< HEAD
->>>>>>> origin/SandboxRS
+
             transaction.receipt?.fiscalDay?.takeIf { it.isNotBlank() }?.let { ReceiptDetailRow("Fiscal Day No", it) }
             transaction.virtualDeviceId?.takeIf { it.isNotBlank() }?.let { ReceiptDetailRow("Device ID", it) }
             transaction.receipt?.fiscalVerificationCode?.takeIf { it.isNotBlank() }?.let { ReceiptDetailRow("Code", it) }
             transaction.receipt?.fiscalReceiptId?.let { ReceiptDetailRow("Fiscal Receipt ID", it.toString()) }
-=======
+
             FiscalSection(transaction = transaction, isFetchingFiscal = isFetchingFiscal)
->>>>>>> origin/SandboxRS
+
 
             Spacer(Modifier.height(8.dp))
             DashedDivider()

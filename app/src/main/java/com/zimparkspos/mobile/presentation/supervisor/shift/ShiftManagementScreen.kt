@@ -28,7 +28,8 @@ import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-
+import androidx.compose.material.icons.filled.Lock
+import com.zimparkspos.mobile.core.utils.AppPermission
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShiftManagementScreen(
@@ -36,6 +37,7 @@ fun ShiftManagementScreen(
     viewModel: ShiftManagementViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val hasCloseShiftPermission = uiState.userPermissions.contains(AppPermission.CLOSE_SHIFT)
 
     LaunchedEffect(navController.currentBackStackEntry) {
         viewModel.loadActiveShifts()
@@ -140,8 +142,10 @@ fun ShiftManagementScreen(
                                     op            = op,
                                     actionLabel   = "Close Shift",
                                     actionColor   = ZimRed,
-                                    onAction      = { navController.navigate(NavRoutes.closeShiftReview(op.username)) }
-                                )
+                                    onAction                = {
+                                        if (hasCloseShiftPermission)
+                                            navController.navigate(NavRoutes.closeShiftReview(op.username))
+                                    }                                )
                             }
                         }
 
@@ -227,13 +231,14 @@ private fun SectionHeader(text: String, color: Color) {
 
 @Composable
 private fun OperatorShiftCard(
-    navController  : NavController,
-    op             : OperatorShiftState,
-    actionLabel    : String,
-    actionColor    : Color,
-    isActionRunning: Boolean = false,
-    onAction       : () -> Unit
-) {
+    navController          : NavController,
+    op                     : OperatorShiftState,
+    actionLabel            : String,
+    actionColor            : Color,
+    isActionRunning        : Boolean = false,
+    hasCloseShiftPermission: Boolean = true,
+    onAction               : () -> Unit
+){
     val cardColor = if (op.isActive)
         MaterialTheme.colorScheme.surface
     else
@@ -301,25 +306,41 @@ private fun OperatorShiftCard(
                 }
             }
 
-            Button(
-                onClick = onAction,
-                enabled = !isActionRunning,
-                shape   = RoundedCornerShape(8.dp),
-                colors  = ButtonDefaults.buttonColors(containerColor = actionColor)
-            ) {
-                if (isActionRunning) {
-                    CircularProgressIndicator(
-                        color       = Color.White,
-                        modifier    = Modifier.size(14.dp),
-                        strokeWidth = 2.dp
+            if (hasCloseShiftPermission) {
+                Button(
+                    onClick = onAction,
+                    enabled = !isActionRunning,
+                    shape   = RoundedCornerShape(8.dp),
+                    colors  = ButtonDefaults.buttonColors(containerColor = actionColor)
+                ) {
+                    if (isActionRunning) {
+                        CircularProgressIndicator(
+                            color       = Color.White,
+                            modifier    = Modifier.size(14.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(
+                            text       = actionLabel,
+                            color      = Color.White,
+                            fontSize   = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            } else {
+                Button(
+                    onClick  = {},
+                    enabled  = false,
+                    shape    = RoundedCornerShape(8.dp),
+                    colors   = ButtonDefaults.buttonColors(
+                        disabledContainerColor = ZimRed.copy(alpha = 0.08f),
+                        disabledContentColor   = ZimRed.copy(alpha = 0.5f)
                     )
-                } else {
-                    Text(
-                        text       = actionLabel,
-                        color      = Color.White,
-                        fontSize   = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                ) {
+                    Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(text = actionLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

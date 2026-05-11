@@ -8,7 +8,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
-import com.zimparkspos.mobile.BuildConfig
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,8 +28,7 @@ fun RevenueDetailScreen(
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val isBlind = BuildConfig.BLIND_CASHUP == "true"
-
+    val isBlind = !uiState.permissions.contains("BLIND_CASHUP")
     Scaffold(
         topBar = {
             TopAppBar(

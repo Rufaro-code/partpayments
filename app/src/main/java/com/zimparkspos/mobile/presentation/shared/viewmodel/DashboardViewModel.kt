@@ -38,12 +38,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import javax.inject.Inject
-
+import com.zimparkspos.mobile.data.remote.api.UserApiService
 data class DashboardUiState(
     val fullName: String  = "",
     val role: String      = "",
     val stationId: String = "",
     val username: String  = "",
+    val permissions: List<String> = emptyList(),
     val shiftData: ShiftData? = null,
     val isShiftOpen: Boolean  = false,
     val dashboardData: DashboardData? = null,
@@ -86,8 +87,10 @@ class DashboardViewModel @Inject constructor(
     private val deviceMonitor: DeviceMonitorManager,
     private val printerManager: PrinterManager,
     private val cashupRepository: CashupRepository,
-    private val currencyRepository: CurrencyRepository
+    private val currencyRepository: CurrencyRepository,
+    private val userApi: UserApiService
 ) : ViewModel() {
+
 
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState
@@ -115,7 +118,8 @@ class DashboardViewModel @Inject constructor(
                 role                   = role,
                 stationId              = sessionManager.getStationId() ?: "",
                 username               = username,
-                isFiscalizationEnabled = fiscalizationEnabled
+                isFiscalizationEnabled = fiscalizationEnabled,
+                permissions            = sessionManager.getPermissions()
             )
             // Only operators have a personal shift to check.
             // Supervisors/Admins manage OTHER operators' shifts — running fetchShift
@@ -454,11 +458,31 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    private suspend fun refreshPermissions() = withContext(Dispatchers.IO) {
+        try {
+            val username = sessionManager.getUsername() ?: return@withContext
+            if (username.isBlank()) return@withContext
+            val response = userApi.getUsers()
+            if (response.isSuccessful) {
+                val user = response.body()?.content
+                    ?.find { it.username.equals(username, ignoreCase = true) }
+                val newPermissions = user?.permissions ?: return@withContext
+                if (newPermissions.toSet() != _uiState.value.permissions.toSet()) {
+                    sessionManager.savePermissions(newPermissions)
+                    _uiState.value = _uiState.value.copy(permissions = newPermissions)
+                }
+            }
+        } catch (e: Exception) {
+            // Fail silently
+        }
+    }
+
     fun refreshDashboard()  {
         viewModelScope.launch {
             fetchDashboard()
             val pendingCount = cashupRepository.getPendingCashups().size
             _uiState.value   = _uiState.value.copy(pendingCashupCount = pendingCount)
+            refreshPermissions()
         }
     }
     fun stopPolling()        { pollingJob?.cancel() }

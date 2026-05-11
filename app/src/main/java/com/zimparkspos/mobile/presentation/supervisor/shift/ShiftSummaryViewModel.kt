@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.zimparkspos.mobile.core.session.SessionManager
 
 data class ShiftSummaryUiState(
     val summary: CloseShiftData? = null,
@@ -23,13 +24,15 @@ data class ShiftSummaryUiState(
     val isClosing: Boolean = false,
     val isClosed: Boolean = false,
     val errorMessage: String? = null,
-    val closeError: String? = null
+    val closeError: String? = null,
+    val userPermissions: List<String>              = emptyList()
 )
 
 @HiltViewModel
 class ShiftSummaryViewModel @Inject constructor(
     private val repository: ShiftRepository,
-    private val transactionRepository: TransactionRepository
+    private val transactionRepository: TransactionRepository,
+    private val sessionManager       : SessionManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ShiftSummaryUiState())
@@ -37,9 +40,9 @@ class ShiftSummaryViewModel @Inject constructor(
 
     fun loadSummary(username: String) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
-            coroutineScope {
-                val summaryDeferred = async {
+            val permissions = sessionManager.getPermissions()
+            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null, userPermissions = permissions)
+            coroutineScope {                val summaryDeferred = async {
                     repository.getShiftSummary(username)
                 }
                 val summaryResult = summaryDeferred.await()

@@ -21,7 +21,8 @@ data class ManageBanksUiState(
     val searchQuery: String = "",
     val isLoading: Boolean = false,
     val loadingBankCode: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val userPermissions: List<String> = emptyList()
 )
 
 @HiltViewModel
@@ -33,7 +34,18 @@ class ManageBanksViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ManageBanksUiState())
     val uiState: StateFlow<ManageBanksUiState> = _uiState
 
-    init { loadBanks() }
+    init {
+        loadBanks()
+        loadUserPermissions()
+    }
+
+    private fun loadUserPermissions() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                userPermissions = sessionManager.getPermissions()
+            )
+        }
+    }
 
     fun loadBanks() {
         viewModelScope.launch {

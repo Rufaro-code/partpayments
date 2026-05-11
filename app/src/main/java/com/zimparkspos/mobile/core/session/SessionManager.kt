@@ -34,6 +34,7 @@ class SessionManager @Inject constructor(
         private val KEY_TOKEN_EXPIRY   = longPreferencesKey("token_expiry")
         private val KEY_SHIFT_ID       = stringPreferencesKey("shift_id")
         private val KEY_VIRTUAL_DEVICE_ID = stringPreferencesKey("virtual_device_id")
+        private val KEY_PERMISSIONS       = stringPreferencesKey("permissions")
     }
 
     suspend fun saveSession(
@@ -132,6 +133,21 @@ class SessionManager @Inject constructor(
     suspend fun getVirtualDeviceId(): String? =
         context.dataStore.data.first()[KEY_VIRTUAL_DEVICE_ID]
 
+    suspend fun savePermissions(permissions: List<String>) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_PERMISSIONS] = gson.toJson(permissions)
+        }
+    }
+
+    suspend fun getPermissions(): List<String> {
+        val json = context.dataStore.data.first()[KEY_PERMISSIONS] ?: return emptyList()
+        return try {
+            val type = object : TypeToken<List<String>>() {}.type
+            gson.fromJson(json, type)
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
     suspend fun clearSession() {
         context.dataStore.edit { it.clear() }
     }

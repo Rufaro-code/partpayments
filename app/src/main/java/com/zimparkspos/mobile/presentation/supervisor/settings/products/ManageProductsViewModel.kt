@@ -19,8 +19,8 @@ data class ManageProductsUiState(
     val updatedCount: Int? = null,
     val isLoading: Boolean = false,
     val successMessage: String? = null,
-    val errorMessage: String? = null
-)
+    val errorMessage: String? = null,
+    val userPermissions: List<String> = emptyList())
 
 @HiltViewModel
 class ManageProductsViewModel @Inject constructor(
@@ -31,7 +31,18 @@ class ManageProductsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ManageProductsUiState())
     val uiState: StateFlow<ManageProductsUiState> = _uiState
 
-    init { loadProducts() }
+    init {
+        loadProducts()
+        loadUserPermissions()
+    }
+
+    private fun loadUserPermissions() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                userPermissions = sessionManager.getPermissions()
+            )
+        }
+    }
 
     fun loadProducts() {
         viewModelScope.launch {

@@ -19,13 +19,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
-import com.zimparkspos.mobile.BuildConfig
 import com.zimparkspos.mobile.domain.model.CloseShiftData
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.presentation.shared.viewmodel.ShiftViewModel
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftInfoRow
 import com.zimparkspos.mobile.ui.theme.*
-
+import androidx.compose.runtime.produceState
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CloseShiftScreen(
@@ -33,8 +32,9 @@ fun CloseShiftScreen(
     username: String = "",
     viewModel: ShiftViewModel = hiltViewModel()
 ) {
-    val isBlind = BuildConfig.BLIND_CASHUP == "true"
-
+    val isBlind by produceState(initialValue = true) {
+        value = !viewModel.getPermissions().contains("BLIND_CASHUP")
+    }
     LaunchedEffect(username) {
         if (username.isNotBlank()) {
             viewModel.onUsernameChange(username)

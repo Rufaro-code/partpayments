@@ -162,4 +162,6 @@ class ShiftViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(navigateTo = "login")
         }
     }
+
+    suspend fun getPermissions(): List<String> = sessionManager.getPermissions()
 }

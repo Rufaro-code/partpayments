@@ -23,7 +23,8 @@ import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimYellow
-
+import com.zimparkspos.mobile.core.utils.AppPermission
+import com.zimparkspos.mobile.presentation.shared.PermissionGate
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -31,6 +32,12 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+
+    val canManageProducts = uiState.userPermissions.contains(AppPermission.ADD_PRODUCT) ||
+            uiState.userPermissions.contains(AppPermission.UPDATE_PRODUCT_PRICING)
+    val canManageBanks    = uiState.userPermissions.contains(AppPermission.LINK_BANKS) ||
+            uiState.userPermissions.contains(AppPermission.UNLINK_BANKS)
+    val canCreateQuote    = uiState.userPermissions.contains(AppPermission.CREATE_QUOTE)
 
     Scaffold(
         topBar = {
@@ -101,24 +108,30 @@ fun SettingsScreen(
 
             Text("CONFIGURE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray, letterSpacing = 1.sp)
 
-            SettingsNavRow(
-                icon = Icons.Default.Inventory2,
-                title = "Manage Products",
-                subtitle = "${uiState.productCount} products at this station",
-                onClick = { navController.navigate(NavRoutes.MANAGE_PRODUCTS) }
-            )
-            SettingsNavRow(
-                icon = Icons.Default.AccountBalance,
-                title = "Manage Banks",
-                subtitle = uiState.linkedBanks.joinToString(", ") { it.name }.ifBlank { "No banks linked" },
-                onClick = { navController.navigate(NavRoutes.MANAGE_BANKS) }
-            )
-            SettingsNavRow(
-                icon = Icons.Default.Receipt,
-                title = "Create Quotation",
-                subtitle = "Manually enter a quotation for operators to load",
-                onClick = { navController.navigate(NavRoutes.CREATE_QUOTATION) }
-            )
+            PermissionGate(hasPermission = canManageProducts) {
+                SettingsNavRow(
+                    icon     = Icons.Default.Inventory2,
+                    title    = "Manage Products",
+                    subtitle = "${uiState.productCount} products at this station",
+                    onClick  = { if (canManageProducts) navController.navigate(NavRoutes.MANAGE_PRODUCTS) }
+                )
+            }
+            PermissionGate(hasPermission = canManageBanks) {
+                SettingsNavRow(
+                    icon     = Icons.Default.AccountBalance,
+                    title    = "Manage Banks",
+                    subtitle = uiState.linkedBanks.joinToString(", ") { it.name }.ifBlank { "No banks linked" },
+                    onClick  = { if (canManageBanks) navController.navigate(NavRoutes.MANAGE_BANKS) }
+                )
+            }
+            PermissionGate(hasPermission = canCreateQuote) {
+                SettingsNavRow(
+                    icon     = Icons.Default.Receipt,
+                    title    = "Create Quotation",
+                    subtitle = "Manually enter a quotation for operators to load",
+                    onClick  = { if (canCreateQuote) navController.navigate(NavRoutes.CREATE_QUOTATION) }
+                )
+            }
         }
     }
 }

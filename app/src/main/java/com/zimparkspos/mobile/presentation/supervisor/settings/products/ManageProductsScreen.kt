@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
@@ -56,10 +57,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import com.zimparkspos.mobile.core.utils.AppPermission
 import com.zimparkspos.mobile.data.remote.dto.ProductResponse
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
+import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,7 +72,9 @@ fun ManageProductsScreen(
     viewModel: ManageProductsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val hasAddPermission  = uiState.userPermissions.contains(AppPermission.ADD_PRODUCT)
+    val hasEditPermission = uiState.userPermissions.contains(AppPermission.UPDATE_PRODUCT_PRICING)
+    val lifecycleOwner    = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(uiState.successMessage) {
@@ -92,9 +97,9 @@ fun ManageProductsScreen(
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 Snackbar(
-                    snackbarData = data,
+                    snackbarData   = data,
                     containerColor = ZimGreen,
-                    contentColor = Color.White
+                    contentColor   = Color.White
                 )
             }
         },
@@ -114,56 +119,77 @@ fun ManageProductsScreen(
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // ── Add product button ─────────────────────────────────────────────
+            // ── Sync + Add product buttons ─────────────────────────────────────
             Row(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                modifier              = Modifier.fillMaxWidth(),
+                verticalAlignment     = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
-                    onClick = { viewModel.syncRevenueCodes() },
+                    onClick  = { viewModel.syncRevenueCodes() },
                     modifier = Modifier.weight(1f).height(50.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimGreen),
-                    border = BorderStroke(1.dp, ZimGreen)
+                    shape    = RoundedCornerShape(10.dp),
+                    colors   = ButtonDefaults.outlinedButtonColors(contentColor = ZimGreen),
+                    border   = BorderStroke(1.dp, ZimGreen)
                 ) {
                     Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Sync Codes", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
-                Button(
-                    onClick = { navController.navigate(NavRoutes.ADD_PRODUCT) },
-                    modifier = Modifier.weight(1f).height(50.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Add Product", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+
+                if (hasAddPermission) {
+                    Button(
+                        onClick  = { navController.navigate(NavRoutes.ADD_PRODUCT) },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape    = RoundedCornerShape(10.dp),
+                        colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Add Product", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                } else {
+                    Button(
+                        onClick  = {},
+                        enabled  = false,
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape    = RoundedCornerShape(10.dp),
+                        colors   = ButtonDefaults.buttonColors(
+                            disabledContainerColor = ZimRed.copy(alpha = 0.08f),
+                            disabledContentColor   = ZimRed.copy(alpha = 0.5f)
+                        )
+                    ) {
+                        Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Add Product", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                 }
             }
 
             // ── Search ─────────────────────────────────────────────────────────
             OutlinedTextField(
-                value = uiState.searchQuery,
+                value         = uiState.searchQuery,
                 onValueChange = viewModel::onSearch,
-                placeholder = { Text("Search by name or code...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
+                placeholder   = { Text("Search by name or code...") },
+                leadingIcon   = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon  = {
                     if (uiState.searchQuery.isNotBlank()) {
                         IconButton(onClick = { viewModel.onSearch("") }) {
                             Icon(Icons.Default.Clear, contentDescription = null)
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier   = Modifier.fillMaxWidth(),
                 singleLine = true,
-                shape = RoundedCornerShape(8.dp)
+                shape      = RoundedCornerShape(8.dp)
             )
 
             // ── Error ──────────────────────────────────────────────────────────
             uiState.errorMessage?.let {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), shape = RoundedCornerShape(8.dp)) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    shape  = RoundedCornerShape(8.dp)
+                ) {
                     Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp), fontSize = 13.sp)
                 }
             }
@@ -182,8 +208,11 @@ fun ManageProductsScreen(
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(uiState.filteredProducts, key = { it.id.code }) { product ->
                         ProductListRow(
-                            product = product,
-                            onClick = { navController.navigate(NavRoutes.editProduct(product.id.code)) }
+                            product           = product,
+                            hasEditPermission = hasEditPermission,
+                            onClick           = {
+                                if (hasEditPermission) navController.navigate(NavRoutes.editProduct(product.id.code))
+                            }
                         )
                     }
                 }
@@ -193,21 +222,25 @@ fun ManageProductsScreen(
 }
 
 @Composable
-private fun ProductListRow(product: ProductResponse, onClick: () -> Unit) {
+private fun ProductListRow(
+    product          : ProductResponse,
+    hasEditPermission: Boolean,
+    onClick          : () -> Unit
+) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() },
-        shape = RoundedCornerShape(12.dp),
+        modifier  = Modifier.fillMaxWidth().clickable { onClick() },
+        shape     = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(2.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier              = Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment     = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(product.descr, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment     = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(product.id.code, fontSize = 12.sp, color = Color.Gray)
@@ -225,7 +258,11 @@ private fun ProductListRow(product: ProductResponse, onClick: () -> Unit) {
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("USD ${String.format("%.2f", product.price)}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(18.dp))
+                if (hasEditPermission) {
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(18.dp))
+                } else {
+                    Icon(Icons.Default.Lock, contentDescription = "Locked", tint = ZimRed.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+                }
             }
         }
     }

@@ -52,7 +52,8 @@ import com.zimparkspos.mobile.data.remote.dto.StationBank
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
-
+import androidx.compose.material.icons.filled.Lock
+import com.zimparkspos.mobile.core.utils.AppPermission
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ManageBanksScreen(
@@ -60,7 +61,8 @@ fun ManageBanksScreen(
     viewModel: ManageBanksViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-
+    val hasLinkPermission   = uiState.userPermissions.contains(AppPermission.LINK_BANKS)
+    val hasUnlinkPermission = uiState.userPermissions.contains(AppPermission.UNLINK_BANKS)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -117,10 +119,12 @@ fun ManageBanksScreen(
                         key = { bank -> "linked_${uiState.filteredLinkedBanks.indexOf(bank)}" }
                     ) { bank ->
                         BankRow(
-                            bank = bank,
-                            isLinked = true,
-                            isLoading = uiState.loadingBankCode == bank.code,
-                            onAction = { viewModel.unlinkBank(bank) }
+                            bank                = bank,
+                            isLinked            = true,
+                            isLoading           = uiState.loadingBankCode == bank.code,
+                            hasLinkPermission   = hasLinkPermission,
+                            hasUnlinkPermission = hasUnlinkPermission,
+                            onAction            = { viewModel.unlinkBank(bank) }
                         )
                     }
                 }
@@ -136,10 +140,12 @@ fun ManageBanksScreen(
                         key = { bank -> "available_${uiState.filteredAvailableBanks.indexOf(bank)}" }
                     ) { bank ->
                         BankRow(
-                            bank = bank,
-                            isLinked = false,
-                            isLoading = uiState.loadingBankCode == bank.code,
-                            onAction = { viewModel.linkBank(bank) }
+                            bank                = bank,
+                            isLinked            = false,
+                            isLoading           = uiState.loadingBankCode == bank.code,
+                            hasLinkPermission   = hasLinkPermission,
+                            hasUnlinkPermission = hasUnlinkPermission,
+                            onAction            = { viewModel.linkBank(bank) }
                         )
                     }
                 }
@@ -158,10 +164,12 @@ fun ManageBanksScreen(
 
 @Composable
 private fun BankRow(
-    bank: StationBank,
-    isLinked: Boolean,
-    isLoading: Boolean,
-    onAction: () -> Unit
+    bank               : StationBank,
+    isLinked           : Boolean,
+    isLoading          : Boolean,
+    hasLinkPermission  : Boolean,
+    hasUnlinkPermission: Boolean,
+    onAction           : () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -181,32 +189,81 @@ private fun BankRow(
                     .background(if (isLinked) ZimGreen.copy(alpha = 0.1f) else Color.Gray.copy(alpha = 0.08f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.AccountBalance, contentDescription = null, tint = if (isLinked) ZimGreen else Color.Gray, modifier = Modifier.size(20.dp))
+                Icon(
+                    Icons.Default.AccountBalance,
+                    contentDescription = null,
+                    tint = if (isLinked) ZimGreen else Color.Gray,
+                    modifier = Modifier.size(20.dp)
+                )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(bank.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text("Code: ${bank.code}", fontSize = 12.sp, color = Color.Gray)
             }
             if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = if (isLinked) ZimRed else ZimGreen)
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.dp,
+                    color = if (isLinked) ZimRed else ZimGreen
+                )
             } else if (isLinked) {
-                IconButton(
-                    onClick = onAction,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(ZimRed.copy(alpha = 0.1f))
-                ) {
-                    Icon(Icons.Default.Close, contentDescription = "Unlink", tint = ZimRed, modifier = Modifier.size(18.dp))
+                if (hasUnlinkPermission) {
+                    IconButton(
+                        onClick = onAction,
+                        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp))
+                            .background(ZimRed.copy(alpha = 0.1f))
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Unlink",
+                            tint = ZimRed,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                } else {
+                    IconButton(
+                        onClick = {},
+                        enabled = false,
+                        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp))
+                            .background(ZimRed.copy(alpha = 0.05f))
+                    ) {
+                        Icon(
+                            Icons.Default.Lock,
+                            contentDescription = "Locked",
+                            tint = ZimRed.copy(alpha = 0.5f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             } else {
-                Button(
-                    onClick = onAction,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ZimGreen),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Text("Link", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                if (hasLinkPermission) {
+                    Button(
+                        onClick = onAction,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ZimGreen),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text("Link", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                } else {
+                    Button(
+                        onClick = {},
+                        enabled = false,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = ZimRed.copy(alpha = 0.08f),
+                            disabledContentColor = ZimRed.copy(alpha = 0.5f)
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Lock,
+                            contentDescription = null,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(Modifier.size(4.dp))
+                        Text("Link", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
                 }
             }
         }

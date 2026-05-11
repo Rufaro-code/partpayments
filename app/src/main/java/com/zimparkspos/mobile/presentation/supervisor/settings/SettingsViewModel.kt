@@ -16,7 +16,8 @@ data class StationSettingsUiState(
     val stationId: String = "",
     val stationName: String = "",
     val productCount: Int = 0,
-    val linkedBanks: List<StationBank> = emptyList()
+    val linkedBanks: List<StationBank> = emptyList(),
+    val userPermissions: List<String> = emptyList()
 ) {
     val linkedBankCount get() = linkedBanks.distinctBy { it.code }.size
 }
@@ -30,7 +31,18 @@ class SettingsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(StationSettingsUiState())
     val uiState: StateFlow<StationSettingsUiState> = _uiState
 
-    init { load() }
+    init {
+        load()
+        loadUserPermissions()
+    }
+
+    private fun loadUserPermissions() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                userPermissions = sessionManager.getPermissions()
+            )
+        }
+    }
 
     private fun load() {
         viewModelScope.launch {

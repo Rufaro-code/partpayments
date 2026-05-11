@@ -42,6 +42,7 @@ fun ShiftSummaryScreen(
     viewModel: ShiftSummaryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isBlind = !uiState.userPermissions.contains("BLIND_CASHUP")
 
     var showCloseDialog by remember { mutableStateOf(false) }
 
@@ -155,6 +156,7 @@ fun ShiftSummaryScreen(
                 ShiftSummaryContent(
                     summary      = uiState.summary!!,
                     transactions = uiState.transactions,
+                    isBlind      = isBlind,
                     modifier     = Modifier.padding(padding)
                 )
             }
@@ -162,9 +164,9 @@ fun ShiftSummaryScreen(
     }
 }
 
+
 @Composable
-fun ShiftSummaryContent(summary: CloseShiftData, transactions: List<TransactionResponse> = emptyList(), modifier: Modifier = Modifier) {
-    Column(
+fun ShiftSummaryContent(summary: CloseShiftData, transactions: List<TransactionResponse> = emptyList(), isBlind: Boolean = false, modifier: Modifier = Modifier) {    Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
@@ -222,7 +224,7 @@ fun ShiftSummaryContent(summary: CloseShiftData, transactions: List<TransactionR
 
                 // Total Revenue
                 Text(
-                    text = "USD ${String.format("%.2f", summary.totalBaseAmount)}",
+                    text = if (isBlind) "*****" else "USD ${String.format("%.2f", summary.totalBaseAmount)}",
                     color = ZimYellow,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold
@@ -303,8 +305,8 @@ fun ShiftSummaryContent(summary: CloseShiftData, transactions: List<TransactionR
                     Spacer(modifier = Modifier.height(12.dp))
                     summary.byCurrency.forEach { (currency, amount) ->
                         SummaryRow(
-                            label = currency,
-                            value = String.format("%.2f", amount),
+                            label      = currency,
+                            value      = if (isBlind) "*****" else String.format("%.2f", amount),
                             valueColor = ZimGreen
                         )
                     }

@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
 data class CashupDeclarationRow(
     val type    : String,
     val currency: String,
@@ -35,7 +34,7 @@ data class CashupUiState(
     val duration        : String                     = "",
     val totalTxns       : Int                        = 0,
     val totalBaseAmount : Double                     = 0.0,
-    val isBlind         : Boolean                    = BuildConfig.BLIND_CASHUP == "true",
+    val isBlind         : Boolean                    = true,
     val rows            : List<CashupDeclarationRow> = emptyList(),
     val screenState     : CashupScreenState          = CashupScreenState.LOADING,
     val isSubmitting    : Boolean                    = false,
@@ -58,16 +57,19 @@ class CashupViewModel @Inject constructor(
         shiftId: String, shiftTime: String, duration: String,
         totalTxns: Int, totalBaseAmount: Double
     ) {
-        _uiState.value = _uiState.value.copy(
-            shiftId         = shiftId,
-            shiftTime       = shiftTime,
-            duration        = duration,
-            totalTxns       = totalTxns,
-            totalBaseAmount = totalBaseAmount,
-            screenState     = CashupScreenState.LOADING,
-            errorMessage    = null
-        )
         viewModelScope.launch(Dispatchers.IO) {
+            val permissions = sessionManager.getPermissions()
+            val isBlind     = !permissions.contains("BLIND_CASHUP")
+            _uiState.value  = _uiState.value.copy(
+                shiftId         = shiftId,
+                shiftTime       = shiftTime,
+                duration        = duration,
+                totalTxns       = totalTxns,
+                totalBaseAmount = totalBaseAmount,
+                isBlind         = isBlind,
+                screenState     = CashupScreenState.LOADING,
+                errorMessage    = null
+            )
             val rows = buildRows(shiftId)
             _uiState.value = _uiState.value.copy(
                 rows        = rows,
@@ -75,7 +77,6 @@ class CashupViewModel @Inject constructor(
             )
         }
     }
-
     /**
      * Fetches actuals from GET /api/cashup/actuals/{shiftId}.
      * Returns a map of "type|currency" → amount that becomes declaration rows.

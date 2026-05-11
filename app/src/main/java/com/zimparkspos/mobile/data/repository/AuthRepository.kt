@@ -4,12 +4,15 @@ import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.core.utils.ApiResult
 import com.zimparkspos.mobile.core.utils.NetworkErrorHandler
 import com.zimparkspos.mobile.data.remote.api.AuthApiService
+import com.zimparkspos.mobile.data.remote.api.UserApiService
 import com.zimparkspos.mobile.data.remote.dto.*
 import com.zimparkspos.mobile.domain.model.AuthResult
 import javax.inject.Inject
 
+
 class AuthRepository @Inject constructor(
     private val api: AuthApiService,
+    private val userApi: UserApiService,
     private val sessionManager: SessionManager,
     private val errorHandler: NetworkErrorHandler
 ) {
@@ -26,6 +29,18 @@ class AuthRepository @Inject constructor(
                     stationId    = body.stationId    ?: "",
                     stationBanks = body.stationBanks ?: emptyList()
                 )
+                // Fetch and save permissions after login
+                try {
+                    val usersResponse = userApi.getUsers()
+                    if (usersResponse.isSuccessful) {
+                        val user = usersResponse.body()?.content
+                            ?.find { it.username.equals(body.username, ignoreCase = true) }
+                        val permissions = user?.permissions ?: emptyList()
+                        sessionManager.savePermissions(permissions)
+                    }
+                } catch (e: Exception) {
+                    // Fail silently — login still succeeds without permissions
+                }
                 AuthResult.Success(role = body.role)
             }
             is ApiResult.Error -> AuthResult.Error(result.exception.message ?: "Login failed.")

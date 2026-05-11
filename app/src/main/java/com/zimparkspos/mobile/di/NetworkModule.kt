@@ -89,4 +89,5 @@ object NetworkModule {
     @Provides @Singleton fun provideDeviceApiService(r: Retrofit): DeviceApiService = r.create(DeviceApiService::class.java)
     @Provides @Singleton fun provideQuotationApiService(r: Retrofit): QuotationApiService = r.create(QuotationApiService::class.java)
     @Provides @Singleton fun provideOnlinePaymentApiService(r: Retrofit): OnlinePaymentApiService = r.create(OnlinePaymentApiService::class.java)
+    @Provides @Singleton fun provideUserApiService(r: Retrofit): UserApiService = r.create(UserApiService::class.java)
 }

@@ -32,7 +32,6 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import com.zimparkspos.mobile.navigation.MainScaffold
 import com.zimparkspos.mobile.navigation.NavRoutes
-import com.zimparkspos.mobile.BuildConfig
 import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
@@ -62,6 +61,7 @@ fun OperatorDashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isBlind = !uiState.permissions.contains("BLIND_CASHUP")
 
     LaunchedEffect(uiState.navigateTo) {
         uiState.navigateTo?.let {
@@ -184,7 +184,7 @@ fun OperatorDashboardScreen(
                             byeCurrency   = data.revenueByCurrency,
                             zwgToUsdRate  = uiState.zwgToUsdRate,
                             zarToUsdRate  = uiState.zarToUsdRate,
-                            isBlind       = BuildConfig.BLIND_CASHUP == "true",
+                            isBlind = isBlind,
                             onClick       = { navController.navigate(NavRoutes.REVENUE_DETAIL) }
                         )
                         StatTile(

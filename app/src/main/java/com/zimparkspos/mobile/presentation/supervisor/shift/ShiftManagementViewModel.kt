@@ -32,8 +32,10 @@ data class ShiftManagementUiState(
     val operators     : List<OperatorShiftState> = emptyList(),
     val isLoading     : Boolean                  = false,
     val openingUsername: String?                  = null,
+    val closingUsername : String?                  = null,
     val successMessage: String?                  = null,
-    val errorMessage  : String?                  = null
+    val errorMessage  : String?                  = null,
+    val userPermissions : List<String>             = emptyList()
 )
 
 @HiltViewModel
@@ -45,7 +47,49 @@ class ShiftManagementViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ShiftManagementUiState())
     val uiState: StateFlow<ShiftManagementUiState> = _uiState
 
-    init { loadActiveShifts() }
+    init {
+        loadActiveShifts()
+        loadUserPermissions()
+    }
+
+    private fun loadUserPermissions() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                userPermissions = sessionManager.getPermissions()
+            )
+        }
+    }
+
+    fun closeShift(username: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                closingUsername = username,
+                errorMessage    = null,
+                successMessage  = null
+            )
+            when (val result = repository.closeShift(username, emptyList())) {
+                is ShiftResult.CloseSuccess,
+                is ShiftResult.Success -> {
+                    _uiState.value = _uiState.value.copy(
+                        closingUsername = null,
+                        operators       = _uiState.value.operators.map { op ->
+                            if (op.username == username)
+                                op.copy(isActive = false, endFull = "")
+                            else op
+                        }.sortedWith(
+                            compareByDescending<OperatorShiftState> { it.isActive }.thenBy { it.fullName }
+                        ),
+                        successMessage  = "Shift closed for $username"
+                    )
+                }
+                is ShiftResult.Error -> _uiState.value = _uiState.value.copy(
+                    closingUsername = null,
+                    errorMessage    = result.message
+                )
+                else -> _uiState.value = _uiState.value.copy(closingUsername = null)
+            }
+        }
+    }
 
     fun loadActiveShifts() {
         viewModelScope.launch {

@@ -87,6 +87,7 @@ fun CreateTransactionScreen(
             printMessage         = uiState.printMessage,
             onClearPrintMessage  = { viewModel.clearPrintMessage() },
             receiptPrinted       = uiState.receiptPrinted,
+            receiptPrintedWithFiscal = uiState.receiptPrintedWithFiscal,
             entryTicketsPrinted  = uiState.entryTicketsPrinted
         )
         return
@@ -970,6 +971,7 @@ fun TransactionSuccessScreen(
     printMessage: String? = null,
     onClearPrintMessage: () -> Unit = {},
     receiptPrinted: Boolean = false,
+    receiptPrintedWithFiscal: Boolean = false,
     entryTicketsPrinted: Boolean = false,
     isFetchingFiscal: Boolean = false,
 ) {
@@ -988,12 +990,13 @@ fun TransactionSuccessScreen(
         }
 
         ReceiptCard(
-            transaction      = transaction,
-            paymentLines     = paymentLines,
-            vatRate          = vatRate,
-            onPrint          = onPrint,
-            receiptPrinted   = receiptPrinted,
-            isFetchingFiscal = isFetchingFiscal
+            transaction             = transaction,
+            paymentLines            = paymentLines,
+            vatRate                 = vatRate,
+            onPrint                 = onPrint,
+            receiptPrinted          = receiptPrinted,
+            receiptPrintedWithFiscal = receiptPrintedWithFiscal,
+            isFetchingFiscal        = isFetchingFiscal
         )
 
         if (isLoadingEntryTickets) {
@@ -1083,12 +1086,13 @@ fun TransactionSuccessScreen(
 
 @Composable
 fun ReceiptCard(
-    transaction      : TransactionResponse,
-    paymentLines     : List<PaymentLineEntry>,
-    vatRate          : VatResponse,
-    onPrint          : () -> Unit,
-    receiptPrinted   : Boolean = false,
-    isFetchingFiscal : Boolean = false
+    transaction             : TransactionResponse,
+    paymentLines            : List<PaymentLineEntry>,
+    vatRate                 : VatResponse,
+    onPrint                 : () -> Unit,
+    receiptPrinted          : Boolean = false,
+    receiptPrintedWithFiscal: Boolean = false,
+    isFetchingFiscal        : Boolean = false
 ) {
     // ── Derive display currency & exchange rate from payment lines ─────────────
     val currency = paymentLines.firstOrNull()?.currency ?: "USD"
@@ -1237,39 +1241,76 @@ fun ReceiptCard(
             Text(text = "Thank you for visiting Zimbabwe National Parks!", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
 
-            // Print button — disabled while fiscal data is still loading
-            if (!receiptPrinted) {
-                Button(
+            // ── Print button logic ─────────────────────────────────────────────
+            // Rule 1: Never printed yet → show "Print Receipt" (always enabled)
+            // Rule 2: Printed WITH fiscal data → done, show confirmation only
+            // Rule 3: Printed WITHOUT fiscal + fiscal now arrived → show "Reprint with fiscal data" (one-time)
+            // Rule 4: Printed WITHOUT fiscal + fiscal still loading → show confirmation + pending note
+            val fiscalNowAvailable = !isFetchingFiscal &&
+                    (transaction.receipt?.fiscalVerificationCode?.isNotBlank() == true ||
+                            transaction.receipt?.fiscalReceiptId != null)
+            val needsReprint = receiptPrinted && !receiptPrintedWithFiscal && fiscalNowAvailable
+
+            when {
+                // Never printed — always allow
+                !receiptPrinted -> Button(
                     onClick  = onPrint,
-                    enabled  = !isFetchingFiscal,
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape    = RoundedCornerShape(8.dp),
                     colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
                 ) {
-                    if (isFetchingFiscal) {
-                        CircularProgressIndicator(color = Color.White,
-                            modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Waiting for fiscal data...", fontWeight = FontWeight.Bold)
-                    } else {
-                        Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "Print Receipt", fontWeight = FontWeight.Bold)
-                    }
+                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Print Receipt", fontWeight = FontWeight.Bold)
                 }
-            } else {
-                // Successfully printed — show confirmation, no reprint
-                Card(
+
+                // Printed without fiscal, fiscal just arrived → offer reprint
+                needsReprint -> Button(
+                    onClick  = onPrint,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape    = RoundedCornerShape(8.dp),
+                    colors   = ButtonDefaults.buttonColors(containerColor = ZimGreenLight)
+                ) {
+                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Reprint with fiscal data", fontWeight = FontWeight.Bold)
+                }
+
+                // Printed without fiscal, still waiting → confirmation + note
+                receiptPrinted && !receiptPrintedWithFiscal -> Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape    = RoundedCornerShape(8.dp),
                     colors   = CardDefaults.cardColors(containerColor = ZimGreenSurface)
                 ) {
-                    Row(
-                        modifier            = Modifier.padding(12.dp).fillMaxWidth(),
-                        verticalAlignment   = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null,
+                    Column(modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center) {
+                            Icon(Icons.Default.CheckCircle, null,
+                                tint = ZimGreen, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Receipt printed", color = ZimGreen,
+                                fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (isFetchingFiscal) {
+                            Text("Fiscal data pending — reprint will appear when ready",
+                                color = ZimTextSecondary, fontSize = 11.sp,
+                                textAlign = TextAlign.Center)
+                        }
+                    }
+                }
+
+                // Printed with fiscal data — fully done
+                else -> Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape    = RoundedCornerShape(8.dp),
+                    colors   = CardDefaults.cardColors(containerColor = ZimGreenSurface)
+                ) {
+                    Row(modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center) {
+                        Icon(Icons.Default.CheckCircle, null,
                             tint = ZimGreen, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Receipt printed successfully", color = ZimGreen,

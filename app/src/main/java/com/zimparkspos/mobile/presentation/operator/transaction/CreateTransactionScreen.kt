@@ -1138,6 +1138,17 @@ fun ReceiptCard(
             ReceiptDetailRow("Date :",     transaction.txDate)
             ReceiptDetailRow("Time :",     transaction.txTime)
             ReceiptDetailRow("Customer :", transaction.customerName ?: "Walk-in")
+
+            // ── Vehicle details (shown only when vehicle was recorded) ─────────
+            transaction.vehicle?.let { v ->
+                if (v.plate.isNotBlank()) {
+                    ReceiptDetailRow("Plate :", v.plate)
+                    val makeModel = listOf(v.make, v.model).filter { it.isNotBlank() }.joinToString(" ")
+                    if (makeModel.isNotBlank()) ReceiptDetailRow("Make/Model :", makeModel)
+                    if (v.colour.isNotBlank()) ReceiptDetailRow("Colour :", v.colour)
+                }
+            }
+
             transaction.receipt?.fiscalDay?.takeIf { it.isNotBlank() }?.let { ReceiptDetailRow("Fiscal Day No", it) }
             transaction.virtualDeviceId?.takeIf { it.isNotBlank() }?.let { ReceiptDetailRow("Device ID", it) }
             transaction.receipt?.fiscalVerificationCode?.takeIf { it.isNotBlank() }?.let { ReceiptDetailRow("Code", it) }
@@ -1203,23 +1214,48 @@ fun ReceiptCard(
                 Text(text = "https://fdms.zimra.co.zw", fontSize = 11.sp, color = ZimGreenLight, textAlign = TextAlign.Center)
             }
 
+            // ── Fiscal loading indicator ───────────────────────────────────────
+            if (isFetchingFiscal) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(
+                        color = ZimGreenLight,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Fetching fiscal data...", fontSize = 11.sp, color = ZimTextSecondary)
+                }
+            }
+
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()
             Spacer(Modifier.height(8.dp))
             Text(text = "Thank you for visiting Zimbabwe National Parks!", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
 
-            // Print button — hidden after successful print (once-off)
+            // Print button — disabled while fiscal data is still loading
             if (!receiptPrinted) {
                 Button(
                     onClick  = onPrint,
+                    enabled  = !isFetchingFiscal,
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape    = RoundedCornerShape(8.dp),
                     colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
                 ) {
-                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "Print Receipt", fontWeight = FontWeight.Bold)
+                    if (isFetchingFiscal) {
+                        CircularProgressIndicator(color = Color.White,
+                            modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Waiting for fiscal data...", fontWeight = FontWeight.Bold)
+                    } else {
+                        Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = "Print Receipt", fontWeight = FontWeight.Bold)
+                    }
                 }
             } else {
                 // Successfully printed — show confirmation, no reprint

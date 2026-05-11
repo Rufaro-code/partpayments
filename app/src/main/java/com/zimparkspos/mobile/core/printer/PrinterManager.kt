@@ -188,6 +188,12 @@ class PrinterManager @Inject constructor(
         lines += L.Row("Date :",     d.date)
         lines += L.Row("Time :",     d.time)
         lines += L.Row("Customer :", d.customerName ?: "Walk-in")
+        if (d.vehiclePlate.isNotBlank()) {
+            lines += L.Row("Plate :", d.vehiclePlate)
+            val makeModel = listOf(d.vehicleMake, d.vehicleModel).filter { it.isNotBlank() }.joinToString(" ")
+            if (makeModel.isNotBlank()) lines += L.Row("Make/Model :", makeModel)
+            if (d.vehicleColour.isNotBlank()) lines += L.Row("Colour :", d.vehicleColour)
+        }
         lines += L.Divider
         d.items.forEach { lines += L.Item(it.description, it.qty, it.unitPrice, it.total) }
         lines += L.Divider
@@ -324,12 +330,17 @@ data class TransactionReceiptData(
     val subTotal: String, val vatRate: String, val vatAmount: String, val total: String,
     val payments: List<ReceiptPayment>, val shiftId: String = "",
     val qrContent: String = "",
-    val fiscalVerificationCode: String = "",   // "Code" printed on receipt
+    val fiscalVerificationCode: String = "",
     val fiscalDeviceId: String = "",
-    val fiscalDayNo: String = "",              // cumulative fiscal day integer
+    val fiscalDayNo: String = "",
     val fiscalOperationId: String = "",
     val zimraInvoiceNo: String = "", val changeAmount: String = "",
-    val isFiscalized: Boolean = false
+    val isFiscalized: Boolean = false,
+    // Vehicle details — blank when not recorded
+    val vehiclePlate : String = "",
+    val vehicleMake  : String = "",
+    val vehicleModel : String = "",
+    val vehicleColour: String = ""
 )
 data class ReceiptItem(val description: String, val qty: Int, val unitPrice: String, val total: String)
 data class ReceiptPayment(val type: String, val currency: String, val amount: String)

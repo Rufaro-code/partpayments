@@ -24,9 +24,10 @@ data class CashupDeclarationRow(
 )
 
 enum class CashupScreenState {
-    LOADING,  // fetching actuals from API
-    FORM,     // operator filling in declared amounts
-    SUCCESS   // submitted — brief success screen before auto-logout
+    LOADING,             // fetching actuals from API
+    FORM,                // operator filling in declared amounts
+    TRANSACTION_SUMMARY, // submitted — shows shift summary for review
+    NO_ACTIVE_SHIFT      // shift fully closed — sign-out prompt
 }
 
 data class CashupUiState(
@@ -76,10 +77,6 @@ class CashupViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Fetches actuals from GET /api/cashup/actuals/{shiftId}.
-     * Returns a map of "type|currency" → amount that becomes declaration rows.
-     */
     private suspend fun buildRows(shiftId: String): List<CashupDeclarationRow> =
         cashupRepository.getActuals(shiftId)
             .entries
@@ -98,16 +95,48 @@ class CashupViewModel @Inject constructor(
         val updated = _uiState.value.rows.toMutableList()
         if (index in updated.indices) {
             updated[index] = updated[index].copy(declared = value)
-            _uiState.value = _uiState.value.copy(rows = updated)
+            _uiState.value = _uiState.value.copy(rows = updated, errorMessage = null)
         }
     }
 
-    fun submitCashup() {
-        val state = _uiState.value
+    // ── Validation ────────────────────────────────────────────────────────────
 
+    private fun validate(): String? {
+        val rows = _uiState.value.rows
+
+        // Empty rows = no transactions this shift — still allowed to submit
+        if (rows.isEmpty()) return null
+
+        val blankRows = rows.filter { it.declared.isBlank() }
+        if (blankRows.isNotEmpty()) {
+            val labels = blankRows.joinToString { "${it.type} (${it.currency})" }
+            return "Please enter declared amounts for: $labels"
+        }
+
+        val invalidRows = rows.filter {
+            it.declared.replace(",", ".").toDoubleOrNull() == null
+        }
+        if (invalidRows.isNotEmpty()) {
+            val labels = invalidRows.joinToString { "${it.type} (${it.currency})" }
+            return "Invalid amount entered for: $labels"
+        }
+
+        return null
+    }
+
+    // ── Submit ────────────────────────────────────────────────────────────────
+
+    fun submitCashup() {
+        val validationError = validate()
+        if (validationError != null) {
+            _uiState.value = _uiState.value.copy(errorMessage = validationError)
+            return
+        }
+
+        val state = _uiState.value
         viewModelScope.launch {
             val username = sessionManager.getUsername() ?: run {
-                _uiState.value = _uiState.value.copy(errorMessage = "Session expired.")
+                _uiState.value = _uiState.value.copy(errorMessage = "Session expired. Please log in again.")
                 return@launch
             }
             _uiState.value = state.copy(isSubmitting = true, errorMessage = null)
@@ -125,7 +154,7 @@ class CashupViewModel @Inject constructor(
                 is ShiftResult.Success -> {
                     _uiState.value = _uiState.value.copy(
                         isSubmitting = false,
-                        screenState  = CashupScreenState.SUCCESS
+                        screenState  = CashupScreenState.TRANSACTION_SUMMARY
                     )
                 }
                 is ShiftResult.Error -> _uiState.value = _uiState.value.copy(
@@ -140,8 +169,15 @@ class CashupViewModel @Inject constructor(
         }
     }
 
-    /** Called by the SUCCESS screen's LaunchedEffect after the display delay. */
-    fun onSuccessTimeout() {
+    // ── Navigation between post-submit screens ────────────────────────────────
+
+    /** Operator taps "Continue" on the Transaction Summary → show No Active Shift. */
+    fun onContinueFromSummary() {
+        _uiState.value = _uiState.value.copy(screenState = CashupScreenState.NO_ACTIVE_SHIFT)
+    }
+
+    /** Operator taps "Sign Out" on the No Active Shift screen. */
+    fun onSignOut() {
         viewModelScope.launch {
             logoutUseCase()
             _uiState.value = _uiState.value.copy(navigateToLogin = true)

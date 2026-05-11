@@ -66,7 +66,7 @@ class TransactionHistoryViewModel @Inject constructor(
                                 scopeLabel = when (normalizedFilter) {
                                     "voids" -> "Voids"
                                     "credits" -> "Credit Notes"
-                                    else -> "Active Shift"
+                                    else -> ""
                                 },
                                 isLoading = false
                             )

@@ -82,7 +82,7 @@ fun TransactionHistoryScreen(
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = viewModel::onSearch,
-                label = { Text("Search by ref or customer...") },
+                label = { Text("Search by ref, customer...") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     if (uiState.searchQuery.isNotBlank()) {

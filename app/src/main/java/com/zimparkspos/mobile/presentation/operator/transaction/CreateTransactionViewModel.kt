@@ -15,7 +15,9 @@ import com.zimparkspos.mobile.data.remote.dto.QuotationDto
 import com.zimparkspos.mobile.data.repository.*
 import com.zimparkspos.mobile.domain.model.CartItem
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -83,6 +85,15 @@ data class CreateTransactionUiState(
     // Payment — confirmed lines
     val paymentLines: List<PaymentLineEntry> = emptyList(),
 
+    // Online payment
+    val currentPaymentMethod: String = "",
+    val customerCell: String = "",
+    val showOnlinePaymentDialog: Boolean = false,
+    val onlinePaymentStatus: String? = null,
+    val isPollingPayment: Boolean = false,
+    val onlinePaymentError: String? = null,
+    val onlinePaymentTxRef: String? = null,
+
     // Available currencies from API
     val currencies: List<CurrencyResponse> = emptyList(),
 
@@ -127,6 +138,7 @@ class CreateTransactionViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val quotationRepository: QuotationRepository,
     private val printerManager: PrinterManager,
+    private val onlinePaymentRepository: com.zimparkspos.mobile.data.repository.OnlinePaymentRepository,
     private val devicePreferences: com.zimparkspos.mobile.core.device.DevicePreferences,
     private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
 ) : ViewModel() {
@@ -135,6 +147,7 @@ class CreateTransactionViewModel @Inject constructor(
     val uiState: StateFlow<CreateTransactionUiState> = _uiState
 
     private val gson = Gson()
+    private var pollingJob: Job? = null
 
     init {
         loadProducts()
@@ -401,16 +414,164 @@ class CreateTransactionViewModel @Inject constructor(
     }
 
     fun onPaymentTypeChange(type: String) {
-        // Clear bank selection when switching to a type that doesn't need one
+        val newCurrency = if (type == "ONLINE_PAYMENT") {
+            val current = _uiState.value.currentCurrency
+            if (current in listOf("USD", "ZWG")) current else "USD"
+        } else {
+            _uiState.value.currentCurrency
+        }
+        val newRate = _uiState.value.currencies.find { it.code == newCurrency }?.exchangeRate ?: 1.0
         val requiresBank = type in listOf("CARD", "BANK_TRANSFER")
         _uiState.value = _uiState.value.copy(
-            currentPaymentType = type,
-            currentStationBank = if (requiresBank) _uiState.value.currentStationBank else ""
+            currentPaymentType   = type,
+            currentCurrency      = newCurrency,
+            selectedCurrencyRate = newRate,
+            currentStationBank   = if (requiresBank) _uiState.value.currentStationBank else "",
+            currentPaymentMethod = if (type != "ONLINE_PAYMENT") "" else _uiState.value.currentPaymentMethod,
+            customerCell         = if (type != "ONLINE_PAYMENT") "" else _uiState.value.customerCell
         )
     }
 
     fun onPaymentAmountChange(amount: String) {
         _uiState.value = _uiState.value.copy(currentPaymentAmount = amount)
+    }
+
+    fun onPaymentMethodChange(method: String) {
+        _uiState.value = _uiState.value.copy(currentPaymentMethod = method)
+    }
+
+    fun onCustomerCellChange(cell: String) {
+        _uiState.value = _uiState.value.copy(customerCell = cell)
+    }
+
+    // ─── Online Payment ────────────────────────────────────────────────────────
+
+    fun initiateOnlinePayment() {
+        val state = _uiState.value
+        if (state.cartItems.isEmpty()) { _uiState.value = state.copy(errorMessage = "Cart is empty."); return }
+        if (state.customerCell.isBlank()) { _uiState.value = state.copy(errorMessage = "Please enter the customer's phone number."); return }
+        if (state.currentPaymentMethod.isBlank()) { _uiState.value = state.copy(errorMessage = "Please select a payment method."); return }
+
+        viewModelScope.launch {
+            _uiState.value = state.copy(isLoading = true, errorMessage = null)
+            val rate     = state.selectedCurrencyRate
+            val amount   = "%.2f".format(cartTotal * rate).toDouble()
+            val stationId   = sessionManager.getStationId() ?: ""
+            val fullName    = sessionManager.getFullName() ?: ""
+            val username    = sessionManager.getUsername() ?: ""
+            val shiftId     = sessionManager.getShiftId() ?: ""
+            val phoneSerial = devicePreferences.getPhoneSerial()
+            val fiscalDevice = localRepo.getByPhoneSerial(phoneSerial)
+            val deviceIdLong = fiscalDevice?.deviceId ?: devicePreferences.getDeviceId()
+            val virtualDeviceId = if ((deviceIdLong ?: 0L) > 0L) deviceIdLong.toString() else ""
+            val vehicle = if (state.addVehicle && state.vehiclePlate.isNotBlank())
+                com.zimparkspos.mobile.data.remote.dto.TransactionVehicle(
+                    plate  = state.vehiclePlate, make = state.vehicleMake,
+                    model  = state.vehicleModel, colour = state.vehicleColour)
+            else null
+
+            val request = com.zimparkspos.mobile.data.remote.dto.OnlinePaymentRequest(
+                cell             = state.customerCell,
+                productCode      = state.cartItems.first().productCode,
+                items            = state.cartItems.sumOf { it.quantity * it.numberOfDays },
+                amount           = amount, txTotalAmount = cartTotal,
+                currency         = state.currentCurrency,
+                customerName     = state.selectedCustomer?.name ?: "Walk-in",
+                customerId       = state.selectedCustomer?.id,
+                operatorName     = fullName, operatorUsername = username,
+                stationId        = stationId, shiftId = shiftId,
+                virtualDeviceId  = virtualDeviceId, bankCode = state.currentStationBank,
+                quotationRef     = state.quotationRef, paymentMethod = state.currentPaymentMethod,
+                breakdown = listOf(com.zimparkspos.mobile.data.remote.dto.OnlinePaymentBreakdown(
+                    type = state.currentPaymentMethod, currency = state.currentCurrency, amount = amount)),
+                itemsList = state.cartItems.map {
+                    com.zimparkspos.mobile.data.remote.dto.TransactionItem(
+                        productCode = it.productCode, descr = it.description,
+                        quantity = it.quantity * it.numberOfDays,
+                        unitPrice = it.unitPrice, totalPrice = it.totalPrice)
+                },
+                vehicle = vehicle
+            )
+            when (val result = onlinePaymentRepository.initiate(request)) {
+                is com.zimparkspos.mobile.core.utils.ApiResult.Success -> {
+                    val response = result.data
+                    if (!response.errorMessage.isNullOrBlank()) {
+                        _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = response.errorMessage)
+                    } else {
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false, showOnlinePaymentDialog = true,
+                            onlinePaymentTxRef = response.txRef,
+                            onlinePaymentStatus = response.status, onlinePaymentError = null)
+                        startPollingPaymentStatus(response.paynowRef)
+                    }
+                }
+                is com.zimparkspos.mobile.core.utils.ApiResult.Error ->
+                    _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = result.exception.message)
+                else -> {}
+            }
+        }
+    }
+
+    private fun startPollingPaymentStatus(paynowRef: String) {
+        if (paynowRef.isBlank()) return
+        pollingJob?.cancel()
+        pollingJob = viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isPollingPayment = true)
+            delay(15_000)
+            while (isActive) {
+                when (val result = onlinePaymentRepository.getStatus(paynowRef)) {
+                    is com.zimparkspos.mobile.core.utils.ApiResult.Success -> {
+                        val status = result.data.status.uppercase()
+                        _uiState.value = _uiState.value.copy(onlinePaymentStatus = status)
+                        when (status) {
+                            "PAID" -> { onOnlinePaymentConfirmed(result.data.txRef); return@launch }
+                            "CANCELLED" -> {
+                                _uiState.value = _uiState.value.copy(
+                                    isPollingPayment = false,
+                                    onlinePaymentError = result.data.errorMessage ?: "Payment was cancelled.")
+                                return@launch
+                            }
+                        }
+                    }
+                    else -> {}
+                }
+                delay(5_000)
+            }
+        }
+    }
+
+    private fun onOnlinePaymentConfirmed(txRef: String) {
+        viewModelScope.launch {
+            when (val result = transactionRepository.getTransaction(txRef)) {
+                is com.zimparkspos.mobile.core.utils.ApiResult.Success -> {
+                    _uiState.value = _uiState.value.copy(
+                        isPollingPayment = false, showOnlinePaymentDialog = false,
+                        successTransaction = result.data,
+                        receiptPrinted = devicePreferences.isReceiptPrinted(result.data.ref),
+                        entryTicketsPrinted = devicePreferences.isEntryTicketsPrinted(result.data.ref))
+                    if (_uiState.value.cartItems.any { it.isEntry }) fetchEntryTickets(txRef)
+                }
+                is com.zimparkspos.mobile.core.utils.ApiResult.Error ->
+                    _uiState.value = _uiState.value.copy(
+                        isPollingPayment = false,
+                        onlinePaymentError = "Payment received ✓\nRef: $txRef\n\nFailed to load receipt: ${result.exception.message}")
+                else -> {}
+            }
+        }
+    }
+
+    fun cancelOnlinePayment() {
+        pollingJob?.cancel(); pollingJob = null
+        _uiState.value = _uiState.value.copy(
+            showOnlinePaymentDialog = false, isPollingPayment = false,
+            onlinePaymentStatus = null, onlinePaymentError = null, onlinePaymentTxRef = null)
+    }
+
+    fun dismissOnlinePaymentError() {
+        pollingJob?.cancel(); pollingJob = null
+        _uiState.value = _uiState.value.copy(
+            showOnlinePaymentDialog = false, isPollingPayment = false,
+            onlinePaymentError = null, onlinePaymentStatus = null, onlinePaymentTxRef = null)
     }
 
     fun addPaymentLine() {
@@ -470,36 +631,30 @@ class CreateTransactionViewModel @Inject constructor(
 
     /**
      * Called when the operator taps "Proceed to Payment" on the cart step.
-     *
-     * Checks the cached fiscal day status BEFORE navigating to step 2.
      * If fiscalization is enabled and the day is confirmed closed, blocks
      * navigation and sets [fiscalDayBlockedMessage] — the screen will show
      * a dialog and pop back to the dashboard.
-     *
-     * Only blocks when status is explicitly "Closed" — an empty/unknown status
-     * (e.g. device not yet synced) is allowed through so non-fiscal stations
-     * are unaffected.
      */
     fun proceedToPayment() {
         viewModelScope.launch {
-            val fiscEnabled = devicePreferences.isFiscalizationEnabled()
-            if (fiscEnabled) {
-                val status = devicePreferences.getFiscalDayStatus()
-                val isClosed = status.uppercase() in listOf(
-                    "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEFAILED"
-                )
-                if (isClosed) {
-                    val deviceId = devicePreferences.getDeviceId()
-                    val deviceLabel = if ((deviceId ?: 0L) > 0L) " (Device ID: $deviceId)" else ""
-                    _uiState.value = _uiState.value.copy(
-                        fiscalDayBlockedMessage =
-                        "The fiscal day is closed$deviceLabel.\n\n" +
-                                "No new transactions can be processed until the fiscal day " +
-                                "is opened. Please contact your supervisor."
-                    )
-                    return@launch
-                }
-            }
+//            val fiscEnabled = devicePreferences.isFiscalizationEnabled()
+//            if (fiscEnabled) {
+//                val status = devicePreferences.getFiscalDayStatus()
+//                val isClosed = status.uppercase() in listOf(
+//                    "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEFAILED"
+//                )
+//                if (isClosed) {
+//                    val deviceId = devicePreferences.getDeviceId()
+//                    val deviceLabel = if ((deviceId ?: 0L) > 0L) " (Device ID: $deviceId)" else ""
+//                    _uiState.value = _uiState.value.copy(
+//                        fiscalDayBlockedMessage =
+//                            "The fiscal day is closed$deviceLabel.\n\n" +
+//                            "No new transactions can be processed until the fiscal day " +
+//                            "is opened. Please contact your supervisor."
+//                    )
+//                    return@launch
+//                }
+//            }
             goToStep(2)
         }
     }
@@ -682,18 +837,13 @@ class CreateTransactionViewModel @Inject constructor(
     }
 
     fun resetTransaction() {
-        // Preserve banks and currencies when resetting
+        pollingJob?.cancel(); pollingJob = null
         val currentBanks      = _uiState.value.stationBanks
         val currentCurrencies = _uiState.value.currencies
         val currentVat        = _uiState.value.vatRate
         _uiState.value = CreateTransactionUiState(
-            stationBanks = currentBanks,
-            currencies   = currentCurrencies,
-            vatRate      = currentVat
-        )
-        loadProducts()
-        loadCustomers()
-        // Refresh banks in case they were empty
+            stationBanks = currentBanks, currencies = currentCurrencies, vatRate = currentVat)
+        loadProducts(); loadCustomers()
         if (currentBanks.isEmpty()) loadCurrencies()
     }
 

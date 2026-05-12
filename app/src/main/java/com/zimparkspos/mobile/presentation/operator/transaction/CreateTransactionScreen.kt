@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -23,9 +24,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
@@ -39,9 +42,12 @@ import com.zimparkspos.mobile.domain.model.CartItem
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimGreenSurface
+import com.zimparkspos.mobile.ui.theme.ZimOrange
+import com.zimparkspos.mobile.ui.theme.ZimOrangeLight
 import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimTextSecondary
 import com.zimparkspos.mobile.ui.theme.ZimYellow
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +71,25 @@ fun CreateTransactionScreen(
             onDaysChange = viewModel::onPendingDaysChange,
             onConfirm = viewModel::confirmAddToCart,
             onDismiss = viewModel::dismissDurationSheet
+        )
+    }
+
+    if (uiState.showOnlinePaymentDialog) {
+        OnlinePaymentDialog(
+            paymentMethod  = uiState.currentPaymentMethod,
+            cell           = uiState.customerCell,
+            amount         = String.format(
+                "%.2f",
+                viewModel.cartTotal * (if (uiState.currentCurrency == "USD") 1.0 else uiState.selectedCurrencyRate)
+            ),
+            currency       = uiState.currentCurrency,
+            status         = uiState.onlinePaymentStatus,
+            isPolling      = uiState.isPollingPayment,
+            error          = uiState.onlinePaymentError,
+            txRef          = uiState.onlinePaymentTxRef,
+            onCancel       = { viewModel.cancelOnlinePayment() },
+            onDismissError = { viewModel.dismissOnlinePaymentError() },
+            onExpired      = { viewModel.cancelOnlinePayment() }
         )
     }
 
@@ -158,6 +183,124 @@ fun CreateTransactionScreen(
                 0 -> ProductSelectionStep(uiState, viewModel)
                 1 -> CartStep(uiState, viewModel)
                 2 -> PaymentStep(uiState, viewModel)
+            }
+        }
+    }
+}
+
+private const val PAYMENT_TIMEOUT_SECONDS = 180 // 3 minutes
+
+// ─── Online Payment Dialog ────────────────────────────────────────────────────
+
+@Composable
+fun OnlinePaymentDialog(
+    paymentMethod: String,
+    cell: String,
+    amount: String,
+    currency: String,
+    status: String?,
+    isPolling: Boolean,
+    error: String?,
+    txRef: String?,
+    onCancel: () -> Unit,
+    onDismissError: () -> Unit,
+    onExpired: () -> Unit
+) {
+    var secondsLeft by remember { mutableStateOf(PAYMENT_TIMEOUT_SECONDS) }
+    var isExpired   by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        while (secondsLeft > 0 && !isExpired) {
+            delay(1_000)
+            secondsLeft--
+        }
+        if (!isExpired) { isExpired = true; onExpired() }
+    }
+
+    val timerLabel = "%d:%02d".format(secondsLeft / 60, secondsLeft % 60)
+    val timerColor = when {
+        secondsLeft > 60 -> ZimGreen
+        secondsLeft > 30 -> ZimOrangeLight
+        else             -> ZimRed
+    }
+
+    Dialog(onDismissRequest = { /* intentionally non-dismissable */ }) {
+        Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().padding(8.dp),
+            elevation = CardDefaults.cardElevation(8.dp)) {
+            Column(modifier = Modifier.padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+
+                if (isExpired) {
+                    Icon(Icons.Default.TimerOff, null, tint = ZimRed, modifier = Modifier.size(56.dp))
+                    Text("Payment Request Expired", fontWeight = FontWeight.Bold,
+                        color = ZimRed, fontSize = 18.sp, textAlign = TextAlign.Center)
+                    Text("The USSD prompt was not confirmed within 3 minutes.\nPlease try again.",
+                        fontSize = 13.sp, color = Color.Gray, textAlign = TextAlign.Center, lineHeight = 18.sp)
+                    if (!txRef.isNullOrBlank()) {
+                        Card(shape = RoundedCornerShape(6.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5))) {
+                            Text("Ref: $txRef", fontSize = 11.sp, color = Color.Gray,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                        }
+                    }
+                    Button(onClick = onDismissError, modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)) {
+                        Text("Dismiss", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    }
+                } else if (error != null) {
+                    Icon(Icons.Default.ErrorOutline, null, tint = ZimRed, modifier = Modifier.size(52.dp))
+                    Text("Payment Failed", fontWeight = FontWeight.Bold, color = ZimRed,
+                        fontSize = 18.sp, textAlign = TextAlign.Center)
+                    Text(error, fontSize = 13.sp, color = Color.Gray, textAlign = TextAlign.Center, lineHeight = 18.sp)
+                    Button(onClick = onDismissError, modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)) {
+                        Text("Close", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    }
+                } else {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(72.dp)) {
+                        CircularProgressIndicator(color = ZimGreen)
+                    }
+                    Text("Processing Payment...", fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp, color = ZimGreen)
+                    Card(shape = RoundedCornerShape(10.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5))) {
+                        Column(modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("USSD prompt sent to $cell.", fontSize = 13.sp,
+                                color = Color.Gray, textAlign = TextAlign.Center)
+                            Text("Waiting for customer confirmation.", fontSize = 13.sp,
+                                color = Color.Gray, textAlign = TextAlign.Center)
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                            Text("$currency $amount", fontWeight = FontWeight.Bold,
+                                fontSize = 22.sp, color = ZimGreen)
+                        }
+                    }
+                    Card(shape = RoundedCornerShape(10.dp),
+                        colors = CardDefaults.cardColors(containerColor = timerColor.copy(alpha = 0.08f)),
+                        border = BorderStroke(1.dp, timerColor.copy(alpha = 0.35f))) {
+                        Row(modifier = Modifier.fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Row(verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Default.Timer, null, tint = timerColor, modifier = Modifier.size(16.dp))
+                                Text("Expires in", fontSize = 12.sp, color = timerColor)
+                            }
+                            Text(timerLabel, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = timerColor)
+                        }
+                    }
+                    Button(onClick = onCancel, modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ZimRed)) {
+                        Text("Cancel", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                }
             }
         }
     }
@@ -689,10 +832,17 @@ fun CartItemRow(item: CartItem, locked: Boolean = false, onRemove: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PaymentStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionViewModel) {
-    var showBanksDropdown by remember { mutableStateOf(false) }
-    val paymentTypes = listOf("CASH", "CARD", "MOBILE", "BANK_TRANSFER", "COUPON", "OTHER")
-    var showCurrencyDropdown by remember { mutableStateOf(false) }
+    val paymentTypes = listOf("CASH", "CARD", "MOBILE_WALLET", "COUPON", "BANK_TRANSFER", "ONLINE_PAYMENT", "OTHER")
+    val onlinePaymentMethods = listOf("EcoCash", "OneMoney", "TeleCash", "Paynow")
+    val onlineCurrencies = uiState.currencies.filter { it.code in listOf("USD", "ZWG") }
+
+    val isOnlinePayment = uiState.currentPaymentType == "ONLINE_PAYMENT"
+
     var showPaymentTypeDropdown by remember { mutableStateOf(false) }
+    var showBanksDropdown by remember { mutableStateOf(false) }
+    var showCurrencyDropdown by remember { mutableStateOf(false) }
+    var showPaymentMethodDropdown by remember { mutableStateOf(false) }
+
     val selectedBank = uiState.stationBanks.find { it.code == uiState.currentStationBank }
 
     val displayCurrencies = uiState.currencies
@@ -856,39 +1006,157 @@ fun PaymentStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionV
                         }
                     }
 
-                    // ── Payment Type + Currency ────────────────────────────────
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ExposedDropdownMenuBox(
+                    // ── Payment Type ───────────────────────────────────────────
+                    ExposedDropdownMenuBox(
+                        expanded = showPaymentTypeDropdown,
+                        onExpandedChange = { showPaymentTypeDropdown = it }
+                    ) {
+                        OutlinedTextField(
+                            value = uiState.currentPaymentType.replace("_", " "),
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Payment Type") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showPaymentTypeDropdown) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        ExposedDropdownMenu(
                             expanded = showPaymentTypeDropdown,
-                            onExpandedChange = { showPaymentTypeDropdown = it },
-                            modifier = Modifier.weight(1f)
+                            onDismissRequest = { showPaymentTypeDropdown = false }
+                        ) {
+                            paymentTypes.forEach { type ->
+                                DropdownMenuItem(
+                                    text = { Text(type.replace("_", " ")) },
+                                    onClick = { viewModel.onPaymentTypeChange(type); showPaymentTypeDropdown = false }
+                                )
+                            }
+                        }
+                    }
+
+                    // ════════════════════════════════════════════════════════════
+                    // ONLINE PAYMENT fields
+                    // ════════════════════════════════════════════════════════════
+                    if (isOnlinePayment) {
+
+                        // Currency (USD / ZWG only)
+                        ExposedDropdownMenuBox(
+                            expanded = showCurrencyDropdown,
+                            onExpandedChange = { showCurrencyDropdown = it }
                         ) {
                             OutlinedTextField(
-                                value = uiState.currentPaymentType.replace("_", " "),
+                                value = uiState.currentCurrency,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Payment Type") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showPaymentTypeDropdown) },
+                                label = { Text("Currency") },
+                                leadingIcon = { Icon(Icons.Default.AttachMoney, null) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showCurrencyDropdown) },
                                 modifier = Modifier.fillMaxWidth().menuAnchor(),
                                 shape = RoundedCornerShape(8.dp)
                             )
-                            ExposedDropdownMenu(
-                                expanded = showPaymentTypeDropdown,
-                                onDismissRequest = { showPaymentTypeDropdown = false }
-                            ) {
-                                paymentTypes.forEach { type ->
+                            ExposedDropdownMenu(expanded = showCurrencyDropdown,
+                                onDismissRequest = { showCurrencyDropdown = false }) {
+                                onlineCurrencies.forEach { currency ->
                                     DropdownMenuItem(
-                                        text = { Text(type.replace("_", " ")) },
-                                        onClick = { viewModel.onPaymentTypeChange(type); showPaymentTypeDropdown = false }
+                                        text = { Text(currency.code, fontWeight = FontWeight.SemiBold) },
+                                        onClick = { viewModel.onCurrencyChange(currency.code); showCurrencyDropdown = false }
                                     )
                                 }
                             }
                         }
 
+                        // Payment Method (EcoCash, OneMoney, etc.)
+                        ExposedDropdownMenuBox(
+                            expanded = showPaymentMethodDropdown,
+                            onExpandedChange = { showPaymentMethodDropdown = it }
+                        ) {
+                            OutlinedTextField(
+                                value = uiState.currentPaymentMethod,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Payment Method") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showPaymentMethodDropdown) },
+                                modifier = Modifier.fillMaxWidth().menuAnchor(),
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            ExposedDropdownMenu(expanded = showPaymentMethodDropdown,
+                                onDismissRequest = { showPaymentMethodDropdown = false }) {
+                                onlinePaymentMethods.forEach { method ->
+                                    DropdownMenuItem(
+                                        text = { Text(method, fontWeight = FontWeight.SemiBold) },
+                                        onClick = { viewModel.onPaymentMethodChange(method); showPaymentMethodDropdown = false }
+                                    )
+                                }
+                            }
+                        }
+
+                        // Customer phone number
+                        OutlinedTextField(
+                            value = uiState.customerCell,
+                            onValueChange = viewModel::onCustomerCellChange,
+                            label = { Text("Customer Phone Number") },
+                            leadingIcon = { Icon(Icons.Default.Phone, null) },
+                            placeholder = { Text("e.g. 0771234567") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+
+                        // Charge amount (read-only)
+                        Card(
+                            shape  = RoundedCornerShape(8.dp),
+                            colors = CardDefaults.cardColors(containerColor = ZimGreen.copy(alpha = 0.05f)),
+                            border = BorderStroke(1.dp, ZimGreen.copy(alpha = 0.2f))
+                        ) {
+                            Row(modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text("Charge Amount", fontWeight = FontWeight.SemiBold,
+                                    color = ZimGreen, fontSize = 14.sp)
+                                Text(
+                                    "${uiState.currentCurrency} ${String.format("%.2f", totalDueDisplay)}",
+                                    fontWeight = FontWeight.Bold, color = ZimGreen, fontSize = 16.sp
+                                )
+                            }
+                        }
+
+                        // Send USSD Prompt button
+                        Button(
+                            onClick = { viewModel.initiateOnlinePayment() },
+                            modifier = Modifier.fillMaxWidth().height(54.dp),
+                            enabled = !uiState.isLoading &&
+                                    uiState.currentPaymentMethod.isNotBlank() &&
+                                    uiState.customerCell.isNotBlank() &&
+                                    uiState.currentStationBank.isNotBlank(),
+                            shape  = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+                        ) {
+                            if (uiState.isLoading) {
+                                CircularProgressIndicator(color = Color.White,
+                                    modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Default.PhoneAndroid, null, modifier = Modifier.size(22.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Text("Send USSD Prompt", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            }
+                        }
+
+                        Text(
+                            "The customer will receive a ${uiState.currentPaymentMethod.ifBlank { "payment" }} prompt " +
+                                    "on ${uiState.customerCell.ifBlank { "their phone" }}.",
+                            fontSize = 12.sp, color = Color.Gray,
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+                        )
+
+                    } else {
+                        // ════════════════════════════════════════════════════════
+                        // REGULAR PAYMENT fields
+                        // ════════════════════════════════════════════════════════
+
+                        // Currency
                         ExposedDropdownMenuBox(
                             expanded = showCurrencyDropdown && !hasPaid,
-                            onExpandedChange = { if (!hasPaid) showCurrencyDropdown = it },
-                            modifier = Modifier.weight(1f)
+                            onExpandedChange = { if (!hasPaid) showCurrencyDropdown = it }
                         ) {
                             OutlinedTextField(
                                 value = uiState.currentCurrency,
@@ -906,53 +1174,45 @@ fun PaymentStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionV
                                 shape = RoundedCornerShape(8.dp)
                             )
                             if (!hasPaid) {
-                                ExposedDropdownMenu(
-                                    expanded = showCurrencyDropdown,
-                                    onDismissRequest = { showCurrencyDropdown = false }
-                                ) {
+                                ExposedDropdownMenu(expanded = showCurrencyDropdown,
+                                    onDismissRequest = { showCurrencyDropdown = false }) {
                                     displayCurrencies.forEach { currency ->
                                         DropdownMenuItem(
-                                            text = {
-                                                Column {
-                                                    Text(currency.code, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                                }
-                                            },
+                                            text = { Text(currency.code, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) },
                                             onClick = { viewModel.onCurrencyChange(currency.code); showCurrencyDropdown = false }
                                         )
                                     }
                                 }
                             }
                         }
-                    }
 
-                    // ── Amount ─────────────────────────────────────────────────
-                    OutlinedTextField(
-                        value = uiState.currentPaymentAmount,
-                        onValueChange = viewModel::onPaymentAmountChange,
-                        label = { Text("Amount (${uiState.currentCurrency})") },
-                        leadingIcon = { Icon(Icons.Default.AttachMoney, contentDescription = null) },
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(8.dp)
-                    )
+                        // Amount
+                        OutlinedTextField(
+                            value = uiState.currentPaymentAmount,
+                            onValueChange = viewModel::onPaymentAmountChange,
+                            label = { Text("Amount (${uiState.currentCurrency})") },
+                            leadingIcon = { Icon(Icons.Default.AttachMoney, contentDescription = null) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            shape = RoundedCornerShape(8.dp)
+                        )
 
-                    Button(
-                        onClick = viewModel::addPaymentLine,
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
-                        enabled = enteredAmount > 0 && uiState.currentStationBank.isNotBlank(),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ZimGreenLight)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Add Payment", fontWeight = FontWeight.Bold)
+                        Button(
+                            onClick = viewModel::addPaymentLine,
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            enabled = enteredAmount > 0 && uiState.currentStationBank.isNotBlank(),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ZimGreenLight)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Add Payment", fontWeight = FontWeight.Bold)
+                        }
                     }
-                }
-            }
-        }
+                }       // closes Column inside Card
+            }           // closes Card
+        }               // closes if (!viewModel.isFullyPaid)
 
         // ── Error ──────────────────────────────────────────────────────────────
         uiState.errorMessage?.let { error ->
@@ -966,19 +1226,21 @@ fun PaymentStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionV
 
         Spacer(Modifier.height(4.dp))
 
-        Button(
-            onClick = viewModel::submitTransaction,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            enabled = !uiState.isLoading && viewModel.isFullyPaid,
-            shape = RoundedCornerShape(8.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
-        ) {
-            if (uiState.isLoading) {
-                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-            } else {
-                Icon(Icons.Default.Payment, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Complete & Print Receipt", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        if (!isOnlinePayment) {
+            Button(
+                onClick = viewModel::submitTransaction,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                enabled = !uiState.isLoading && viewModel.isFullyPaid,
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+            ) {
+                if (uiState.isLoading) {
+                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Default.Payment, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Complete & Print Receipt", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
             }
         }
 

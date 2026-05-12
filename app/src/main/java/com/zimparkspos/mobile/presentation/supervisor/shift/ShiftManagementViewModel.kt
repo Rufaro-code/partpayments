@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.zimparkspos.mobile.data.remote.api.UserApiService
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 /**
  * One row per operator at this station.
  * isActive = they currently have an open shift.
@@ -46,9 +48,11 @@ class ShiftManagementViewModel @Inject constructor(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ShiftManagementUiState())
     val uiState: StateFlow<ShiftManagementUiState> = _uiState
+    private var pollingJob: Job? = null
 
     init {
         loadActiveShifts()
+        startPolling()
     }
 
     private suspend fun loadUserPermissions() {
@@ -180,6 +184,24 @@ class ShiftManagementViewModel @Inject constructor(
                 else -> _uiState.value = _uiState.value.copy(openingUsername = null)
             }
         }
+    }
+
+    private fun startPolling() {
+        pollingJob = viewModelScope.launch {
+            while (true) {
+                delay(15_000L)
+                loadUserPermissions()
+            }
+        }
+    }
+
+    fun stopPolling() {
+        pollingJob?.cancel()
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        stopPolling()
     }
 
     fun clearMessages() {

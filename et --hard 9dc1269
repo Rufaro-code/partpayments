@@ -1,0 +1,10 @@
+[33mc1b2547[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mfeature/permissions[m[33m, [m[1;31morigin/feature/permissions[m[33m)[m feat: permissions auto refresh every 15 seconds via polling for user dashboard and shift management on supervisor dashboard
+[33m9dc1269[m feat: permissions system - all permissions refreshing on view model
+[33mc8a8323[m feat: permissions system - close shift, blind cashup using view models
+[33m3a47313[m[33m ([m[1;32mdev[m[33m)[m fix: accounts & transactions ui
+[33maa84d39[m test
+[33m0eb3e7d[m Merge remote-tracking branch 'origin/SandboxRS' into dev
+[33m361d5da[m receipt print
+[33m796ca8f[m Merge remote-tracking branch 'origin/SandboxRS' into dev
+[33m4ae8692[m fix - Cashup
+[33me26a97f[m cashup review

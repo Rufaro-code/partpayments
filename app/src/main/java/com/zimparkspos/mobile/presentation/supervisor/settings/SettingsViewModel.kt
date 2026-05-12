@@ -9,6 +9,8 @@ import com.zimparkspos.mobile.data.remote.dto.StationBank
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.zimparkspos.mobile.data.remote.api.UserApiService
@@ -32,9 +34,11 @@ class SettingsViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(StationSettingsUiState())
     val uiState: StateFlow<StationSettingsUiState> = _uiState
+    private var pollingJob: Job? = null
 
     init {
         load()
+        startPolling()
     }
 
     private suspend fun loadUserPermissions() {
@@ -53,6 +57,22 @@ class SettingsViewModel @Inject constructor(
                 userPermissions = sessionManager.getPermissions()
             )
         }
+    }
+
+    private fun startPolling() {
+        pollingJob = viewModelScope.launch {
+            while (true) {
+                delay(15_000L)
+                loadUserPermissions()
+            }
+        }
+    }
+
+    fun stopPolling() { pollingJob?.cancel() }
+
+    override fun onCleared() {
+        super.onCleared()
+        stopPolling()
     }
 
     fun refresh() { load() }

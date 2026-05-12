@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 data class ManageProductsUiState(
     val allProducts: List<ProductResponse> = emptyList(),
     val filteredProducts: List<ProductResponse> = emptyList(),
@@ -30,10 +31,12 @@ class ManageProductsViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(ManageProductsUiState())
     val uiState: StateFlow<ManageProductsUiState> = _uiState
+    private var pollingJob: Job? = null
 
     init {
         loadProducts()
         loadUserPermissions()
+        startPolling()
     }
 
     private fun loadUserPermissions() {
@@ -80,6 +83,21 @@ class ManageProductsViewModel @Inject constructor(
             }
         }
     }
+    private fun startPolling() {
+        pollingJob = viewModelScope.launch {
+            while (true) {
+                delay(15_000L)
+                loadUserPermissions()
+            }
+        }
+    }
+    fun stopPolling() { pollingJob?.cancel() }
+
+    override fun onCleared() {
+        super.onCleared()
+        startPolling()
+    }
+
 
     fun onSearch(query: String) {
         _uiState.value = _uiState.value.copy(searchQuery = query)

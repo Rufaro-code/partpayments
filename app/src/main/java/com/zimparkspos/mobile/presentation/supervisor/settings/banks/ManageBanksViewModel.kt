@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 data class ManageBanksUiState(
     val stationId: String = "",
@@ -33,10 +35,12 @@ class ManageBanksViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(ManageBanksUiState())
     val uiState: StateFlow<ManageBanksUiState> = _uiState
+    private var pollingJob: Job? = null
 
     init {
         loadBanks()
         loadUserPermissions()
+        startPolling()
     }
 
     private fun loadUserPermissions() {
@@ -156,6 +160,22 @@ class ManageBanksViewModel @Inject constructor(
             },
             loadingBankCode = null
         )
+    }
+
+    private fun startPolling() {
+        pollingJob = viewModelScope.launch {
+            while (true) {
+                delay(15_000L)
+                loadUserPermissions()
+            }
+        }
+    }
+
+    fun stopPolling() { pollingJob?.cancel() }
+
+    override fun onCleared() {
+        super.onCleared()
+        stopPolling()
     }
 
     // Derives available banks (all minus linked)

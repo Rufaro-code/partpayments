@@ -125,6 +125,49 @@ fun FiscalDetailsScreen(
                         }
                     }
 
+                    // ── Fiscal day status ─────────────────────────────────
+                    if (uiState.fiscalDayStatus.isNotBlank()) {
+                        val isOpen = uiState.isFiscalOpen
+                        Card(
+                            modifier  = Modifier.fillMaxWidth(),
+                            shape     = RoundedCornerShape(10.dp),
+                            colors    = CardDefaults.cardColors(
+                                containerColor = if (isOpen)
+                                    ZimGreenSurface else ZimRed.copy(alpha = 0.08f)
+                            ),
+                            elevation = CardDefaults.cardElevation(2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .background(
+                                            if (isOpen) ZimGreen else ZimRed,
+                                            RoundedCornerShape(6.dp)
+                                        )
+                                )
+                                Column {
+                                    Text(
+                                        "Fiscal Day: ${uiState.fiscalStatusDisplay}",
+                                        fontWeight = FontWeight.Bold,
+                                        color      = if (isOpen) ZimGreen else ZimRed,
+                                        fontSize   = 15.sp
+                                    )
+                                    Text(
+                                        if (isOpen) "Transactions can be fiscalized."
+                                        else "Transactions cannot be fiscalized. Open the fiscal day on FDMS.",
+                                        color    = if (isOpen) ZimGreenLight else ZimRed.copy(alpha = 0.8f),
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     uiState.error?.let {
                         Text(it, color = ZimRed, fontSize = 13.sp)
                     }
@@ -169,7 +212,7 @@ fun FiscalDetailsScreen(
                         }
                     }
 
-                    // ── Fiscal Day — hidden for now ───────────────────────
+                    // ── Fiscal Day —───────────────────────
                     // FiscalSection("FISCAL DAY") {
                     //     FiscalRow("Status", uiState.fiscalStatusDisplay,
                     //         valueColor = if (uiState.isFiscalOpen) ZimGreen else ZimRed,

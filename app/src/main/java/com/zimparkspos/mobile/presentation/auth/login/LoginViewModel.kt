@@ -3,6 +3,7 @@ package com.zimparkspos.mobile.presentation.auth.login
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.device.DevicePreferences
+import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
 import com.zimparkspos.mobile.data.repository.CashupRepository
 import com.zimparkspos.mobile.data.repository.ShiftRepository
@@ -23,7 +24,8 @@ data class LoginUiState(
     val isLoading: Boolean    = false,
     val errorMessage: String? = null,
     val navigateTo: String?   = null,
-    val shiftClosed: Boolean  = false
+    val shiftClosed: Boolean  = false,
+    val operatorName: String  = ""    // full name shown on the "no active shift" screen
 )
 
 @HiltViewModel
@@ -32,7 +34,8 @@ class LoginViewModel @Inject constructor(
     private val devicePreferences: DevicePreferences,
     private val localRepo: FiscalDeviceLocalRepository,
     private val shiftRepository: ShiftRepository,
-    private val cashupRepository: CashupRepository
+    private val cashupRepository: CashupRepository,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -56,7 +59,6 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, errorMessage = null)
 
-            // Always returns a String — auto-generates UUID on first launch if none saved
             val phoneSerial = devicePreferences.getPhoneSerial()
 
             when (val result = repository.login(
@@ -68,30 +70,51 @@ class LoginViewModel @Inject constructor(
             )) {
                 is AuthResult.Success -> {
                     val role = result.role
-                    // Block operator login if shift is closed (cashup submitted)
+
                     if (role.uppercase() == "OPERATOR") {
-                        val username = state.username.trim()
+                        val username    = state.username.trim()
                         val shiftResult = shiftRepository.getShift(username)
                         val shiftClosed = when (shiftResult) {
                             is ShiftResult.Success -> shiftResult.shift.status == "Closed"
-                            is ShiftResult.Error   -> false  // no shift found — let them in
-                            else -> false
+                            is ShiftResult.Error   -> false
+                            else                   -> false
                         }
                         android.util.Log.d("LoginVM", "shiftClosed=$shiftClosed shiftResult=$shiftResult")
-                        android.util.Log.d("LoginVM", "shiftClosed=$shiftClosed shiftResult=$shiftResult")
+
                         if (shiftClosed) {
+                            // Resolve the operator's display name from three sources in priority order:
+                            // 1. Session full name — written by AuthRepository before this point
+                            // 2. shift.operator   — name returned by the shift API response
+                            // 3. Raw username     — always available as last resort
+                            val sessionName = sessionManager.getFullName()
+                                ?.takeIf { it.isNotBlank() }
+                            val shiftName = (shiftResult as? ShiftResult.Success)
+                                ?.shift?.operator
+                                ?.takeIf { it.isNotBlank() }
+                            val resolvedName = sessionName
+                                ?: shiftName
+                                ?: username
+
+                            android.util.Log.d(
+                                "LoginVM",
+                                "operatorName resolved: session=$sessionName shift=$shiftName → $resolvedName"
+                            )
+
                             _uiState.value = _uiState.value.copy(
-                                isLoading   = false,
-                                shiftClosed = true
+                                isLoading    = false,
+                                shiftClosed  = true,
+                                operatorName = resolvedName
                             )
                             return@launch
                         }
                     }
+
                     _uiState.value = _uiState.value.copy(
                         isLoading  = false,
                         navigateTo = NavRoutes.startDestinationForRole(role)
                     )
                 }
+
                 is AuthResult.Error -> {
                     val normalizedMessage = when {
                         result.message.contains("not registered", ignoreCase = true) ->
@@ -114,6 +137,6 @@ class LoginViewModel @Inject constructor(
     }
 
     fun resetShiftClosed() {
-        _uiState.value = _uiState.value.copy(shiftClosed = false)
+        _uiState.value = _uiState.value.copy(shiftClosed = false, operatorName = "")
     }
 }

@@ -15,7 +15,9 @@ import com.zimparkspos.mobile.data.remote.dto.QuotationDto
 import com.zimparkspos.mobile.data.repository.*
 import com.zimparkspos.mobile.domain.model.CartItem
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -145,7 +147,7 @@ class CreateTransactionViewModel @Inject constructor(
     val uiState: StateFlow<CreateTransactionUiState> = _uiState
 
     private val gson = Gson()
-    private var pollingJob: kotlinx.coroutines.Job? = null
+    private var pollingJob: Job? = null
 
     init {
         loadProducts()
@@ -515,8 +517,8 @@ class CreateTransactionViewModel @Inject constructor(
         pollingJob?.cancel()
         pollingJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isPollingPayment = true)
-            kotlinx.coroutines.delay(15_000)
-            while (kotlinx.coroutines.isActive) {
+            delay(15_000)
+            while (isActive) {
                 when (val result = onlinePaymentRepository.getStatus(paynowRef)) {
                     is com.zimparkspos.mobile.core.utils.ApiResult.Success -> {
                         val status = result.data.status.uppercase()
@@ -533,7 +535,7 @@ class CreateTransactionViewModel @Inject constructor(
                     }
                     else -> {}
                 }
-                kotlinx.coroutines.delay(5_000)
+                delay(5_000)
             }
         }
     }
@@ -629,9 +631,15 @@ class CreateTransactionViewModel @Inject constructor(
 
     /**
      * Called when the operator taps "Proceed to Payment" on the cart step.
+     *
+     * Checks the cached fiscal day status BEFORE navigating to step 2.
      * If fiscalization is enabled and the day is confirmed closed, blocks
      * navigation and sets [fiscalDayBlockedMessage] — the screen will show
      * a dialog and pop back to the dashboard.
+     *
+     * Only blocks when status is explicitly "Closed" — an empty/unknown status
+     * (e.g. device not yet synced) is allowed through so non-fiscal stations
+     * are unaffected.
      */
     fun proceedToPayment() {
         viewModelScope.launch {

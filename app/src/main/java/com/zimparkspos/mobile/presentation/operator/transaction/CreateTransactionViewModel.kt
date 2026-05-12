@@ -631,15 +631,9 @@ class CreateTransactionViewModel @Inject constructor(
 
     /**
      * Called when the operator taps "Proceed to Payment" on the cart step.
-     *
-     * Checks the cached fiscal day status BEFORE navigating to step 2.
      * If fiscalization is enabled and the day is confirmed closed, blocks
      * navigation and sets [fiscalDayBlockedMessage] — the screen will show
      * a dialog and pop back to the dashboard.
-     *
-     * Only blocks when status is explicitly "Closed" — an empty/unknown status
-     * (e.g. device not yet synced) is allowed through so non-fiscal stations
-     * are unaffected.
      */
     fun proceedToPayment() {
         viewModelScope.launch {

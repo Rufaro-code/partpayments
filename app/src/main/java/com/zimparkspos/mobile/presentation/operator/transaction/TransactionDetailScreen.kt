@@ -414,7 +414,7 @@ fun VoidTransactionDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFE53935)) },
+        icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = ZimRed) },
         title = { Text("Void Transaction", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -433,7 +433,7 @@ fun VoidTransactionDialog(
             Button(
                 onClick = onConfirm,
                 enabled = reason.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935))
+                colors = ButtonDefaults.buttonColors(containerColor = ZimRed)
             ) {
                 Text("Void Transaction", color = Color.White)
             }

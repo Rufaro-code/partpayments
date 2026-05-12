@@ -11,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -135,17 +136,11 @@ fun CloseShiftReviewContent(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(4.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = "Shift & Status",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = ZimGreen
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(12.dp))
-
+            Column(
+                modifier = Modifier
+                    .background(Brush.horizontalGradient(listOf(ZimGreen, ZimGreenLight)))
+                    .padding(16.dp)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -153,21 +148,21 @@ fun CloseShiftReviewContent(
                 ) {
                     Column {
                         Text(
-                            text = summary.id,
-                            fontSize = 18.sp,
+                            text = summary.operator,
+                            color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            color = ZimGreen
+                            fontSize = 18.sp
                         )
                         Text(
-                            text = summary.operator,
-                            fontSize = 14.sp,
-                            color = Color.Gray
+                            text = summary.id,
+                            color = Color.White.copy(alpha = 0.7f),
+                            fontSize = 13.sp
                         )
                     }
                     Box(
                         modifier = Modifier
                             .background(
-                                if (summary.status == "Open") ZimGreen
+                                if (summary.status == "Open") ZimGreenLight
                                 else ZimRed,
                                 RoundedCornerShape(20.dp)
                             )
@@ -181,6 +176,21 @@ fun CloseShiftReviewContent(
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Total Revenue
+                Text(
+                    text = "USD ${String.format("%.2f", summary.totalBaseAmount)}",
+                    color = ZimYellow,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Total Revenue",
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 12.sp
+                )
             }
         }
 
@@ -201,7 +211,6 @@ fun CloseShiftReviewContent(
                 HorizontalDivider()
                 Spacer(modifier = Modifier.height(12.dp))
 
-                ShiftInfoRow("Operator Name", summary.operator)
                 ShiftInfoRow("Date", summary.date)
                 ShiftInfoRow("Start", summary.start)
                 ShiftInfoRow("End", summary.end ?: "Ongoing")
@@ -280,14 +289,13 @@ fun CloseShiftReviewContent(
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Cancel button (black)
-            Button(
+            OutlinedButton(
                 onClick = onCancel,
                 modifier = Modifier.weight(1f).height(50.dp),
                 shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Black),
                 enabled = !isClosing
             ) {
-                Text("Cancel", fontWeight = FontWeight.Bold, color = Color.White)
+                Text("Cancel", fontWeight = FontWeight.Bold)
             }
 
             // Close button (red)

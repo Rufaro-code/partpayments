@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
@@ -60,10 +62,6 @@ fun LoginScreen(
         }
     }
 
-    // Operator has a closed shift — show unified "No Active Shift" screen
-    // then auto-redirect back to login after a short pause.
-    // Same screen for all closed-shift cases (cashup submitted, shift ended, etc.)
-    // — no mention of cashup status, just "contact supervisor".
     if (uiState.shiftClosed) {
         NoActiveShiftScreen(
             onAutoRedirect = { viewModel.resetShiftClosed() }
@@ -98,8 +96,6 @@ fun LoginScreen(
                 navController.navigate(NavRoutes.LINK_FISCAL_DEVICE)
             },
             onSaved = {
-                // Close the dialog and navigate to login fresh
-                // so the operator logs in with the newly saved config
                 showDeviceSettings = false
                 tapCount = 0
                 navController.navigate(NavRoutes.LOGIN) {
@@ -118,18 +114,24 @@ fun LoginScreen(
                     colors = listOf(ZimGreen, ZimGreenLight)
                 )
             )
+            .imePadding()           // ← shrinks the box when the soft keyboard appears
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())  // ← makes all content reachable on all screen sizes
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
 
+            Spacer(Modifier.height(40.dp))   // top breathing room (replaces lost fillMaxSize centering)
+
             // Logo — tap 5 times to open Device Settings
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data("https://www.zimparks.org.zw/media/2020/04/ZimParks_Logo.png").crossfade(true).build(),
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data("https://www.zimparks.org.zw/media/2020/04/ZimParks_Logo.png")
+                    .crossfade(true).build(),
                 placeholder = painterResource(R.drawable.ic_launcher_foreground),
                 error       = painterResource(R.drawable.ic_launcher_foreground),
                 contentDescription = "ZimParks Logo",
@@ -137,7 +139,7 @@ fun LoginScreen(
                     .size(100.dp)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
-                        indication        = null   // no ripple so it's subtle
+                        indication        = null
                     ) {
                         tapCount++
                         if (tapCount >= TAPS_TO_OPEN_SETTINGS) {
@@ -149,14 +151,12 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Text("ZimParks",    fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("ZimParks",     fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Text("Point of Sale", fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
-
-
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // ── Login card ───────────────────────────────────────────────
+            // ── Login card ────────────────────────────────────────────────────
             Card(
                 modifier  = Modifier.fillMaxWidth(),
                 shape     = RoundedCornerShape(16.dp),
@@ -262,14 +262,15 @@ fun LoginScreen(
                 color     = Color.White.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center
             )
+
+            Spacer(Modifier.height(40.dp))   // bottom breathing room
         }
     }
 }
 
 /**
  * Shown when an operator tries to login but their shift is closed.
- * Covers all cases: cashup pending, cashup approved, supervisor closed the shift.
- * Auto-redirects back to login after 3 seconds — no action needed from the operator.
+ * Auto-redirects back to login after 3 seconds.
  */
 @Composable
 private fun NoActiveShiftScreen(onAutoRedirect: () -> Unit) {
@@ -295,7 +296,6 @@ private fun NoActiveShiftScreen(onAutoRedirect: () -> Unit) {
             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Red lock icon to indicate access denied
             Box(
                 modifier = Modifier
                     .size(100.dp)

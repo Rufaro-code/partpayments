@@ -97,6 +97,7 @@ fun ShiftManagementScreen(
                 uiState.isLoading -> {
                     Box(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
+
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(color = ZimGreen)

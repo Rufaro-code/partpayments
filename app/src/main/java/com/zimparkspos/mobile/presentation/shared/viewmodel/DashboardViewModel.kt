@@ -293,15 +293,13 @@ class DashboardViewModel @Inject constructor(
                 // this code path anymore. This block handles only the residual edge case where
                 // the operator somehow lands back on the dashboard after cashup.
                 if (mobileStatus == "PENDING" || mobileStatus == "APPROVED" || mobileStatus == "WAIVED") {
-                    // Cashup exists for this closed shift — show brief confirmation then logout
+                    // Cashup submitted — shift is closed. Show "No Active Shift" and
+                    // wait for the operator to tap Sign Out. No auto-redirect.
                     _uiState.value = _uiState.value.copy(
                         isInitialized = true,
                         isShiftOpen   = false,
                         cashupStatus  = mobileStatus
                     )
-                    kotlinx.coroutines.delay(2500)
-                    logoutUseCase()
-                    _uiState.value = _uiState.value.copy(navigateTo = "login")
                     return
                 }
 

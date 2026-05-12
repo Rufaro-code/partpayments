@@ -21,8 +21,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -78,52 +81,61 @@ fun OperatorDashboardScreen(
         return@OperatorDashboardScreen
     }
 
-    // ── Shift closed — show "No Active Shift" and navigate directly ──────────
-    // Uses a self-contained LaunchedEffect so navigation doesn't depend on
-    // the ViewModel's navigateTo flag (which polling can reset mid-flight).
+    // ── Shift closed — show "No Active Shift" with explicit Sign Out ──────────
     if (!uiState.isShiftOpen) {
-        LaunchedEffect(Unit) {
-            viewModel.stopPolling()          // stop polling so it can't interfere
-            kotlinx.coroutines.delay(2500L)
-            viewModel.logout()               // clear session
-            navController.navigate(NavRoutes.LOGIN) {
-                popUpTo(0) { inclusive = true }
-            }
-        }
-
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(ZimGreen, ZimGreenLight)))
-                .padding(24.dp),
+                .background(Brush.verticalGradient(listOf(ZimGreen, ZimGreenLight))),
             contentAlignment = Alignment.Center
         ) {
             Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.padding(32.dp)
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(100.dp)
-                        .background(ZimRed.copy(alpha = 0.2f), RoundedCornerShape(50.dp)),
+                        .size(96.dp)
+                        .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(48.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Lock, null,
-                        tint = ZimRed, modifier = Modifier.size(52.dp))
+                    Text("🔒", fontSize = 42.sp)
                 }
                 Text("No Active Shift",
                     fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text(
-                    "You don't have an active shift.\nContact your supervisor to open one.",
-                    fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f),
-                    textAlign = TextAlign.Center
+                    text = buildAnnotatedString {
+                        append("Ask your supervisor to open a shift for ")
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                            append(uiState.fullName.ifBlank { "you" })
+                        }
+                        append(" before you can process transactions.")
+                    },
+                    fontSize = 14.sp,
+                    color = Color.White.copy(alpha = 0.9f),
+                    textAlign = TextAlign.Center,
+                    lineHeight = 22.sp
                 )
-                Spacer(Modifier.height(4.dp))
-                CircularProgressIndicator(color = Color.White.copy(alpha = 0.7f),
-                    modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
-                Text("Logging out...", fontSize = 12.sp,
-                    color = Color.White.copy(alpha = 0.6f))
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        viewModel.stopPolling()
+                        viewModel.logout()
+                        navController.navigate(NavRoutes.LOGIN) {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape  = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ZimRed)
+                ) {
+                    Icon(Icons.Default.Logout, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Sign Out", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
             }
         }
         return@OperatorDashboardScreen

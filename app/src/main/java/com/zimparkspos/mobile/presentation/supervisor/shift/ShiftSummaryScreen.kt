@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -58,18 +59,22 @@ fun ShiftSummaryScreen(
     if (showCloseDialog) {
         AlertDialog(
             onDismissRequest = { showCloseDialog = false },
+            icon = { Text("🔒") },
             title = { Text("Close Shift", fontWeight = FontWeight.Bold) },
             text = {
-                Text("Close ${uiState.summary?.id} for ${uiState.summary?.operator}?\n\nThis will permanently close the shift without requiring a cashup from the operator.")
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Close ${uiState.summary?.id} for ${uiState.summary?.operator}?")
+                    Text("This will permanently close the shift without requiring a cashup from the operator.")
+                }
             },
             confirmButton = {
                 Button(
                     onClick = { showCloseDialog = false; viewModel.closeShift(username) },
                     colors = ButtonDefaults.buttonColors(containerColor = ZimRed)
-                ) { Text("🔒 Close Shift", color = Color.White) }
+                ) { Text("Close Shift", color = Color.White) }
             },
             dismissButton = {
-                TextButton(onClick = { showCloseDialog = false }) { Text("Cancel") }
+                OutlinedButton(onClick = { showCloseDialog = false }) { Text("Cancel") }
             }
         )
     }
@@ -212,8 +217,8 @@ fun ShiftSummaryContent(summary: CloseShiftData, transactions: List<TransactionR
                     Box(
                         modifier = Modifier
                             .background(
-                                if (summary.status == "Open") Color(0xFF4CAF50)
-                                else Color(0xFFE53935),
+                                if (summary.status == "Open") ZimGreenLight
+                                else ZimRed,
                                 RoundedCornerShape(20.dp)
                             )
                             .padding(horizontal = 12.dp, vertical = 6.dp)

@@ -4,10 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -17,11 +20,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -52,7 +58,6 @@ fun LoginScreen(
     var showPinDialog         by remember { mutableStateOf(false) }
     var showDeviceSettings    by remember { mutableStateOf(false) }
 
-    // Reset tap counter after 2 s of inactivity
     LaunchedEffect(tapCount) {
         if (tapCount in 1 until TAPS_TO_OPEN_SETTINGS) {
             delay(TAP_RESET_DELAY_MS)
@@ -60,12 +65,9 @@ fun LoginScreen(
         }
     }
 
-    // Operator has a closed shift — show unified "No Active Shift" screen
-    // then auto-redirect back to login after a short pause.
-    // Same screen for all closed-shift cases (cashup submitted, shift ended, etc.)
-    // — no mention of cashup status, just "contact supervisor".
     if (uiState.shiftClosed) {
         NoActiveShiftScreen(
+            operatorName   = uiState.operatorName,
             onAutoRedirect = { viewModel.resetShiftClosed() }
         )
         return@LoginScreen
@@ -80,7 +82,6 @@ fun LoginScreen(
         }
     }
 
-    // ── PIN entry dialog (5-tap) ─────────────────────────────────────────────
     if (showPinDialog) {
         PinEntryDialog(
             onCorrectPin = { showPinDialog = false; showDeviceSettings = true },
@@ -88,7 +89,6 @@ fun LoginScreen(
         )
     }
 
-    // ── Device settings dialog (after correct PIN) ────────────────────────────
     if (showDeviceSettings) {
         DeviceSettingsDialog(
             onDismiss        = { showDeviceSettings = false; tapCount = 0 },
@@ -98,8 +98,6 @@ fun LoginScreen(
                 navController.navigate(NavRoutes.LINK_FISCAL_DEVICE)
             },
             onSaved = {
-                // Close the dialog and navigate to login fresh
-                // so the operator logs in with the newly saved config
                 showDeviceSettings = false
                 tapCount = 0
                 navController.navigate(NavRoutes.LOGIN) {
@@ -109,35 +107,34 @@ fun LoginScreen(
         )
     }
 
-    // ── Main UI ───────────────────────────────────────────────────────────────
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(ZimGreen, ZimGreenLight)
-                )
-            )
+            .background(brush = Brush.verticalGradient(colors = listOf(ZimGreen, ZimGreenLight)))
+            .imePadding()
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+            Spacer(Modifier.height(40.dp))
 
-            // Logo — tap 5 times to open Device Settings
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data("https://www.zimparks.org.zw/media/2020/04/ZimParks_Logo.png").crossfade(true).build(),
-                placeholder = painterResource(R.drawable.ic_launcher_foreground),
-                error       = painterResource(R.drawable.ic_launcher_foreground),
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data("https://www.zimparks.org.zw/media/2020/04/ZimParks_Logo.png")
+                    .crossfade(true).build(),
+                placeholder        = painterResource(R.drawable.ic_launcher_foreground),
+                error              = painterResource(R.drawable.ic_launcher_foreground),
                 contentDescription = "ZimParks Logo",
                 modifier = Modifier
                     .size(100.dp)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
-                        indication        = null   // no ripple so it's subtle
+                        indication        = null
                     ) {
                         tapCount++
                         if (tapCount >= TAPS_TO_OPEN_SETTINGS) {
@@ -148,15 +145,10 @@ fun LoginScreen(
             )
 
             Spacer(modifier = Modifier.height(8.dp))
-
-            Text("ZimParks",    fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("ZimParks",      fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Text("Point of Sale", fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
-
-
-
             Spacer(modifier = Modifier.height(20.dp))
 
-            // ── Login card ───────────────────────────────────────────────
             Card(
                 modifier  = Modifier.fillMaxWidth(),
                 shape     = RoundedCornerShape(16.dp),
@@ -164,17 +156,11 @@ fun LoginScreen(
                 elevation = CardDefaults.cardElevation(8.dp)
             ) {
                 Column(
-                    modifier  = Modifier.padding(24.dp),
+                    modifier            = Modifier.padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Text(
-                        text       = "Sign In",
-                        fontSize   = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color      = ZimGreen
-                    )
+                    Text("Sign In", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = ZimGreen)
 
-                    // Username
                     OutlinedTextField(
                         value         = uiState.username,
                         onValueChange = viewModel::onUsernameChange,
@@ -186,7 +172,6 @@ fun LoginScreen(
                         isError       = uiState.errorMessage != null
                     )
 
-                    // Password
                     OutlinedTextField(
                         value         = uiState.password,
                         onValueChange = viewModel::onPasswordChange,
@@ -210,7 +195,6 @@ fun LoginScreen(
                         isError       = uiState.errorMessage != null
                     )
 
-                    // Error message
                     uiState.errorMessage?.let { error ->
                         Text(
                             text      = error,
@@ -221,13 +205,12 @@ fun LoginScreen(
                         )
                     }
 
-                    // Login button
                     Button(
-                        onClick   = viewModel::login,
-                        modifier  = Modifier.fillMaxWidth().height(50.dp),
-                        enabled   = !uiState.isLoading,
-                        shape     = RoundedCornerShape(8.dp),
-                        colors    = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+                        onClick  = viewModel::login,
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        enabled  = !uiState.isLoading,
+                        shape    = RoundedCornerShape(8.dp),
+                        colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
                     ) {
                         if (uiState.isLoading) {
                             CircularProgressIndicator(
@@ -240,7 +223,6 @@ fun LoginScreen(
                         }
                     }
 
-                    // Forgot password
                     TextButton(
                         onClick  = { navController.navigate(NavRoutes.FORGOT_PASSWORD) },
                         modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -262,21 +244,17 @@ fun LoginScreen(
                 color     = Color.White.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center
             )
+
+            Spacer(Modifier.height(40.dp))
         }
     }
 }
 
-/**
- * Shown when an operator tries to login but their shift is closed.
- * Covers all cases: cashup pending, cashup approved, supervisor closed the shift.
- * Auto-redirects back to login after 3 seconds — no action needed from the operator.
- */
 @Composable
-private fun NoActiveShiftScreen(onAutoRedirect: () -> Unit) {
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(3_000L)
-        onAutoRedirect()
-    }
+private fun NoActiveShiftScreen(
+    operatorName  : String,
+    onAutoRedirect: () -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -291,50 +269,74 @@ private fun NoActiveShiftScreen(onAutoRedirect: () -> Unit) {
         contentAlignment = androidx.compose.ui.Alignment.Center
     ) {
         Column(
-            modifier = Modifier.padding(32.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(32.dp),
             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Red lock icon to indicate access denied
+
+            // Lock icon — light circle background matching Image 2 style
             Box(
                 modifier = Modifier
-                    .size(100.dp)
+                    .size(96.dp)
                     .background(
-                        com.zimparkspos.mobile.ui.theme.ZimRed.copy(alpha = 0.15f),
-                        RoundedCornerShape(50.dp)
+                        androidx.compose.ui.graphics.Color.White.copy(alpha = 0.15f),
+                        RoundedCornerShape(48.dp)
                     ),
                 contentAlignment = androidx.compose.ui.Alignment.Center
             ) {
-                Icon(
-                    imageVector         = Icons.Default.Lock,
-                    contentDescription  = null,
-                    tint                = com.zimparkspos.mobile.ui.theme.ZimRed,
-                    modifier            = Modifier.size(52.dp)
-                )
+                Text("🔒", fontSize = 42.sp)
             }
+
+            // Title
             Text(
                 "No Active Shift",
                 fontSize   = 26.sp,
                 fontWeight = FontWeight.Bold,
                 color      = androidx.compose.ui.graphics.Color.White
             )
+
+            // Message with operator name in bold
             Text(
-                "You don't have an active shift.\nContact your supervisor to open one.",
+                text = buildAnnotatedString {
+                    append("Ask your supervisor to open a shift for ")
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                        append(operatorName.ifBlank { "you" })
+                    }
+                    append(" before you can process transactions.")
+                },
                 fontSize   = 14.sp,
-                color      = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f),
-                textAlign  = TextAlign.Center
+                color      = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f),
+                textAlign  = TextAlign.Center,
+                lineHeight = 22.sp
             )
-            Spacer(Modifier.height(4.dp))
-            CircularProgressIndicator(
-                color       = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.7f),
-                strokeWidth = 2.dp,
-                modifier    = Modifier.size(28.dp)
-            )
-            Text(
-                "Redirecting...",
-                fontSize = 12.sp,
-                color    = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f)
-            )
+
+            Spacer(Modifier.height(8.dp))
+
+            // Sign Out button — explicit, no auto-redirect
+            Button(
+                onClick  = onAutoRedirect,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape  = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = com.zimparkspos.mobile.ui.theme.ZimRed
+                )
+            ) {
+                Icon(
+                    Icons.Default.Logout,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Sign Out",
+                    fontWeight = FontWeight.Bold,
+                    fontSize   = 16.sp
+                )
+            }
         }
     }
 }

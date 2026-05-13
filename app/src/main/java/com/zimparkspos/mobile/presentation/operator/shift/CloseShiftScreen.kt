@@ -22,7 +22,6 @@ import androidx.navigation.NavController
 import com.zimparkspos.mobile.domain.model.CloseShiftData
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.presentation.shared.viewmodel.ShiftViewModel
-import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftInfoRow
 import com.zimparkspos.mobile.ui.theme.*
 import androidx.compose.runtime.produceState
 @OptIn(ExperimentalMaterial3Api::class)
@@ -214,5 +213,16 @@ fun ShiftClosedCard(shift: CloseShiftData, isBlind: Boolean = false, onDone: () 
                 colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
             ) { Text("Done", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
         }
+    }
+}
+
+@Composable
+fun ShiftInfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text = label, color = Color.Gray, fontSize = 14.sp)
+        Text(text = value, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
     }
 }

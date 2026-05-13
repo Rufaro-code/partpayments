@@ -91,17 +91,6 @@ fun ShiftManagementScreen(
                 )
             }
 
-            Button(
-                onClick  = { navController.navigate(NavRoutes.OPEN_SHIFT) },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape    = RoundedCornerShape(8.dp),
-                colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Open New Shift", fontWeight = FontWeight.Bold)
-            }
-
             // ── Bug fix: weight(1f) bounds the LazyColumn so the toast cards
             //   below it are not pushed off-screen when success/error appear.
             //   Previously the LazyColumn consumed all remaining height, leaving
@@ -110,6 +99,7 @@ fun ShiftManagementScreen(
                 uiState.isLoading -> {
                     Box(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
+
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(color = ZimGreen)

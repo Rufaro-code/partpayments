@@ -25,77 +25,57 @@ class DevicePreferences @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     companion object {
-        val KEY_PHONE_SERIAL          = stringPreferencesKey("phone_serial")
-        val KEY_BACKEND_URL           = stringPreferencesKey("backend_url")
-        val KEY_FISCAL_URL            = stringPreferencesKey("fiscal_url")
-        val KEY_DEVICE_SERIAL         = stringPreferencesKey("device_serial")
-        val KEY_DEVICE_ID             = longPreferencesKey("device_id")
-        val KEY_STATION_ID            = stringPreferencesKey("device_station_id")
-        val KEY_STATION_NAME          = stringPreferencesKey("device_station_name")
-        val KEY_CERT_VALID_TILL       = stringPreferencesKey("cert_valid_till")
-        val KEY_REGISTERED_AT         = stringPreferencesKey("registered_at")
-        val KEY_FISCAL_DAY_STATUS     = stringPreferencesKey("fiscal_day_status")
-        val KEY_FISCALIZATION_ENABLED = booleanPreferencesKey("fiscalization_enabled")
-        val KEY_LAST_PRINT_TIME       = stringPreferencesKey("last_print_time")
-        val KEY_PRINTED_RECEIPTS      = stringPreferencesKey("printed_receipts")
-        val KEY_PRINTED_TICKETS       = stringPreferencesKey("printed_tickets")
+        val KEY_PHONE_SERIAL             = stringPreferencesKey("phone_serial")
+        val KEY_BACKEND_URL              = stringPreferencesKey("backend_url")
+        val KEY_FISCAL_URL               = stringPreferencesKey("fiscal_url")
+        val KEY_DEVICE_SERIAL            = stringPreferencesKey("device_serial")
+        val KEY_DEVICE_ID                = longPreferencesKey("device_id")
+        val KEY_STATION_ID               = stringPreferencesKey("device_station_id")
+        val KEY_STATION_NAME             = stringPreferencesKey("device_station_name")
+        val KEY_CERT_VALID_TILL          = stringPreferencesKey("cert_valid_till")
+        val KEY_REGISTERED_AT            = stringPreferencesKey("registered_at")
+        val KEY_FISCAL_DAY_STATUS        = stringPreferencesKey("fiscal_day_status")
+        // Source and timestamp for the last fiscal day status write.
+        // source values: "backend_api" | "transaction_error"
+        val KEY_FISCAL_STATUS_SOURCE     = stringPreferencesKey("fiscal_status_source")
+        val KEY_FISCAL_STATUS_UPDATED_AT = stringPreferencesKey("fiscal_status_updated_at")
+        val KEY_FISCALIZATION_ENABLED    = booleanPreferencesKey("fiscalization_enabled")
+        val KEY_LAST_PRINT_TIME          = stringPreferencesKey("last_print_time")
+        val KEY_PRINTED_RECEIPTS         = stringPreferencesKey("printed_receipts")
+        val KEY_PRINTED_TICKETS          = stringPreferencesKey("printed_tickets")
 
         val DEFAULT_BACKEND_URL: String get() = BuildConfig.BASE_URL
         val DEFAULT_FISCAL_URL:  String get() = DEFAULT_BACKEND_URL
     }
 
-    /**
-     * Returns the best available device identifier pre-populated on first registration.
-     *
-     * Priority:
-     *   1. Already-saved value from DataStore (returns immediately on subsequent calls)
-     *   2. Build.getSerial() / Build.SERIAL — hardware serial, requires READ_PHONE_STATE only
-     *      Works reliably on Newland N910 Pro POS terminals
-     *   3. ANDROID_ID — stable per device, no permission needed
-     *   4. UUID last resort — not stable across reinstalls
-     *
-     * Persists the resolved value so the same ID is always returned.
-     */
     suspend fun getPhoneSerial(): String {
         val saved = context.deviceDataStore.data.first()[KEY_PHONE_SERIAL]
         if (!saved.isNullOrBlank()) return saved
 
-        // 1. Hardware serial (Build.getSerial / Build.SERIAL)
         readSerial()?.let { savePhoneSerial(it); return it }
 
-        // 2. Build.SERIAL (Newland-compatible fallback, no permission)
         @Suppress("DEPRECATION")
         runCatching { Build.SERIAL }
             .getOrNull()
             ?.takeIf { it.isNotBlank() && it != Build.UNKNOWN && it != "0123456789ABCDEF" }
             ?.let { savePhoneSerial(it); return it }
 
-        // 3. ANDROID_ID
         Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
             ?.takeIf { it.isNotBlank() && it != "9774d56d682e549c" }
             ?.let { savePhoneSerial(it); return it }
 
-        // 4. UUID
         val generated = UUID.randomUUID().toString()
         savePhoneSerial(generated)
         return generated
     }
 
-    /**
-     * Reads the device hardware serial number.
-     * Uses Build.getSerial() on Android 8+ (requires READ_PHONE_STATE — NOT the privileged version).
-     * Falls back to the deprecated Build.SERIAL on older Android or if permission is denied.
-     * Never calls TelephonyManager.getImei() — that requires READ_PRIVILEGED_PHONE_STATE
-     * which is only granted to system apps.
-     */
     @SuppressLint("MissingPermission")
     private fun readSerial(): String? {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE)
                     != PackageManager.PERMISSION_GRANTED) return null
-                Build.getSerial()
-                    .takeIf { it.isNotBlank() && it != Build.UNKNOWN }
+                Build.getSerial().takeIf { it.isNotBlank() && it != Build.UNKNOWN }
             } else {
                 @Suppress("DEPRECATION")
                 Build.SERIAL.takeIf { it.isNotBlank() && it != Build.UNKNOWN }
@@ -125,29 +105,15 @@ class DevicePreferences @Inject constructor(
     suspend fun saveUrls(backendUrl: String, @Suppress("UNUSED_PARAMETER") fiscalUrl: String) {
         context.deviceDataStore.edit { prefs ->
             prefs[KEY_BACKEND_URL] = backendUrl
-            prefs[KEY_FISCAL_URL]  = backendUrl   // always same server
+            prefs[KEY_FISCAL_URL]  = backendUrl
         }
     }
 
-    /**
-     * Re-detects the hardware serial even if one is already saved.
-     * Called after READ_PHONE_STATE permission is granted so the real
-     * Build.getSerial() replaces whatever fallback was stored before.
-     * Returns the newly detected serial.
-     */
     suspend fun forceDetectSerial(): String {
-        // Clear existing value so getPhoneSerial() re-runs detection
         context.deviceDataStore.edit { prefs -> prefs.remove(KEY_PHONE_SERIAL) }
         return getPhoneSerial()
     }
 
-    /**
-     * Returns what kind of identifier is currently stored:
-     *   "serial"   → hardware Build.getSerial() — best for fiscal
-     *   "androidid"→ ANDROID_ID fallback — stable but not hardware-linked
-     *   "uuid"     → generated UUID — least preferred
-     *   "none"     → nothing saved yet
-     */
     suspend fun serialType(): String {
         val saved = context.deviceDataStore.data.first()[KEY_PHONE_SERIAL] ?: return "none"
         return when {
@@ -176,9 +142,43 @@ class DevicePreferences @Inject constructor(
         }
     }
 
+    // ── Fiscal day status ──────────────────────────────────────────────────────
+
+    /** Single-param save — backward compatible with existing call sites. */
     suspend fun saveFiscalDayStatus(status: String) {
         context.deviceDataStore.edit { prefs -> prefs[KEY_FISCAL_DAY_STATUS] = status }
     }
+
+    /**
+     * Two-param overload used by FiscalDetailsViewModel ("backend_api") and
+     * CreateTransactionViewModel ("transaction_error").
+     * Stamps a timestamp so the FiscalDetails screen can show when the status was last set.
+     */
+    suspend fun saveFiscalDayStatus(status: String, source: String) {
+        val now = try {
+            java.time.LocalDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+        } catch (_: Exception) { "" }
+        context.deviceDataStore.edit { prefs ->
+            prefs[KEY_FISCAL_DAY_STATUS]        = status
+            prefs[KEY_FISCAL_STATUS_SOURCE]     = source
+            prefs[KEY_FISCAL_STATUS_UPDATED_AT] = now
+        }
+    }
+
+    /** Returns the cached fiscal day status string (e.g. "FiscalDayOpened" / "FiscalDayClosed"). */
+    suspend fun getFiscalDayStatus(): String =
+        context.deviceDataStore.data.first()[KEY_FISCAL_DAY_STATUS] ?: ""
+
+    /** Returns which component last wrote the fiscal day status. */
+    suspend fun getFiscalStatusSource(): String =
+        context.deviceDataStore.data.first()[KEY_FISCAL_STATUS_SOURCE] ?: ""
+
+    /** Returns the timestamp when fiscal day status was last written. */
+    suspend fun getFiscalStatusUpdatedAt(): String =
+        context.deviceDataStore.data.first()[KEY_FISCAL_STATUS_UPDATED_AT] ?: ""
+
+    // ── Fiscalization enabled ──────────────────────────────────────────────────
 
     suspend fun isFiscalizationEnabled(): Boolean =
         context.deviceDataStore.data.first()[KEY_FISCALIZATION_ENABLED] ?: true
@@ -186,6 +186,8 @@ class DevicePreferences @Inject constructor(
     suspend fun saveFiscalizationEnabled(enabled: Boolean) {
         context.deviceDataStore.edit { prefs -> prefs[KEY_FISCALIZATION_ENABLED] = enabled }
     }
+
+    // ── Receipt / ticket print tracking ───────────────────────────────────────
 
     suspend fun isReceiptPrinted(ref: String): Boolean {
         val printed = context.deviceDataStore.data.first()[KEY_PRINTED_RECEIPTS] ?: ""
@@ -257,8 +259,8 @@ data class DeviceConfig(
 ) {
     val isLinked: Boolean get() = deviceSerial.isNotBlank()
     val fiscalStatusDisplay: String get() = when (fiscalDayStatus.uppercase()) {
-        "OPEN", "OPENED", "FISCALDAYOPENED", "FISCALDAYOPEN"          -> "Opened"
-        "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEFAILED"           -> "Closed"
+        "OPEN", "OPENED", "FISCALDAYOPENED", "FISCALDAYOPEN"        -> "Opened"
+        "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEFAILED"         -> "Closed"
         else -> if (isLinked) "Unknown" else "Not Linked"
     }
     val isFiscalOpen: Boolean get() = fiscalDayStatus.uppercase() in

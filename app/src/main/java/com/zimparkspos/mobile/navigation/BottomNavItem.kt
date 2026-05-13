@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NoteAlt
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -35,7 +36,7 @@ sealed class BottomNavItem(
         label = "Dashboard",
         icon = Icons.Default.Home
     )
-    object OpenShift : BottomNavItem(NavRoutes.OPEN_SHIFT, "Open Shift", Icons.Default.Add)
+    object OpenShift : BottomNavItem(NavRoutes.SHIFT_MANAGEMENT, "Shifts", Icons.Default.Lock)
     object Approvals : BottomNavItem(
         route = NavRoutes.CREDIT_NOTES,
         label = "Approvals",

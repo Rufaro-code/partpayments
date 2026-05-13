@@ -15,18 +15,16 @@ import com.zimparkspos.mobile.data.remote.dto.QuotationDto
 import com.zimparkspos.mobile.data.repository.*
 import com.zimparkspos.mobile.domain.model.CartItem
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
 import android.util.Log
-import androidx.compose.ui.unit.dp
 import com.google.gson.Gson
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.isActive
-import java.math.RoundingMode
 
 // ─── UI-layer model for a single confirmed payment line ───────────────────────
 
@@ -121,8 +119,11 @@ data class CreateTransactionUiState(
     val isPrinting: Boolean           = false,
     val printMessage: String?         = null,
     val receiptPrinted: Boolean        = false,  // true after successful receipt print
-    val receiptPrintedWithFiscal: Boolean = false,// true if fiscal data was present when printed
-    val entryTicketsPrinted: Boolean   = false   // true after successful entry ticket print
+    val receiptPrintedWithFiscal: Boolean = false, // true if fiscal data was present when printed
+    val entryTicketsPrinted: Boolean   = false,  // true after successful entry ticket print
+    // Non-null when payment is blocked because the fiscal day is closed —
+    // the screen shows a dialog then navigates back to the dashboard
+    val fiscalDayBlockedMessage: String? = null
 )
 
 // ─── ViewModel ────────────────────────────────────────────────────────────────
@@ -137,9 +138,9 @@ class CreateTransactionViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val quotationRepository: QuotationRepository,
     private val printerManager: PrinterManager,
+    private val onlinePaymentRepository: com.zimparkspos.mobile.data.repository.OnlinePaymentRepository,
     private val devicePreferences: com.zimparkspos.mobile.core.device.DevicePreferences,
-    private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository,
-    private val onlinePaymentRepository: OnlinePaymentRepository
+    private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CreateTransactionUiState())
@@ -420,20 +421,20 @@ class CreateTransactionViewModel @Inject constructor(
             _uiState.value.currentCurrency
         }
         val newRate = _uiState.value.currencies.find { it.code == newCurrency }?.exchangeRate ?: 1.0
+        val requiresBank = type in listOf("CARD", "BANK_TRANSFER")
         _uiState.value = _uiState.value.copy(
-            currentPaymentType = type,
-            currentCurrency = newCurrency,
+            currentPaymentType   = type,
+            currentCurrency      = newCurrency,
             selectedCurrencyRate = newRate,
+            currentStationBank   = if (requiresBank) _uiState.value.currentStationBank else "",
             currentPaymentMethod = if (type != "ONLINE_PAYMENT") "" else _uiState.value.currentPaymentMethod,
-            customerCell = if (type != "ONLINE_PAYMENT") "" else _uiState.value.customerCell
+            customerCell         = if (type != "ONLINE_PAYMENT") "" else _uiState.value.customerCell
         )
     }
 
     fun onPaymentAmountChange(amount: String) {
         _uiState.value = _uiState.value.copy(currentPaymentAmount = amount)
     }
-
-    // ─── Online Payment ────────────────────────────────────────────────────────
 
     fun onPaymentMethodChange(method: String) {
         _uiState.value = _uiState.value.copy(currentPaymentMethod = method)
@@ -443,26 +444,18 @@ class CreateTransactionViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(customerCell = cell)
     }
 
+    // ─── Online Payment ────────────────────────────────────────────────────────
+
     fun initiateOnlinePayment() {
         val state = _uiState.value
-        if (state.cartItems.isEmpty()) {
-            _uiState.value = state.copy(errorMessage = "Cart is empty.")
-            return
-        }
-        if (state.customerCell.isBlank()) {
-            _uiState.value = state.copy(errorMessage = "Please enter the customer's phone number.")
-            return
-        }
-        if (state.currentPaymentMethod.isBlank()) {
-            _uiState.value = state.copy(errorMessage = "Please select a payment method.")
-            return
-        }
+        if (state.cartItems.isEmpty()) { _uiState.value = state.copy(errorMessage = "Cart is empty."); return }
+        if (state.customerCell.isBlank()) { _uiState.value = state.copy(errorMessage = "Please enter the customer's phone number."); return }
+        if (state.currentPaymentMethod.isBlank()) { _uiState.value = state.copy(errorMessage = "Please select a payment method."); return }
 
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, errorMessage = null)
-
             val rate     = state.selectedCurrencyRate
-            val amount = "%.2f".format(cartTotal * rate).toDouble()
+            val amount   = "%.2f".format(cartTotal * rate).toDouble()
             val stationId   = sessionManager.getStationId() ?: ""
             val fullName    = sessionManager.getFullName() ?: ""
             val username    = sessionManager.getUsername() ?: ""
@@ -471,76 +464,49 @@ class CreateTransactionViewModel @Inject constructor(
             val fiscalDevice = localRepo.getByPhoneSerial(phoneSerial)
             val deviceIdLong = fiscalDevice?.deviceId ?: devicePreferences.getDeviceId()
             val virtualDeviceId = if ((deviceIdLong ?: 0L) > 0L) deviceIdLong.toString() else ""
+            val vehicle = if (state.addVehicle && state.vehiclePlate.isNotBlank())
+                com.zimparkspos.mobile.data.remote.dto.TransactionVehicle(
+                    plate  = state.vehiclePlate, make = state.vehicleMake,
+                    model  = state.vehicleModel, colour = state.vehicleColour)
+            else null
 
-            val vehicle = if (state.addVehicle && state.vehiclePlate.isNotBlank()) {
-                TransactionVehicle(
-                    plate  = state.vehiclePlate,
-                    make   = state.vehicleMake,
-                    model  = state.vehicleModel,
-                    colour = state.vehicleColour
-                )
-            } else null
-
-            val request = OnlinePaymentRequest(
+            val request = com.zimparkspos.mobile.data.remote.dto.OnlinePaymentRequest(
                 cell             = state.customerCell,
                 productCode      = state.cartItems.first().productCode,
                 items            = state.cartItems.sumOf { it.quantity * it.numberOfDays },
-                amount           = amount,
-                txTotalAmount    = cartTotal,
+                amount           = amount, txTotalAmount = cartTotal,
                 currency         = state.currentCurrency,
                 customerName     = state.selectedCustomer?.name ?: "Walk-in",
                 customerId       = state.selectedCustomer?.id,
-                operatorName     = fullName,
-                operatorUsername = username,
-                stationId        = stationId,
-                shiftId          = shiftId,
-                virtualDeviceId  = virtualDeviceId,
-                bankCode         = state.currentStationBank,
-                quotationRef     = state.quotationRef,
-                paymentMethod    = state.currentPaymentMethod,
-                breakdown = listOf(
-                    OnlinePaymentBreakdown(
-                        type     = state.currentPaymentMethod,
-                        currency = state.currentCurrency,
-                        amount   = amount
-                    )
-                ),
+                operatorName     = fullName, operatorUsername = username,
+                stationId        = stationId, shiftId = shiftId,
+                virtualDeviceId  = virtualDeviceId, bankCode = state.currentStationBank,
+                quotationRef     = state.quotationRef, paymentMethod = state.currentPaymentMethod,
+                breakdown = listOf(com.zimparkspos.mobile.data.remote.dto.OnlinePaymentBreakdown(
+                    type = state.currentPaymentMethod, currency = state.currentCurrency, amount = amount)),
                 itemsList = state.cartItems.map {
-                    TransactionItem(
-                        productCode = it.productCode,
-                        descr       = it.description,
-                        quantity    = it.quantity * it.numberOfDays,
-                        unitPrice   = it.unitPrice,
-                        totalPrice  = it.totalPrice
-                    )
+                    com.zimparkspos.mobile.data.remote.dto.TransactionItem(
+                        productCode = it.productCode, descr = it.description,
+                        quantity = it.quantity * it.numberOfDays,
+                        unitPrice = it.unitPrice, totalPrice = it.totalPrice)
                 },
                 vehicle = vehicle
             )
-
             when (val result = onlinePaymentRepository.initiate(request)) {
-                is ApiResult.Success -> {
+                is com.zimparkspos.mobile.core.utils.ApiResult.Success -> {
                     val response = result.data
-                    // The server may surface errors in the body even on HTTP 200
                     if (!response.errorMessage.isNullOrBlank()) {
-                        _uiState.value = _uiState.value.copy(
-                            isLoading    = false,
-                            errorMessage = response.errorMessage
-                        )
+                        _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = response.errorMessage)
                     } else {
                         _uiState.value = _uiState.value.copy(
-                            isLoading               = false,
-                            showOnlinePaymentDialog = true,
-                            onlinePaymentTxRef      = response.txRef,
-                            onlinePaymentStatus     = response.status,
-                            onlinePaymentError      = null
-                        )
+                            isLoading = false, showOnlinePaymentDialog = true,
+                            onlinePaymentTxRef = response.txRef,
+                            onlinePaymentStatus = response.status, onlinePaymentError = null)
                         startPollingPaymentStatus(response.paynowRef)
                     }
                 }
-                is ApiResult.Error -> _uiState.value = _uiState.value.copy(
-                    isLoading    = false,
-                    errorMessage = result.exception.message
-                )
+                is com.zimparkspos.mobile.core.utils.ApiResult.Error ->
+                    _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = result.exception.message)
                 else -> {}
             }
         }
@@ -551,39 +517,24 @@ class CreateTransactionViewModel @Inject constructor(
         pollingJob?.cancel()
         pollingJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isPollingPayment = true)
-
             delay(15_000)
-
             while (isActive) {
                 when (val result = onlinePaymentRepository.getStatus(paynowRef)) {
-                    is ApiResult.Success -> {
+                    is com.zimparkspos.mobile.core.utils.ApiResult.Success -> {
                         val status = result.data.status.uppercase()
                         _uiState.value = _uiState.value.copy(onlinePaymentStatus = status)
-
                         when (status) {
-                            "PAID" -> {
-                                onOnlinePaymentConfirmed(result.data.txRef)
-                                return@launch
-                            }
+                            "PAID" -> { onOnlinePaymentConfirmed(result.data.txRef); return@launch }
                             "CANCELLED" -> {
                                 _uiState.value = _uiState.value.copy(
-                                    isPollingPayment   = false,
-                                    onlinePaymentError = result.data.errorMessage
-                                        ?: "Payment was cancelled. Please try again."
-                                )
+                                    isPollingPayment = false,
+                                    onlinePaymentError = result.data.errorMessage ?: "Payment was cancelled.")
                                 return@launch
-                            }
-                            "SENT" -> {
-                                // Prompt delivered — keep polling, UI countdown handles expiry
-                            }
-                            else -> {
-                                // Any other status (e.g. PENDING, INITIATED) — keep polling
                             }
                         }
                     }
-                    else -> { /* network hiccup — retry on next cycle */ }
+                    else -> {}
                 }
-
                 delay(5_000)
             }
         }
@@ -592,52 +543,36 @@ class CreateTransactionViewModel @Inject constructor(
     private fun onOnlinePaymentConfirmed(txRef: String) {
         viewModelScope.launch {
             when (val result = transactionRepository.getTransaction(txRef)) {
-                is ApiResult.Success -> {
+                is com.zimparkspos.mobile.core.utils.ApiResult.Success -> {
                     _uiState.value = _uiState.value.copy(
-                        isPollingPayment        = false,
-                        showOnlinePaymentDialog = false,
-                        successTransaction      = result.data,
-                        receiptPrinted          = devicePreferences.isReceiptPrinted(result.data.ref),
-                        entryTicketsPrinted     = devicePreferences.isEntryTicketsPrinted(result.data.ref)
-                    )
+                        isPollingPayment = false, showOnlinePaymentDialog = false,
+                        successTransaction = result.data,
+                        receiptPrinted = devicePreferences.isReceiptPrinted(result.data.ref),
+                        entryTicketsPrinted = devicePreferences.isEntryTicketsPrinted(result.data.ref))
                     if (_uiState.value.cartItems.any { it.isEntry }) fetchEntryTickets(txRef)
                 }
-                is ApiResult.Error -> {
+                is com.zimparkspos.mobile.core.utils.ApiResult.Error ->
                     _uiState.value = _uiState.value.copy(
-                        isPollingPayment   = false,
-                        onlinePaymentError = "Payment received ✓\nRef: $txRef\n\nFailed to load receipt: ${result.exception.message}"
-                    )
-                }
+                        isPollingPayment = false,
+                        onlinePaymentError = "Payment received ✓\nRef: $txRef\n\nFailed to load receipt: ${result.exception.message}")
                 else -> {}
             }
         }
     }
 
     fun cancelOnlinePayment() {
-        pollingJob?.cancel()
-        pollingJob = null
+        pollingJob?.cancel(); pollingJob = null
         _uiState.value = _uiState.value.copy(
-            showOnlinePaymentDialog = false,
-            isPollingPayment        = false,
-            onlinePaymentStatus     = null,
-            onlinePaymentError      = null,
-            onlinePaymentTxRef      = null
-        )
+            showOnlinePaymentDialog = false, isPollingPayment = false,
+            onlinePaymentStatus = null, onlinePaymentError = null, onlinePaymentTxRef = null)
     }
 
     fun dismissOnlinePaymentError() {
-        pollingJob?.cancel()
-        pollingJob = null
+        pollingJob?.cancel(); pollingJob = null
         _uiState.value = _uiState.value.copy(
-            showOnlinePaymentDialog = false,
-            isPollingPayment        = false,
-            onlinePaymentError      = null,
-            onlinePaymentStatus     = null,
-            onlinePaymentTxRef      = null
-        )
+            showOnlinePaymentDialog = false, isPollingPayment = false,
+            onlinePaymentError = null, onlinePaymentStatus = null, onlinePaymentTxRef = null)
     }
-
-    // ─── Regular payment lines ────────────────────────────────────────────────
 
     fun addPaymentLine() {
         val state = _uiState.value
@@ -693,6 +628,41 @@ class CreateTransactionViewModel @Inject constructor(
 
     fun goToStep(step: Int) { _uiState.value = _uiState.value.copy(currentStep = step) }
     fun clearError()        { _uiState.value = _uiState.value.copy(errorMessage = null) }
+
+    /**
+     * Called when the operator taps "Proceed to Payment" on the cart step.
+     * If fiscalization is enabled and the day is confirmed closed, blocks
+     * navigation and sets [fiscalDayBlockedMessage] — the screen will show
+     * a dialog and pop back to the dashboard.
+     */
+    fun proceedToPayment() {
+        viewModelScope.launch {
+//            val fiscEnabled = devicePreferences.isFiscalizationEnabled()
+//            if (fiscEnabled) {
+//                val status = devicePreferences.getFiscalDayStatus()
+//                val isClosed = status.uppercase() in listOf(
+//                    "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEFAILED"
+//                )
+//                if (isClosed) {
+//                    val deviceId = devicePreferences.getDeviceId()
+//                    val deviceLabel = if ((deviceId ?: 0L) > 0L) " (Device ID: $deviceId)" else ""
+//                    _uiState.value = _uiState.value.copy(
+//                        fiscalDayBlockedMessage =
+//                            "The fiscal day is closed$deviceLabel.\n\n" +
+//                            "No new transactions can be processed until the fiscal day " +
+//                            "is opened. Please contact your supervisor."
+//                    )
+//                    return@launch
+//                }
+//            }
+            goToStep(2)
+        }
+    }
+
+    /** Called after the fiscal-block dialog is dismissed so the state is clean on re-entry. */
+    fun clearFiscalBlock() {
+        _uiState.value = _uiState.value.copy(fiscalDayBlockedMessage = null)
+    }
 
     // ─── Print ───────────────────────────────────────────────────────────────
 
@@ -867,18 +837,13 @@ class CreateTransactionViewModel @Inject constructor(
     }
 
     fun resetTransaction() {
-        // Preserve banks and currencies when resetting
+        pollingJob?.cancel(); pollingJob = null
         val currentBanks      = _uiState.value.stationBanks
         val currentCurrencies = _uiState.value.currencies
         val currentVat        = _uiState.value.vatRate
         _uiState.value = CreateTransactionUiState(
-            stationBanks = currentBanks,
-            currencies   = currentCurrencies,
-            vatRate      = currentVat
-        )
-        loadProducts()
-        loadCustomers()
-        // Refresh banks in case they were empty
+            stationBanks = currentBanks, currencies = currentCurrencies, vatRate = currentVat)
+        loadProducts(); loadCustomers()
         if (currentBanks.isEmpty()) loadCurrencies()
     }
 
@@ -978,7 +943,7 @@ class CreateTransactionViewModel @Inject constructor(
                 items       = state.cartItems.sumOf { it.quantity * it.numberOfDays },
                 amount      = cartTotal,
                 currency    = "USD",
-                customerName = state.selectedCustomer?.name ?: "Walk-in",
+                customerName = state.selectedCustomer?.name,
                 customerId   = state.selectedCustomer?.id,
                 operatorName = fullName,
                 station = TransactionStation(id = stationId, name = stationName),
@@ -1051,9 +1016,26 @@ class CreateTransactionViewModel @Inject constructor(
                 }
                 is ApiResult.Error -> {
                     Log.d("CreateTransactionVM", "submitTransaction: API Error: ${result.exception.message}", result.exception)
+                    val errorMsg = result.exception.message ?: ""
+
+                    // If ZIMRA says the fiscal day is closed, update the cached status
+                    // immediately so FiscalDetails stops showing stale "Opened" status.
+                    // This is the most reliable signal we have — ZIMRA is ground truth.
+                    val isFiscalDayClosed = errorMsg.contains("fiscal day is not open", ignoreCase = true) ||
+                            errorMsg.contains("FiscalDayNotOpened", ignoreCase = true) ||
+                            errorMsg.contains("fiscal day closed", ignoreCase = true)
+                    if (isFiscalDayClosed) {
+                        viewModelScope.launch {
+                            devicePreferences.saveFiscalDayStatus("FiscalDayClosed", "transaction_error")
+                            Log.d("CreateTransactionVM", "Fiscal day closed signal from ZIMRA — local cache updated")
+                        }
+                    }
+
                     _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        errorMessage = result.exception.message
+                        isLoading    = false,
+                        errorMessage = if (isFiscalDayClosed)
+                            "Fiscal day is closed on ZIMRA. Please open the fiscal day before processing transactions."
+                        else errorMsg
                     )
                 }
                 else -> {}

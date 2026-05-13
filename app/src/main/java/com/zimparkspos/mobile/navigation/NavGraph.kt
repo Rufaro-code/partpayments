@@ -38,7 +38,6 @@ import com.zimparkspos.mobile.presentation.supervisor.settings.quotation.CreateQ
 import com.zimparkspos.mobile.presentation.supervisor.settings.products.ManageProductsScreen
 import com.zimparkspos.mobile.presentation.supervisor.settings.products.ProductFormScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.CloseShiftReviewScreen
-import com.zimparkspos.mobile.presentation.supervisor.shift.OpenShiftScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftManagementScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftSummaryScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.SupervisorTransactionReviewScreen
@@ -154,9 +153,6 @@ fun NavGraph(
         }
         composable(NavRoutes.VOID_TRANSACTIONS) {
             CreditNoteScreen(navController = navController, defaultTab = 1)
-        }
-        composable(NavRoutes.OPEN_SHIFT) {
-            OpenShiftScreen(navController = navController)
         }
         composable(NavRoutes.REPORTS) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -21,7 +21,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
 import com.zimparkspos.mobile.domain.model.CloseShiftData
-import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -313,5 +312,16 @@ fun CloseShiftReviewContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun ShiftInfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text = label, color = Color.Gray, fontSize = 14.sp)
+        Text(text = value, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
     }
 }

@@ -255,30 +255,56 @@ class TransactionDetailViewModel @Inject constructor(
 
     fun reprintEntryTickets() {
         val txn = _uiState.value.transaction ?: return
-        if (_uiState.value.isTicketsPrinted) return  // once-off
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             printerManager.init()
             val entryTickets = _uiState.value.entryTickets
-            // Print each ticket sequentially, awaiting each one to complete
+            var lastResult: com.zimparkspos.mobile.core.printer.PrintResult =
+                com.zimparkspos.mobile.core.printer.PrintResult.NotAvailable
+
+            // Unique 4-digit ref per ticket in this print run — no duplicates
+            val usedRefs = mutableSetOf<Int>()
+            fun uniqueFourDigitRef(): String {
+                var n: Int
+                do { n = (1000..9999).random() } while (!usedRefs.add(n))
+                return n.toString()
+            }
+
             entryTickets.forEachIndexed { index, entry ->
                 val ticketData = com.zimparkspos.mobile.core.printer.EntryTicketData(
-                    ticketNo    = entry.txRef,
-                    parkName    = "Zimbabwe National Parks",
-                    date        = entry.createdAt,
-                    entryType   = entry.productDescr,
-                    vehiclePlate= null,
-                    txRef       = txn.ref,
-                    receiptNo   = txn.receipt?.receiptNumber ?: "",
-                    qrContent   = txn.receipt?.receiptNumber?.let { "https://fdms.zimra.co.zw/verify/$it" } ?: ""
+                    ticketNo     = txn.ref,               // same as main transaction ref
+                    parkName     = "Zimbabwe National Parks",
+                    date         = entry.createdAt,
+                    entryType    = entry.productDescr,
+                    vehiclePlate = null,
+                    txRef        = uniqueFourDigitRef(),   // unique 4-digit per ticket
+                    receiptNo    = txn.receipt?.receiptNumber ?: "",
+                    qrContent    = txn.receipt?.receiptNumber
+                        ?.let { "https://fdms.zimra.co.zw/verify/$it" } ?: ""
                 )
-                printerManager.printEntryTicket(ticketData)
-                // Small delay between prints
-                if (index < entryTickets.size - 1) {
-                    kotlinx.coroutines.delay(200)
-                }
+                lastResult = printerManager.printEntryTicket(ticketData)
+                if (index < entryTickets.size - 1) kotlinx.coroutines.delay(200)
             }
-            devicePreferences.markEntryTicketsPrinted(txn.ref)
-            _uiState.value = _uiState.value.copy(isTicketsPrinted = true)
+
+            val printedOk = lastResult is com.zimparkspos.mobile.core.printer.PrintResult.Success
+            if (printedOk) devicePreferences.markEntryTicketsPrinted(txn.ref)
+
+            _uiState.value = _uiState.value.copy(
+                isTicketsPrinted = printedOk,
+                successMessage = when {
+                    printedOk -> "Entry tickets printed ✓"
+                    lastResult is com.zimparkspos.mobile.core.printer.PrintResult.NotAvailable ->
+                        "Printer offline — connect printer and try again"
+                    lastResult is com.zimparkspos.mobile.core.printer.PrintResult.NoPaper ->
+                        "Out of paper — reload and try again"
+                    else -> "Print failed — try again"
+                }
+            )
         }
+    }
+
+    /** Deliberately reprint even though tickets were already printed once. */
+    fun forceReprintEntryTickets() {
+        _uiState.value = _uiState.value.copy(isTicketsPrinted = false)
+        reprintEntryTickets()
     }
 }

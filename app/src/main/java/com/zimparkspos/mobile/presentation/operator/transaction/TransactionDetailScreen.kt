@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -129,6 +128,7 @@ fun TransactionDetailScreen(
                     modifier         = Modifier.padding(padding),
                     onReprint        = { viewModel.reprintReceipt() },
                     onReprintEntry   = { viewModel.reprintEntryTickets() },
+                    onForceReprintEntry = { viewModel.forceReprintEntryTickets() },
                     onIssueCreditNote = { viewModel.showCreditNoteSheet() },
                     onVoid           = { viewModel.showVoidDialog() }
                 )
@@ -147,6 +147,7 @@ fun TransactionDetailContent(
     modifier: Modifier = Modifier,
     onReprint: () -> Unit,
     onReprintEntry: () -> Unit,
+    onForceReprintEntry: () -> Unit = onReprintEntry,
     onIssueCreditNote: () -> Unit,
     onVoid: () -> Unit
 ) {
@@ -170,13 +171,10 @@ fun TransactionDetailContent(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            colors = CardDefaults.cardColors(containerColor = ZimGreen),
             elevation = CardDefaults.cardElevation(4.dp)
         ) {
-            Column(modifier = Modifier
-                .background(Brush.horizontalGradient(listOf(ZimGreen, ZimGreenLight)))
-                .padding(16.dp)
-            ) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -228,10 +226,10 @@ fun TransactionDetailContent(
                     HorizontalDivider()
                     Spacer(modifier = Modifier.height(8.dp))
                     val requestedBy = transaction.voidRequestedBy?.takeIf { it.isNotBlank() }
-                    ?: transaction.operatorName
-                TxDetailRow("Requested By", requestedBy)
-                transaction.voidReason?.let { TxDetailRow("Void Reason", it) }
-                transaction.voidedBy?.let { TxDetailRow("Voided By", it) }
+                        ?: transaction.operatorName
+                    TxDetailRow("Requested By", requestedBy)
+                    transaction.voidReason?.let { TxDetailRow("Void Reason", it) }
+                    transaction.voidedBy?.let { TxDetailRow("Voided By", it) }
                 }
             }
         }
@@ -320,35 +318,50 @@ fun TransactionDetailContent(
                     }
                 }
 
-                // Entry Tickets — once-off print
+                // Entry Tickets
                 if (transaction.hasEntry && entryTicketCount > 0) {
                     if (!isTicketsPrinted) {
+                        // Not yet printed or last attempt failed → show Print button
                         OutlinedButton(
                             onClick  = onReprintEntry,
                             modifier = Modifier.fillMaxWidth(),
                             shape    = RoundedCornerShape(8.dp),
                             colors   = ButtonDefaults.outlinedButtonColors(contentColor = ZimGreen)
                         ) {
-                            Icon(Icons.Default.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = "Print $entryTicketCount Entry Ticket${if (entryTicketCount > 1) "s" else ""}", fontWeight = FontWeight.SemiBold)
+                            Icon(Icons.Default.ConfirmationNumber, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Print $entryTicketCount Entry Ticket${if (entryTicketCount > 1) "s" else ""}",
+                                fontWeight = FontWeight.SemiBold)
                         }
                     } else {
+                        // Successfully printed → show confirmation + separate Reprint button
+                        // so accidental taps don't duplicate tickets
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape    = RoundedCornerShape(8.dp),
-                            colors   = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFFE8F5E9))
+                            colors   = CardDefaults.cardColors(
+                                containerColor = androidx.compose.ui.graphics.Color(0xFFE8F5E9))
                         ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                            Row(modifier = Modifier.padding(12.dp).fillMaxWidth(),
                                 horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.CheckCircle, null,
                                     tint = ZimGreen, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Entry tickets already printed", fontSize = 13.sp, color = ZimGreen)
+                                Text("Entry tickets printed", fontSize = 13.sp, color = ZimGreen)
                             }
+                        }
+                        OutlinedButton(
+                            onClick  = onForceReprintEntry,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape    = RoundedCornerShape(8.dp),
+                            colors   = ButtonDefaults.outlinedButtonColors(
+                                contentColor = ZimGreen.copy(alpha = 0.7f))
+                        ) {
+                            Icon(Icons.Default.Print, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Reprint Entry Ticket${if (entryTicketCount > 1) "s" else ""}",
+                                fontSize = 13.sp)
                         }
                     }
                 }

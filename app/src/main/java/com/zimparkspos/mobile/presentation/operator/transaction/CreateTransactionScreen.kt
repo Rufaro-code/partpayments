@@ -48,7 +48,11 @@ import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimTextSecondary
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import kotlinx.coroutines.delay
+<<<<<<< HEAD
 import com.zimparkspos.mobile.navigation.NavRoutes
+=======
+
+>>>>>>> 53e2d3d (Print ticket)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateTransactionScreen(

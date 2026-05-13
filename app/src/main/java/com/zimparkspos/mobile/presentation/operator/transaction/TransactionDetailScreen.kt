@@ -334,7 +334,12 @@ fun TransactionDetailContent(
                                 fontWeight = FontWeight.SemiBold)
                         }
                     } else {
+<<<<<<< HEAD
                         // Successfully printed — confirmation only, no reprint allowed
+=======
+                        // Successfully printed → show confirmation + separate Reprint button
+                        // so accidental taps don't duplicate tickets
+>>>>>>> 53e2d3d (Print ticket)
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape    = RoundedCornerShape(8.dp),
@@ -349,6 +354,18 @@ fun TransactionDetailContent(
                                 Spacer(Modifier.width(6.dp))
                                 Text("Entry tickets printed", fontSize = 13.sp, color = ZimGreen)
                             }
+                        }
+                        OutlinedButton(
+                            onClick  = onForceReprintEntry,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape    = RoundedCornerShape(8.dp),
+                            colors   = ButtonDefaults.outlinedButtonColors(
+                                contentColor = ZimGreen.copy(alpha = 0.7f))
+                        ) {
+                            Icon(Icons.Default.Print, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Reprint Entry Ticket${if (entryTicketCount > 1) "s" else ""}",
+                                fontSize = 13.sp)
                         }
                     }
                 }

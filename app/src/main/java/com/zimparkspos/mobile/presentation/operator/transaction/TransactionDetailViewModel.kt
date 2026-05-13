@@ -267,6 +267,7 @@ class TransactionDetailViewModel @Inject constructor(
                 var n: Int
                 do { n = (1000..9999).random() } while (!usedRefs.add(n))
                 return n.toString()
+<<<<<<< HEAD
             }
 
             entryTickets.forEachIndexed { index, entry ->
@@ -294,6 +295,26 @@ class TransactionDetailViewModel @Inject constructor(
                 if (index < entryTickets.size - 1) kotlinx.coroutines.delay(200)
             }
 
+=======
+            }
+
+            entryTickets.forEachIndexed { index, entry ->
+                val ticketData = com.zimparkspos.mobile.core.printer.EntryTicketData(
+                    ticketNo     = txn.ref,               // same as main transaction ref
+                    parkName     = "Zimbabwe National Parks",
+                    date         = entry.createdAt,
+                    entryType    = entry.productDescr,
+                    vehiclePlate = null,
+                    txRef        = uniqueFourDigitRef(),   // unique 4-digit per ticket
+                    receiptNo    = txn.receipt?.receiptNumber ?: "",
+                    qrContent    = txn.receipt?.receiptNumber
+                        ?.let { "https://fdms.zimra.co.zw/verify/$it" } ?: ""
+                )
+                lastResult = printerManager.printEntryTicket(ticketData)
+                if (index < entryTickets.size - 1) kotlinx.coroutines.delay(200)
+            }
+
+>>>>>>> 53e2d3d (Print ticket)
             val printedOk = lastResult is com.zimparkspos.mobile.core.printer.PrintResult.Success
             if (printedOk) devicePreferences.markEntryTicketsPrinted(txn.ref)
 

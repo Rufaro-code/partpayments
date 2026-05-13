@@ -299,10 +299,19 @@ class TransactionDetailViewModel @Inject constructor(
             }
 
             entryTickets.forEachIndexed { index, entry ->
+                // Format the ISO createdAt timestamp into a readable date/time
+                val formattedDate = try {
+                    val dt = java.time.LocalDateTime.parse(
+                        entry.createdAt.take(19),
+                        java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
+                    )
+                    dt.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy hh:mm a"))
+                } catch (_: Exception) { entry.createdAt }
+
                 val ticketData = com.zimparkspos.mobile.core.printer.EntryTicketData(
                     ticketNo     = txn.ref,               // same as main transaction ref
                     parkName     = "Zimbabwe National Parks",
-                    date         = entry.createdAt,
+                    date         = formattedDate,          // nicely formatted
                     entryType    = entry.productDescr,
                     vehiclePlate = null,
                     txRef        = uniqueFourDigitRef(),   // unique 4-digit per ticket

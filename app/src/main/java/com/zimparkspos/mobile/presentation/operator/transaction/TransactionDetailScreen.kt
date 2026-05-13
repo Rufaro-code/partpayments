@@ -334,8 +334,7 @@ fun TransactionDetailContent(
                                 fontWeight = FontWeight.SemiBold)
                         }
                     } else {
-                        // Successfully printed → show confirmation + separate Reprint button
-                        // so accidental taps don't duplicate tickets
+                        // Successfully printed — confirmation only, no reprint allowed
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape    = RoundedCornerShape(8.dp),
@@ -350,18 +349,6 @@ fun TransactionDetailContent(
                                 Spacer(Modifier.width(6.dp))
                                 Text("Entry tickets printed", fontSize = 13.sp, color = ZimGreen)
                             }
-                        }
-                        OutlinedButton(
-                            onClick  = onForceReprintEntry,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape    = RoundedCornerShape(8.dp),
-                            colors   = ButtonDefaults.outlinedButtonColors(
-                                contentColor = ZimGreen.copy(alpha = 0.7f))
-                        ) {
-                            Icon(Icons.Default.Print, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Reprint Entry Ticket${if (entryTicketCount > 1) "s" else ""}",
-                                fontSize = 13.sp)
                         }
                     }
                 }
@@ -427,7 +414,7 @@ fun VoidTransactionDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = ZimRed) },
+        icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFE53935)) },
         title = { Text("Void Transaction", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -446,7 +433,7 @@ fun VoidTransactionDialog(
             Button(
                 onClick = onConfirm,
                 enabled = reason.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = ZimRed)
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935))
             ) {
                 Text("Void Transaction", color = Color.White)
             }

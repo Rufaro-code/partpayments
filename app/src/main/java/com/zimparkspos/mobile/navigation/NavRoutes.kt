@@ -17,6 +17,7 @@ object NavRoutes {
     const val CASH_UP             = "cash_up"
     const val ACCOUNTS            = "accounts"
     const val ACCOUNT_DETAIL      = "account_detail/{name}/{customerId}"
+    const val ADD_CUSTOMER = "add_customer"
 
     // Operator Dashboard Detail Pages
     const val REVENUE_DETAIL      = "revenue_detail"

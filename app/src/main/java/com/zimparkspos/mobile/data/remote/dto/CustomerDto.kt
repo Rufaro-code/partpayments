@@ -6,5 +6,19 @@ data class CustomerResponse(
     val email: String,
     val phone: String,
     val type: String,
-    val nationality: String
+    val nationality: String,
+    val tin: String = "",
+    val vatNumber: String = ""
+)
+
+
+data class CreateCustomerRequest(
+    val name: String,
+    val type: String,
+    val nationality: String,
+    val phone: String,
+    val email: String,
+    val idNumber: String,
+    val tin: String,
+    val vatNumber: String
 )

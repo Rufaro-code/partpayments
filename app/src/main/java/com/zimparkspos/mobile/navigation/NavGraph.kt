@@ -42,6 +42,7 @@ import com.zimparkspos.mobile.presentation.supervisor.shift.OpenShiftScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftManagementScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.ShiftSummaryScreen
 import com.zimparkspos.mobile.presentation.supervisor.shift.SupervisorTransactionReviewScreen
+import com.zimparkspos.mobile.presentation.operator.accounts.AddCustomerScreen
 
 @Composable
 fun NavGraph(
@@ -119,6 +120,9 @@ fun NavGraph(
                 name          = backStackEntry.arguments?.getString("name") ?: "",
                 customerId    = backStackEntry.arguments?.getString("customerId") ?: ""
             )
+        }
+        composable(NavRoutes.ADD_CUSTOMER) {
+            AddCustomerScreen(navController = navController)
         }
         composable(NavRoutes.REVENUE_DETAIL) {
             RevenueDetailScreen(navController = navController)

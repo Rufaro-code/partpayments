@@ -74,6 +74,18 @@ fun AccountsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+
+            // ── Add Customer button ────────────────────────────────────────────
+            Button(
+                onClick  = { navController.navigate(NavRoutes.ADD_CUSTOMER) },
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape    = RoundedCornerShape(10.dp),
+                colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Add Customer", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
             // Search
             OutlinedTextField(
                 value = uiState.searchQuery,

@@ -167,6 +167,8 @@ fun CustomerDetailContent(
                 CustomerDetailRow("Phone", targetCustomer.phone)
                 CustomerDetailRow("Email", targetCustomer.email)
                 CustomerDetailRow("ID", targetCustomer.id)
+                CustomerDetailRow("TIN", targetCustomer.tin ?: "N/A")
+                CustomerDetailRow("VAT Number", targetCustomer.vatNumber ?: "N/A")
             }
         }
 

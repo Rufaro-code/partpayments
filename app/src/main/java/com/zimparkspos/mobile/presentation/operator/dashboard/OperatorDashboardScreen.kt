@@ -64,6 +64,17 @@ fun OperatorDashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+
+    // Stop background polling whenever the operator leaves this screen (e.g. opens
+    // CreateTransactionScreen). The 15-second poll makes network calls — if the token
+    // expires mid-call while the operator is on a different screen, SessionExpiredInterceptor
+    // fires and navigates to Login immediately. Restarting on re-entry keeps the dashboard
+    // data fresh while never polling mid-transaction.
+    DisposableEffect(Unit) {
+        viewModel.startPolling()
+        onDispose { viewModel.stopPolling() }
+    }
+
     val isBlind       = !uiState.permissions.contains("BLIND_CASHUP")
     val canCloseShift =  uiState.permissions.contains("CLOSE_SHIFT")
     LaunchedEffect(uiState.navigateTo) {
@@ -81,7 +92,10 @@ fun OperatorDashboardScreen(
         return@OperatorDashboardScreen
     }
 
-    // ── Shift closed — show "No Active Shift" with explicit Sign Out ──────────
+    // ── Shift closed — show "No Active Shift" with Sign Out button ────────────
+    // DO NOT use LaunchedEffect(Unit) auto-logout here. OperatorDashboardScreen
+    // stays composed in the back stack while CreateTransactionScreen is on top.
+    // A timed auto-logout would fire mid-transaction and kick the operator out.
     if (!uiState.isShiftOpen) {
         Box(
             modifier = Modifier
@@ -90,9 +104,7 @@ fun OperatorDashboardScreen(
             contentAlignment = Alignment.Center
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(32.dp),
+                modifier = Modifier.fillMaxWidth().padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
@@ -318,7 +330,6 @@ private fun DashboardHeader(
 }
 
 // ─── Shift Banner Card ────────────────────────────────────────────────────────
-
 
 @Composable
 private fun ShiftBannerCard(

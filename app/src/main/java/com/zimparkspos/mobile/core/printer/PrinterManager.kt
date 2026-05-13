@@ -182,14 +182,17 @@ class PrinterManager @Inject constructor(
         lines += L.SmallCenter("Official Receipt")
         lines += L.SmallCenter("VAT ${d.vatRate}% Inclusive")
         lines += L.Divider
-        lines += L.Row("Ref :",      d.ref)
-        lines += L.Row("Operator :", d.operatorName)
+        lines += L.Row("Ref :",        d.ref)
+        if (d.receiptNo.isNotBlank()) lines += L.Row("Receipt No :", d.receiptNo)
+        lines += L.Row("Operator :",   d.operatorName)
         lines += L.Row("Shift :",    d.shiftId)
         lines += L.Row("Date :",     d.date)
         lines += L.Row("Time :",     d.time)
         lines += L.Row("Customer :", d.customerName ?: "Walk-in")
         if (d.vehiclePlate.isNotBlank()) {
-            lines += L.Row("Plate :", d.vehiclePlate)
+            lines += L.Divider
+            lines += L.Bold("VEHICLE", "")
+            lines += L.Row("Plate :",      d.vehiclePlate)
             val makeModel = listOf(d.vehicleMake, d.vehicleModel).filter { it.isNotBlank() }.joinToString(" ")
             if (makeModel.isNotBlank()) lines += L.Row("Make/Model :", makeModel)
             if (d.vehicleColour.isNotBlank()) lines += L.Row("Colour :", d.vehicleColour)
@@ -211,13 +214,11 @@ class PrinterManager @Inject constructor(
             lines += L.SmallCenter("https://fdms.zimra.co.zw")
         }
         lines += L.Divider
-        // ── ZIMRA Fiscal block ──────────────────────────────────────────────
-        // Device ID is always printed when available (independent of fiscal status)
-        if (d.fiscalDeviceId.isNotBlank())         lines += L.Row("Device ID",           d.fiscalDeviceId)
-        if (d.fiscalDayNo.isNotBlank())            lines += L.Row("Fiscal Day No",        d.fiscalDayNo)
-        if (d.fiscalVerificationCode.isNotBlank()) lines += L.Row("Code",                 d.fiscalVerificationCode)
-        if (d.zimraInvoiceNo.isNotBlank())         lines += L.Row("Fiscal Receipt ID",    d.zimraInvoiceNo)
-        // If fiscalization failed, print the reason so the hard copy reflects it
+        // ── ZIMRA Fiscal block (after QR, matching FDMS receipt standard) ───
+        if (d.fiscalDeviceId.isNotBlank())         lines += L.Row("Device ID :",         d.fiscalDeviceId)
+        if (d.fiscalDayNo.isNotBlank())            lines += L.Row("Fiscal Day No :",     d.fiscalDayNo)
+        if (d.fiscalVerificationCode.isNotBlank()) lines += L.Row("Code :",              d.fiscalVerificationCode)
+        if (d.zimraInvoiceNo.isNotBlank())         lines += L.Row("Fiscal Receipt ID :", d.zimraInvoiceNo)
         if (!d.fiscalFailedReason.isNullOrBlank()) {
             lines += L.SmallCenter("-- Fiscalization Failed --")
             lines += L.SmallCenter(d.fiscalFailedReason)
@@ -336,6 +337,7 @@ data class TransactionReceiptData(
     val subTotal: String, val vatRate: String, val vatAmount: String, val total: String,
     val payments: List<ReceiptPayment>, val shiftId: String = "",
     val qrContent: String = "",
+    val receiptNo: String = "",           // FDMS receipt number e.g. "REC-7549769"
     val fiscalVerificationCode: String = "",
     val fiscalDeviceId: String = "",
     val fiscalDayNo: String = "",

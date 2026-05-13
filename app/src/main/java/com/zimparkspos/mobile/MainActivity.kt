@@ -96,9 +96,26 @@ class MainActivity : ComponentActivity() {
                             startDestination.value = NavRoutes.startDestinationForRole(role)
                         }
 
-                        // Handle 401 — redirect to login
+                        // Handle 401 — redirect to login, but NEVER interrupt mid-transaction.
+                        // Kicking the operator to Login while they're on the payment/transaction
+                        // screen causes data loss. Let them finish; the next screen navigation
+                        // will catch the expired session naturally.
                         sessionExpiredInterceptor.onSessionExpired = {
                             lifecycleScope.launch {
+                                val currentRoute = navController
+                                    .currentBackStackEntry?.destination?.route ?: ""
+                                val transactionRoutes = listOf(
+                                    NavRoutes.CREATE_TRANSACTION,
+                                    NavRoutes.TRANSACTION_HISTORY,
+                                    NavRoutes.TRANSACTION_DETAIL
+                                )
+                                if (transactionRoutes.any { currentRoute.startsWith(it) }) {
+                                    // Mid-transaction — silently skip logout.
+                                    // AuthInterceptor will retry with a refreshed token anyway;
+                                    // if THAT also fails the API call will return an error
+                                    // which is shown in the UI without kicking the user out.
+                                    return@launch
+                                }
                                 sessionManager.clearSession()
                                 navController.navigate(NavRoutes.LOGIN) {
                                     popUpTo(0) { inclusive = true }

@@ -105,13 +105,22 @@ fun CreateTransactionScreen(
         )
     }
 
-    if (uiState.successTransaction != null) {
+    val successTransaction = uiState.successTransaction
+    if (successTransaction != null) {
+        // vatRate comes from a separate API call that may fail or not yet have loaded.
+        // Fall back to the vatRate embedded in the transaction response so the success
+        // screen always renders after a successful submission.
+        val vatRate = uiState.vatRate ?: VatResponse(
+            id        = 0L,
+            zwgRate   = successTransaction.vatRate.toInt(),
+            otherRate = successTransaction.vatRate
+        )
         TransactionSuccessScreen(
-            transaction = uiState.successTransaction!!,
+            transaction = successTransaction,
             entryTicketCount = uiState.entryTicketCount,
             isLoadingEntryTickets = uiState.isLoadingEntryTickets,
             paymentLines = uiState.paymentLines,
-            vatRate = uiState.vatRate!!,
+            vatRate = vatRate,
             isFetchingFiscal     = uiState.isFetchingFiscal,
             onDone = {
                 viewModel.resetTransaction()
@@ -1458,7 +1467,10 @@ fun ReceiptCard(
             Spacer(Modifier.height(8.dp))
 
             // ── Transaction meta ───────────────────────────────────────────────
-            ReceiptDetailRow("Ref :",      transaction.ref)
+            ReceiptDetailRow("Ref :",        transaction.ref)
+            transaction.receipt?.receiptNumber?.takeIf { it.isNotBlank() }?.let {
+                ReceiptDetailRow("Receipt No :", it)
+            }
             ReceiptDetailRow("Operator :", transaction.operatorName)
             ReceiptDetailRow("Shift :",    transaction.shiftId)
             ReceiptDetailRow("Date :",     transaction.txDate)
@@ -1468,6 +1480,17 @@ fun ReceiptCard(
             // ── Vehicle details (shown only when vehicle was recorded) ─────────
             transaction.vehicle?.let { v ->
                 if (v.plate.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "VEHICLE",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        color = Color.Gray,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(4.dp))
                     ReceiptDetailRow("Plate :", v.plate)
                     val makeModel = listOf(v.make, v.model).filter { it.isNotBlank() }.joinToString(" ")
                     if (makeModel.isNotBlank()) ReceiptDetailRow("Make/Model :", makeModel)
@@ -1649,6 +1672,21 @@ private fun FiscalSection(transaction: TransactionResponse, isFetchingFiscal: Bo
     val fiscalStatus = receipt?.fiscalStatus
     val deviceId     = transaction.virtualDeviceId
 
+    val hasSomethingToShow = !deviceId.isNullOrBlank() || fiscalStatus != null || isFetchingFiscal
+    if (!hasSomethingToShow) return
+
+    Spacer(Modifier.height(4.dp))
+    HorizontalDivider()
+    Spacer(Modifier.height(4.dp))
+    Text(
+        text = "FISCAL DETAILS",
+        fontWeight = FontWeight.Bold,
+        fontSize = 11.sp,
+        color = Color.Gray,
+        modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(Modifier.height(4.dp))
+
     // Device ID is always on the root transaction — show whenever it is non-blank
     if (!deviceId.isNullOrBlank()) {
         ReceiptDetailRow("Device ID :", deviceId)
@@ -1658,6 +1696,7 @@ private fun FiscalSection(transaction: TransactionResponse, isFetchingFiscal: Bo
         "SUCCESS" -> {
             // All fiscal fields should be populated — show each if present
             receipt?.fiscalDay
+                ?.let { it.toBigDecimalOrNull()?.toInt()?.toString() ?: it }
                 ?.takeIf { it.isNotBlank() }
                 ?.let { ReceiptDetailRow("Fiscal Day No :", it) }
             receipt?.fiscalVerificationCode

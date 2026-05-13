@@ -648,30 +648,40 @@ class CreateTransactionViewModel @Inject constructor(
 
     /**
      * Called when the operator taps "Proceed to Payment" on the cart step.
+     *
+     * Checks the cached fiscal day status BEFORE navigating to step 2.
      * If fiscalization is enabled and the day is confirmed closed, blocks
      * navigation and sets [fiscalDayBlockedMessage] — the screen will show
      * a dialog and pop back to the dashboard.
+     *
+     * Only blocks when status is explicitly "Closed" — an empty/unknown status
+     * (e.g. device not yet synced) is allowed through so non-fiscal stations
+     * are unaffected.
      */
     fun proceedToPayment() {
         viewModelScope.launch {
-//            val fiscEnabled = devicePreferences.isFiscalizationEnabled()
-//            if (fiscEnabled) {
-//                val status = devicePreferences.getFiscalDayStatus()
-//                val isClosed = status.uppercase() in listOf(
-//                    "CLOSED", "FISCALDAYCLOSED", "FISCALDAYCLOSEFAILED"
-//                )
-//                if (isClosed) {
-//                    val deviceId = devicePreferences.getDeviceId()
-//                    val deviceLabel = if ((deviceId ?: 0L) > 0L) " (Device ID: $deviceId)" else ""
-//                    _uiState.value = _uiState.value.copy(
-//                        fiscalDayBlockedMessage =
-//                            "The fiscal day is closed$deviceLabel.\n\n" +
-//                            "No new transactions can be processed until the fiscal day " +
-//                            "is opened. Please contact your supervisor."
-//                    )
-//                    return@launch
-//                }
-//            }
+            val fiscEnabled = devicePreferences.isFiscalizationEnabled()
+            if (fiscEnabled) {
+                // Check the cached fiscal day status — updated by DashboardViewModel.resolveFiscalDevice()
+                // on every app launch. No timestamp needed: just check the status string directly.
+                val status = devicePreferences.getFiscalDayStatus()
+                val isClosed = status.isNotBlank() && (
+                        status.equals("FiscalDayClosed",        ignoreCase = true) ||
+                                status.equals("FiscalDayCloseFailed",   ignoreCase = true) ||
+                                status.uppercase().let { it.contains("CLOSED") && !it.contains("OPENED") }
+                        )
+                if (isClosed) {
+                    val deviceId    = devicePreferences.getDeviceId()
+                    val deviceLabel = if ((deviceId ?: 0L) > 0L) " (Device ID: $deviceId)" else ""
+                    _uiState.value = _uiState.value.copy(
+                        fiscalDayBlockedMessage =
+                        "Fiscal day is closed$deviceLabel.\n\n" +
+                                "Open the fiscal day on the FDMS portal before processing transactions.\n\n" +
+                                "If you have already opened it, go to Fiscal Details and tap Refresh."
+                    )
+                    return@launch
+                }
+            }
             goToStep(2)
         }
     }
@@ -835,17 +845,27 @@ class CreateTransactionViewModel @Inject constructor(
                     lastResult = printerManager.printEntryTicket(ticket)
                 }
             }
+
+            val printedOk = lastResult is PrintResult.Success
+
+            // Only persist printed state when we are certain physical printing happened.
+            // NotAvailable means the printer was offline — do NOT mark as printed so the
+            // operator can retry once the printer is back online.
+            if (printedOk) devicePreferences.markEntryTicketsPrinted(txn.ref)
+
             _uiState.value = _uiState.value.copy(
-                isPrinting   = false,
-                entryTicketsPrinted = lastResult is PrintResult.Success,
+                isPrinting          = false,
+                // Reset to false on any failure so the Print button reappears
+                entryTicketsPrinted = printedOk,
                 printMessage = when (lastResult) {
                     is PrintResult.Success      -> "Entry tickets printed ✓"
-                    is PrintResult.NotAvailable -> "Printer not available on this device"
-                    is PrintResult.NoPaper      -> "Out of paper — please reload"
-                    else                        -> "Print error"
+                    is PrintResult.NotAvailable -> "Printer offline — connect and try again"
+                    is PrintResult.NoPaper      -> "Out of paper — reload and try again"
+                    is PrintResult.Busy         -> "Printer busy — wait and try again"
+                    is PrintResult.Overheat     -> "Printer overheating — wait and try again"
+                    else                        -> "Print failed — try again"
                 }
             )
-            if (lastResult is PrintResult.Success) devicePreferences.markEntryTicketsPrinted(txn.ref)
         }
     }
 
@@ -880,6 +900,8 @@ class CreateTransactionViewModel @Inject constructor(
 
     fun submitTransaction() {
         val state = _uiState.value
+        // Guard: ignore taps while a submission is already in flight
+        if (state.isLoading) return
         if (state.cartItems.isEmpty()) {
             Log.d("CreateTransactionVM", "submitTransaction: Cart is empty")
             _uiState.value = state.copy(errorMessage = "Cart is empty.")
@@ -894,168 +916,185 @@ class CreateTransactionViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, errorMessage = null)
 
-            val stationId       = sessionManager.getStationId() ?: ""
-            val stationName     = devicePreferences.getStationName() ?: stationId
-            val fullName        = sessionManager.getFullName() ?: ""
-            val shiftId         = sessionManager.getShiftId() ?: ""
-            // virtualDeviceId = the fiscal device ID stored after sync.
-            // Primary source: DataStore KEY_DEVICE_ID (set by applyFromDb after every sync).
-            // Fallback: Room DB by phone serial.
-            val deviceIdFromPrefs = devicePreferences.getDeviceId()
-            val phoneSerial = devicePreferences.getPhoneSerial()
-            val deviceSerial = devicePreferences.getDeviceSerial()
-            val virtualDeviceIdFromSession = sessionManager.getVirtualDeviceId()
-            Log.d("CreateTransactionVM", "submitTransaction: deviceIdFromPrefs=$deviceIdFromPrefs phoneSerial=$phoneSerial deviceSerial=$deviceSerial sessionVirtualDeviceId=$virtualDeviceIdFromSession")
-            val fallbackDeviceByPhone = localRepo.getByPhoneSerial(phoneSerial)
-            val fallbackDeviceBySerial = deviceSerial?.let { localRepo.getBySerialNo(it) }
-            Log.d("CreateTransactionVM", "submitTransaction: fallbackByPhone=${fallbackDeviceByPhone?.deviceId} fallbackBySerial=${fallbackDeviceBySerial?.deviceId}")
+            try {
 
-            val virtualDeviceId = when {
-                (deviceIdFromPrefs ?: 0L) > 0L -> deviceIdFromPrefs.toString()
-                !virtualDeviceIdFromSession.isNullOrBlank() -> virtualDeviceIdFromSession
-                (fallbackDeviceByPhone?.deviceId ?: 0L) > 0L -> fallbackDeviceByPhone!!.deviceId.toString()
-                (fallbackDeviceBySerial?.deviceId ?: 0L) > 0L -> fallbackDeviceBySerial!!.deviceId.toString()
-                else -> null
-            }
+                val stationId       = sessionManager.getStationId() ?: ""
+                val stationName     = devicePreferences.getStationName() ?: stationId
+                val fullName        = sessionManager.getFullName() ?: ""
+                val shiftId         = sessionManager.getShiftId() ?: ""
+                // virtualDeviceId = the fiscal device ID stored after sync.
+                // Primary source: DataStore KEY_DEVICE_ID (set by applyFromDb after every sync).
+                // Fallback: Room DB by phone serial.
+                val deviceIdFromPrefs = devicePreferences.getDeviceId()
+                val phoneSerial = devicePreferences.getPhoneSerial()
+                val deviceSerial = devicePreferences.getDeviceSerial()
+                val virtualDeviceIdFromSession = sessionManager.getVirtualDeviceId()
+                Log.d("CreateTransactionVM", "submitTransaction: deviceIdFromPrefs=$deviceIdFromPrefs phoneSerial=$phoneSerial deviceSerial=$deviceSerial sessionVirtualDeviceId=$virtualDeviceIdFromSession")
+                val fallbackDeviceByPhone = localRepo.getByPhoneSerial(phoneSerial)
+                val fallbackDeviceBySerial = deviceSerial?.let { localRepo.getBySerialNo(it) }
+                Log.d("CreateTransactionVM", "submitTransaction: fallbackByPhone=${fallbackDeviceByPhone?.deviceId} fallbackBySerial=${fallbackDeviceBySerial?.deviceId}")
 
-            if (virtualDeviceId != null && (deviceIdFromPrefs ?: 0L) == 0L) {
-                val persisted = fallbackDeviceByPhone ?: fallbackDeviceBySerial
-                if (persisted != null && persisted.deviceId > 0) {
-                    devicePreferences.saveLinkedDevice(
-                        deviceSerial  = persisted.deviceSerialNo,
-                        deviceId      = persisted.deviceId,
-                        stationId     = persisted.stationId ?: "",
-                        stationName   = persisted.stationName ?: "",
-                        certValidTill = persisted.certValidTill ?: "",
-                        registeredAt  = persisted.linkedAt ?: ""
-                    )
+                val virtualDeviceId = when {
+                    (deviceIdFromPrefs ?: 0L) > 0L -> deviceIdFromPrefs.toString()
+                    !virtualDeviceIdFromSession.isNullOrBlank() -> virtualDeviceIdFromSession
+                    (fallbackDeviceByPhone?.deviceId ?: 0L) > 0L -> fallbackDeviceByPhone!!.deviceId.toString()
+                    (fallbackDeviceBySerial?.deviceId ?: 0L) > 0L -> fallbackDeviceBySerial!!.deviceId.toString()
+                    else -> null
                 }
-                sessionManager.saveVirtualDeviceId(virtualDeviceId)
-            }
 
-            Log.d("CreateTransactionVM", "submitTransaction: virtualDeviceId=$virtualDeviceId")
+                if (virtualDeviceId != null && (deviceIdFromPrefs ?: 0L) == 0L) {
+                    val persisted = fallbackDeviceByPhone ?: fallbackDeviceBySerial
+                    if (persisted != null && persisted.deviceId > 0) {
+                        devicePreferences.saveLinkedDevice(
+                            deviceSerial  = persisted.deviceSerialNo,
+                            deviceId      = persisted.deviceId,
+                            stationId     = persisted.stationId ?: "",
+                            stationName   = persisted.stationName ?: "",
+                            certValidTill = persisted.certValidTill ?: "",
+                            registeredAt  = persisted.linkedAt ?: ""
+                        )
+                    }
+                    sessionManager.saveVirtualDeviceId(virtualDeviceId)
+                }
 
-            // Block if fiscal device still not found
+                Log.d("CreateTransactionVM", "submitTransaction: virtualDeviceId=$virtualDeviceId")
 
-            val paymentCurrency = state.paymentLines.firstOrNull()?.currency ?: "USD"
-            val vatRateValue = state.vatRate?.let {
-                if (paymentCurrency == "ZWG") it.zwgRate.toDouble()
-                else it.otherRate
-            } ?: 15.5
+                // Block if fiscal device still not found
 
-            // Inclusive VAT back-calculation
-            val vatAmount = cartTotal * vatRateValue / (100 + vatRateValue)
+                val paymentCurrency = state.paymentLines.firstOrNull()?.currency ?: "USD"
+                val vatRateValue = state.vatRate?.let {
+                    if (paymentCurrency == "ZWG") it.zwgRate.toDouble()
+                    else it.otherRate
+                } ?: 15.5
 
-            val vehicle = if (state.addVehicle && state.vehiclePlate.isNotBlank()) {
-                TransactionVehicle(
-                    plate  = state.vehiclePlate,
-                    make   = state.vehicleMake,
-                    model  = state.vehicleModel,
-                    colour = state.vehicleColour
+                // Inclusive VAT back-calculation
+                val vatAmount = cartTotal * vatRateValue / (100 + vatRateValue)
+
+                val vehicle = if (state.addVehicle && state.vehiclePlate.isNotBlank()) {
+                    TransactionVehicle(
+                        plate  = state.vehiclePlate,
+                        make   = state.vehicleMake,
+                        model  = state.vehicleModel,
+                        colour = state.vehicleColour
+                    )
+                } else null
+
+                val request = CreateTransactionRequest(
+                    productCode = state.cartItems.first().productCode,
+                    items       = state.cartItems.sumOf { it.quantity * it.numberOfDays },
+                    amount      = cartTotal,
+                    currency    = "USD",
+                    customerName = state.selectedCustomer?.name,
+                    customerId   = state.selectedCustomer?.id,
+                    operatorName = fullName,
+                    station = TransactionStation(id = stationId, name = stationName),
+                    bankCode        = state.paymentLines.firstOrNull { it.bankCode.isNotBlank() }?.bankCode ?: "",
+                    vatRate         = vatRateValue,
+                    vatAmount       = vatAmount,
+                    shiftId         = shiftId,
+                    virtualDeviceId = virtualDeviceId,   // null if not configured — let backend reject cleanly
+                    hasEntry        = true,
+                    quotationRef    = state.quotationRef,
+                    itemsList = state.cartItems.map {
+                        TransactionItem(
+                            productCode = it.productCode,
+                            descr       = it.description,
+                            quantity    = it.quantity * it.numberOfDays,
+                            unitPrice   = it.unitPrice,
+                            totalPrice  = it.totalPrice
+                        )
+                    },
+                    breakdown = state.paymentLines.map { line ->
+                        TransactionBreakdown(
+                            originalCurrency = line.currency,
+                            originalAmount   = line.amountInCurrency,
+                            type             = line.paymentType,
+                            currency         = line.currency,
+                            amount           = line.amountInCurrency,
+                            bankCode         = line.bankCode
+                        )
+                    },
+                    vehicle = vehicle
                 )
-            } else null
+                Log.d("CreateTransactionVM", "submitTransaction: About to call API with virtualDeviceId=$virtualDeviceId")
 
-            val request = CreateTransactionRequest(
-                productCode = state.cartItems.first().productCode,
-                items       = state.cartItems.sumOf { it.quantity * it.numberOfDays },
-                amount      = cartTotal,
-                currency    = "USD",
-                customerName = state.selectedCustomer?.name,
-                customerId   = state.selectedCustomer?.id,
-                operatorName = fullName,
-                station = TransactionStation(id = stationId, name = stationName),
-                bankCode        = state.paymentLines.firstOrNull { it.bankCode.isNotBlank() }?.bankCode ?: "",
-                vatRate         = vatRateValue,
-                vatAmount       = vatAmount,
-                shiftId         = shiftId,
-                virtualDeviceId = virtualDeviceId,   // null if not configured — let backend reject cleanly
-                hasEntry        = true,
-                quotationRef    = state.quotationRef,
-                itemsList = state.cartItems.map {
-                    TransactionItem(
-                        productCode = it.productCode,
-                        descr       = it.description,
-                        quantity    = it.quantity * it.numberOfDays,
-                        unitPrice   = it.unitPrice,
-                        totalPrice  = it.totalPrice
-                    )
-                },
-                breakdown = state.paymentLines.map { line ->
-                    TransactionBreakdown(
-                        originalCurrency = line.currency,
-                        originalAmount   = line.amountInCurrency,
-                        type             = line.paymentType,
-                        currency         = line.currency,
-                        amount           = line.amountInCurrency,
-                        bankCode         = line.bankCode
-                    )
-                },
-                vehicle = vehicle
-            )
-            Log.d("CreateTransactionVM", "submitTransaction: About to call API with virtualDeviceId=$virtualDeviceId")
+                when (val result = transactionRepository.createTransaction(request)) {
+                    is ApiResult.Success -> {
+                        Log.d("CreateTransactionVM", "submitTransaction: API Success, response ref=${result.data.ref}")
+                        Log.d("CreateTransactionVM", "API Response JSON: ${gson.toJson(result.data)}")
 
-            when (val result = transactionRepository.createTransaction(request)) {
-                is ApiResult.Success -> {
-                    Log.d("CreateTransactionVM", "submitTransaction: API Success, response ref=${result.data.ref}")
-                    Log.d("CreateTransactionVM", "API Response JSON: ${gson.toJson(result.data)}")
+                        val localId = devicePreferences.getDeviceId()
+                        val txnData = if (result.data.virtualDeviceId.isNullOrBlank() && (localId ?: 0L) > 0L)
+                            result.data.copy(virtualDeviceId = localId.toString())
+                        else result.data
 
-                    val localId = devicePreferences.getDeviceId()
-                    val txnData = if (result.data.virtualDeviceId.isNullOrBlank() && (localId ?: 0L) > 0L)
-                        result.data.copy(virtualDeviceId = localId.toString())
-                    else result.data
+                        val fiscEnabled = devicePreferences.isFiscalizationEnabled()
+                        val needsFiscal = fiscEnabled && !hasFiscalData(txnData)
 
-                    val fiscEnabled = devicePreferences.isFiscalizationEnabled()
-                    val needsFiscal = fiscEnabled && !hasFiscalData(txnData)
+                        // If ZIMRA successfully fiscalized this transaction, the fiscal day is
+                        // confirmed open — update the cache so proceedToPayment() doesn't block.
+                        if (txnData.receipt?.fiscalStatus == "SUCCESS") {
+                            viewModelScope.launch {
+                                devicePreferences.saveFiscalDayStatus("FiscalDayOpened", "transaction_success")
+                            }
+                        }
 
-                    // Show success screen immediately — never block on fiscal polling
-                    _uiState.value = _uiState.value.copy(
-                        isLoading              = false,
-                        isFetchingFiscal       = needsFiscal,
-                        successTransaction     = txnData,
-                        receiptPrinted         = devicePreferences.isReceiptPrinted(txnData.ref),
-                        entryTicketsPrinted    = devicePreferences.isEntryTicketsPrinted(txnData.ref)
-                    )
-                    if (state.cartItems.any { it.isEntry }) fetchEntryTickets(txnData.ref)
+                        // Show success screen immediately — never block on fiscal polling
+                        _uiState.value = _uiState.value.copy(
+                            isLoading              = false,
+                            isFetchingFiscal       = needsFiscal,
+                            successTransaction     = txnData,
+                            receiptPrinted         = devicePreferences.isReceiptPrinted(txnData.ref),
+                            entryTicketsPrinted    = devicePreferences.isEntryTicketsPrinted(txnData.ref)
+                        )
+                        if (state.cartItems.any { it.isEntry }) fetchEntryTickets(txnData.ref)
 
-                    // Background: poll fiscal data and silently update screen when ready
-                    if (needsFiscal) {
-                        viewModelScope.launch {
-                            val withFiscal = retryFiscalDataFetch(txnData.ref, txnData)
-                            val final = if (withFiscal.virtualDeviceId.isNullOrBlank() && (localId ?: 0L) > 0L)
-                                withFiscal.copy(virtualDeviceId = localId.toString())
-                            else withFiscal
-                            _uiState.value = _uiState.value.copy(
-                                isFetchingFiscal   = false,
-                                successTransaction = final
-                            )
+                        // Background: poll fiscal data and silently update screen when ready
+                        if (needsFiscal) {
+                            viewModelScope.launch {
+                                val withFiscal = retryFiscalDataFetch(txnData.ref, txnData)
+                                val final = if (withFiscal.virtualDeviceId.isNullOrBlank() && (localId ?: 0L) > 0L)
+                                    withFiscal.copy(virtualDeviceId = localId.toString())
+                                else withFiscal
+                                _uiState.value = _uiState.value.copy(
+                                    isFetchingFiscal   = false,
+                                    successTransaction = final
+                                )
+                            }
                         }
                     }
-                }
-                is ApiResult.Error -> {
-                    Log.d("CreateTransactionVM", "submitTransaction: API Error: ${result.exception.message}", result.exception)
-                    val errorMsg = result.exception.message ?: ""
+                    is ApiResult.Error -> {
+                        Log.d("CreateTransactionVM", "submitTransaction: API Error: ${result.exception.message}", result.exception)
+                        val errorMsg = result.exception.message ?: ""
 
-                    // If ZIMRA says the fiscal day is closed, update the cached status
-                    // immediately so FiscalDetails stops showing stale "Opened" status.
-                    // This is the most reliable signal we have — ZIMRA is ground truth.
-                    val isFiscalDayClosed = errorMsg.contains("fiscal day is not open", ignoreCase = true) ||
-                            errorMsg.contains("FiscalDayNotOpened", ignoreCase = true) ||
-                            errorMsg.contains("fiscal day closed", ignoreCase = true)
-                    if (isFiscalDayClosed) {
-                        viewModelScope.launch {
-                            devicePreferences.saveFiscalDayStatus("FiscalDayClosed", "transaction_error")
-                            Log.d("CreateTransactionVM", "Fiscal day closed signal from ZIMRA — local cache updated")
+                        // If ZIMRA says the fiscal day is closed, update the cached status
+                        // immediately so FiscalDetails stops showing stale "Opened" status.
+                        // This is the most reliable signal we have — ZIMRA is ground truth.
+                        val isFiscalDayClosed = errorMsg.contains("fiscal day is not open", ignoreCase = true) ||
+                                errorMsg.contains("FiscalDayNotOpened", ignoreCase = true) ||
+                                errorMsg.contains("fiscal day closed", ignoreCase = true)
+                        if (isFiscalDayClosed) {
+                            viewModelScope.launch {
+                                devicePreferences.saveFiscalDayStatus("FiscalDayClosed", "transaction_error")
+                                Log.d("CreateTransactionVM", "Fiscal day closed signal from ZIMRA — local cache updated")
+                            }
                         }
-                    }
 
-                    _uiState.value = _uiState.value.copy(
-                        isLoading    = false,
-                        errorMessage = if (isFiscalDayClosed)
-                            "Fiscal day is closed on ZIMRA. Please open the fiscal day before processing transactions."
-                        else errorMsg
-                    )
+                        _uiState.value = _uiState.value.copy(
+                            isLoading    = false,
+                            errorMessage = if (isFiscalDayClosed)
+                                "Fiscal day is closed on ZIMRA. Please open the fiscal day before processing transactions."
+                            else errorMsg
+                        )
+                    }
+                    else -> {}
                 }
-                else -> {}
+            } catch (e: Exception) {
+                Log.e("CreateTransactionVM", "submitTransaction crashed: ${e.message}", e)
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    errorMessage = "Transaction failed: ${e.message ?: "Unknown error"}"
+                )
             }
         }
     }

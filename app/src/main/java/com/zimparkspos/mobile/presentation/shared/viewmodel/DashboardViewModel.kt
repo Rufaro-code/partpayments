@@ -101,7 +101,8 @@ class DashboardViewModel @Inject constructor(
         printerManager.init()
         refreshPrinterStatus()
         loadUserInfo()
-        startPolling()
+        // NOTE: startPolling() is called by OperatorDashboardScreen's DisposableEffect.
+        // This ensures polling only runs while the dashboard is active — not mid-transaction.
         observeDevicePrefs()
         resolveFiscalDevice()
         deviceMonitor.start()
@@ -316,20 +317,27 @@ class DashboardViewModel @Inject constructor(
                 return
             }
             is ShiftResult.Error -> {
-                // No open shift — load pending count for supervisor
                 val pendingCount = cashupRepository.getPendingCashups().size
-                _uiState.value = _uiState.value.copy(
-                    isShiftOpen        = false,
-                    isInitialized      = _uiState.value.isDashboardLoaded,
-                    cashupStatus       = null,
-                    pendingCashupCount = pendingCount
-                )
+                // During polling (already initialized), a network blip should NOT
+                // flip isShiftOpen to false — that shows "No Active Shift" mid-transaction.
+                // Only set isShiftOpen = false on the very first load.
+                if (!_uiState.value.isInitialized) {
+                    _uiState.value = _uiState.value.copy(
+                        isShiftOpen        = false,
+                        isInitialized      = _uiState.value.isDashboardLoaded,
+                        cashupStatus       = null,
+                        pendingCashupCount = pendingCount
+                    )
+                } else {
+                    _uiState.value = _uiState.value.copy(pendingCashupCount = pendingCount)
+                }
             }
             else -> {}
         }
     }
 
-    private fun startPolling() {
+    fun startPolling() {
+        pollingJob?.cancel()   // cancel any existing job before starting fresh
         pollingJob = viewModelScope.launch {
             while (true) {
                 fetchDashboard()

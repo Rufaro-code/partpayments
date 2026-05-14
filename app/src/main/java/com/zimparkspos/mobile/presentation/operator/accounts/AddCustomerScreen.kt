@@ -36,6 +36,9 @@ fun AddCustomerScreen(
 
     LaunchedEffect(uiState.successMessage) {
         uiState.successMessage?.let {
+            navController.previousBackStackEntry
+                ?.savedStateHandle
+                ?.set("created_customer_name", uiState.name)
             snackbarHostState.showSnackbar(it)
             navController.popBackStack()
         }

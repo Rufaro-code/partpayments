@@ -57,6 +57,18 @@ fun CreateTransactionScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    val currentBackStack = navController.currentBackStackEntry
+    LaunchedEffect(currentBackStack) {
+        currentBackStack?.savedStateHandle
+            ?.getStateFlow<String?>("created_customer_name", null)
+            ?.collect { name ->
+                if (!name.isNullOrBlank()) {
+                    viewModel.onCustomerCreatedFromTransaction(name)
+                    currentBackStack.savedStateHandle.remove<String>("created_customer_name")
+                }
+            }
+    }
+
     // Refresh banks every time this screen is composed
     LaunchedEffect(Unit) { viewModel.refreshBanks() }
 
@@ -702,7 +714,7 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
                         modifier = Modifier.height(32.dp)
                     ) {
                         Spacer(Modifier.width(2.dp))
-                        Text("Add Customer", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Add", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
                 Text(text = "Walk-in - tap to select a customer", fontSize = 14.sp, color = Color.Gray)

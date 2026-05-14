@@ -357,6 +357,23 @@ class CreateTransactionViewModel @Inject constructor(
     fun onCustomerSelected(customer: CustomerResponse?) {
         _uiState.value = _uiState.value.copy(selectedCustomer = customer)
     }
+    fun onCustomerCreatedFromTransaction(name: String) {
+        viewModelScope.launch {
+            when (val result = customerRepository.getCustomers()) {
+                is ApiResult.Success -> {
+                    val customers = result.data
+                    val newCustomer = customers.find {
+                        it.name.equals(name.trim(), ignoreCase = true)
+                    }
+                    _uiState.value = _uiState.value.copy(
+                        customers = customers,
+                        selectedCustomer = newCustomer
+                    )
+                }
+                else -> {}
+            }
+        }
+    }
 
     // ─── Vehicle ──────────────────────────────────────────────────────────────
 

@@ -165,7 +165,7 @@ class ManageBanksViewModel @Inject constructor(
     private fun startPolling() {
         pollingJob = viewModelScope.launch {
             while (true) {
-                delay(15_000L)
+                delay(2_500L)
                 loadUserPermissions()
             }
         }

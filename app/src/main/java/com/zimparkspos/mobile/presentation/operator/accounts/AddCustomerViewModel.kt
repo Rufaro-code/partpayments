@@ -45,9 +45,22 @@ class AddCustomerViewModel @Inject constructor(
 
     fun save() {
         val s = _uiState.value
+        // Required field validation
         if (s.name.isBlank())        { _uiState.value = s.copy(errorMessage = "Full name is required.");    return }
         if (s.nationality.isBlank()) { _uiState.value = s.copy(errorMessage = "Nationality is required.");  return }
         if (s.phone.isBlank())       { _uiState.value = s.copy(errorMessage = "Phone number is required."); return }
+
+        // Phone format — only + and numeric values allowed
+        if (!s.phone.trim().matches(Regex("^\\+?[0-9]+"))) {
+            _uiState.value = s.copy(errorMessage = "Phone number can only contain + and numeric values.")
+            return
+        }
+
+        // Email format — must contain @ and a domain if provided
+        if (s.email.isNotBlank() && !s.email.trim().matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))) {
+            _uiState.value = s.copy(errorMessage = "Please enter a valid email address.")
+            return
+        }
 
         viewModelScope.launch {
             _uiState.value = s.copy(isLoading = true, errorMessage = null)

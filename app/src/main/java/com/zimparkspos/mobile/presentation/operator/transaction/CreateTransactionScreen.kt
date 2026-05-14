@@ -48,7 +48,7 @@ import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimTextSecondary
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import kotlinx.coroutines.delay
-
+import com.zimparkspos.mobile.navigation.NavRoutes
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateTransactionScreen(
@@ -181,7 +181,7 @@ fun CreateTransactionScreen(
             StepIndicator(currentStep = uiState.currentStep)
             when (uiState.currentStep) {
                 0 -> ProductSelectionStep(uiState, viewModel)
-                1 -> CartStep(uiState, viewModel)
+                1 -> CartStep(uiState, viewModel, navController)
                 2 -> PaymentStep(uiState, viewModel)
             }
         }
@@ -615,7 +615,7 @@ fun CounterRow(count: Int, onDecrement: () -> Unit, onIncrement: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionViewModel) {
+fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionViewModel, navController: NavController ) {
     var showVehicleForm by remember { mutableStateOf(uiState.addVehicle) }
 
     Column(
@@ -688,7 +688,23 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
             elevation = CardDefaults.cardElevation(4.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text(text = "Bill To", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ZimGreen)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = "Bill To", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ZimGreen)
+                    Button(
+                        onClick = { navController.navigate(NavRoutes.ADD_CUSTOMER) },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ZimGreen),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.height(32.dp)
+                    ) {
+                        Spacer(Modifier.width(2.dp))
+                        Text("Add Customer", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
                 Text(text = "Walk-in - tap to select a customer", fontSize = 14.sp, color = Color.Gray)
                 Spacer(modifier = Modifier.height(8.dp))
 

@@ -517,7 +517,7 @@ class CreateTransactionViewModel @Inject constructor(
         pollingJob?.cancel()
         pollingJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isPollingPayment = true)
-            delay(15_000)
+            delay(2_500)
             while (isActive) {
                 when (val result = onlinePaymentRepository.getStatus(paynowRef)) {
                     is com.zimparkspos.mobile.core.utils.ApiResult.Success -> {

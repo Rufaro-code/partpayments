@@ -344,7 +344,7 @@ class DashboardViewModel @Inject constructor(
                 val pendingCount = cashupRepository.getPendingCashups().size
                 _uiState.value   = _uiState.value.copy(pendingCashupCount = pendingCount)
                 refreshPermissions()
-                delay(15_000L)
+                delay(2_500L)
             }
         }
     }

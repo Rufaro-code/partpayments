@@ -28,7 +28,7 @@ interface ShiftApiService {
     @GET("users")
     suspend fun getOperatorsByStation(
         @Query("stationId") stationId: String,
-        @Query("role") role: String = "OPERATOR"
+        @Query("role") role: String = "MARSHAL"
     ): Response<PagedOperatorResponse>
 
     @GET("shifts/active")

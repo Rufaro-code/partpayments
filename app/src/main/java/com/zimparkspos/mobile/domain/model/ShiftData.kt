@@ -4,7 +4,7 @@ data class ShiftData(
     val id: String,
     val type: String,
     val status: String,
-    val operator: String,
+    val operator: String?,
     val startTime: String,
     val endTime: String?,
     val startFull: String,

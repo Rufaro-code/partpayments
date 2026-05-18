@@ -159,7 +159,7 @@ fun OperatorDashboardScreen(
     // ── Active shift — full dashboard ──────────────────────────────────────────
     MainScaffold(
         navController          = navController,
-        title                  = "Operator Portal",
+        title                  = "Marshal Portal",
         fullName               = uiState.fullName,
         role                   = uiState.role,
         stationId              = uiState.stationId,

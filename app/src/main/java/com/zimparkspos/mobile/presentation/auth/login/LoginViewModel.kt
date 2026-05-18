@@ -71,7 +71,7 @@ class LoginViewModel @Inject constructor(
                 is AuthResult.Success -> {
                     val role = result.role
 
-                    if (role.uppercase() == "OPERATOR") {
+                    if (role.uppercase() == "MARSHAL") {
                         val username    = state.username.trim()
                         val shiftResult = shiftRepository.getShift(username)
                         val shiftClosed = when (shiftResult) {

@@ -184,7 +184,7 @@ class PrinterManager @Inject constructor(
         lines += L.Divider
         lines += L.Row("Ref :",        d.ref)
         if (d.receiptNo.isNotBlank()) lines += L.Row("Receipt No :", d.receiptNo)
-        lines += L.Row("Operator :",   d.operatorName)
+        lines += L.Row("Marshal :",   d.operatorName)
         lines += L.Row("Shift :",    d.shiftId)
         lines += L.Row("Date :",     d.date)
         lines += L.Row("Time :",     d.time)

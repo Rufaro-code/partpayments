@@ -110,7 +110,7 @@ fun ShiftManagementScreen(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("No operators found for this station.", color = Color.Gray)
+                        Text("No marshals found for this station.", color = Color.Gray)
                     }
                 }
                 else -> {

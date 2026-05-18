@@ -206,7 +206,7 @@ private fun PendingCard(item: PendingCashupResponse, onReview: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("Shift ${item.shiftId}",
                     fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text("Operator: ${item.submittedBy}",
+                Text("Marshal: ${item.submittedBy}",
                     fontSize = 13.sp, color = ZimTextSecondary)
                 Text("${item.submittedAt?.take(10) ?: ""}",
                     fontSize = 11.sp, color = ZimTextHint)

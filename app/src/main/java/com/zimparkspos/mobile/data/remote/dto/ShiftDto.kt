@@ -8,7 +8,7 @@ data class ShiftResponse(
     val id: String,
     val type: String,
     val status: String,
-    val operator: String,
+    @com.google.gson.annotations.SerializedName("marshal") val operator: String?,
     val startTime: String,
     val endTime: String?,
     val startFull: String,

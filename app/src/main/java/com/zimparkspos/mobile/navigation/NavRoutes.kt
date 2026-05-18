@@ -80,7 +80,7 @@ object NavRoutes {
     ) = "cashup_declaration/$shiftId/$shiftTime/$duration/$totalTxns/$totalBaseAmount"
 
     fun startDestinationForRole(role: String): String = when (role.uppercase()) {
-        "OPERATOR"              -> OPERATOR_DASHBOARD
+        "MARSHAL"   -> OPERATOR_DASHBOARD
         "SUPERVISOR", "ADMIN"   -> SUPERVISOR_DASHBOARD
         else                    -> LOGIN
     }

@@ -125,7 +125,7 @@ class DashboardViewModel @Inject constructor(
             // Only operators have a personal shift to check.
             // Supervisors/Admins manage OTHER operators' shifts — running fetchShift
             // on their own account would find a closed shift and auto-log them out.
-            if (role.uppercase() == "OPERATOR") {
+            if (role.uppercase() == "MARSHAL") {
                 fetchShift(username)
             } else {
                 _uiState.value = _uiState.value.copy(isInitialized = true)
@@ -345,7 +345,7 @@ class DashboardViewModel @Inject constructor(
                 // Supervisors/Admins manage OTHER operators' shifts.
                 val role = sessionManager.getRole() ?: ""
                 val username = _uiState.value.username
-                if (role.uppercase() == "OPERATOR" && username.isNotBlank()) {
+                if (role.uppercase() == "MARSHAL" && username.isNotBlank()) {
                     fetchShift(username)
                 }
                 // Refresh pending cashup count for supervisor notifications
@@ -361,7 +361,7 @@ class DashboardViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(isLoading = true)
         val role = sessionManager.getRole() ?: ""
 
-        if (role.uppercase() == "OPERATOR") {
+        if (role.uppercase() == "MARSHAL") {
             when (val result = repository.getOperatorDashboard()) {
                 is ApiResult.Success -> {
                     val data      = result.data
@@ -517,7 +517,7 @@ class DashboardViewModel @Inject constructor(
                 currency     = "USD",
                 stationName  = "ZimParks POS",
                 shiftId      = sessionManager.getShiftId() ?: "",
-                operatorName = sessionManager.getFullName() ?: "Operator",
+                operatorName = sessionManager.getFullName() ?: "Marshal",
                 customerName = "Test Customer",
                 items        = listOf(
                     ReceiptItem(description = "Test Print Item", qty = 1, unitPrice = "0.00", total = "0.00")

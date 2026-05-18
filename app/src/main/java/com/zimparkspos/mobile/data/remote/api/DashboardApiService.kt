@@ -8,7 +8,7 @@ import retrofit2.http.GET
 
 interface DashboardApiService {
 
-    @GET("dashboard/operator")
+    @GET("dashboard/marshal")
     suspend fun getOperatorDashboard(): Response<OperatorDashboardResponse>
 
     @GET("dashboard/supervisor")

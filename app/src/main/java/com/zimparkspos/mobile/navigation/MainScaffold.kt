@@ -40,16 +40,16 @@ fun MainScaffold(
     val scope = rememberCoroutineScope()
 
     val drawerItems = when (role.uppercase()) {
-        "OPERATOR" -> operatorDrawerItems
+        "MARSHAL" -> operatorDrawerItems
         else       -> supervisorDrawerItems
     }
 
     val bottomNavItems = when (role.uppercase()) {
-        "OPERATOR" -> operatorBottomNavItems
+        "MARSHAL" -> operatorBottomNavItems
         else       -> supervisorBottomNavItems
     }
 
-    val hasFloatingCenter = role.uppercase() == "OPERATOR"
+    val hasFloatingCenter = role.uppercase() == "MARSHAL"
 
     ModalNavigationDrawer(
         drawerState = drawerState,

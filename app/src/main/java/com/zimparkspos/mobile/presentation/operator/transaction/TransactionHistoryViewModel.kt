@@ -46,17 +46,17 @@ class TransactionHistoryViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
             val normalizedFilter = filter?.lowercase()?.trim() ?: ""
 
-            val role = sessionManager.getRole()?.uppercase() ?: "OPERATOR"
+            val role = sessionManager.getRole()?.uppercase() ?: "MARSHAL"
 
             when (role) {
 
-                "OPERATOR" -> {
+                "MARSHAL" -> {
                     val shiftUuid = sessionManager.getShiftId() ?: ""
-                    println("TransactionHistoryVM: Loading transactions for OPERATOR with shiftId: $shiftUuid")
+                    println("TransactionHistoryVM: Loading transactions for MARSHAL with shiftId: $shiftUuid")
                     when (val result = repository.getTransactions(shiftId = shiftUuid)) {
                         is ApiResult.Success -> {
                             val txns = result.data
-                            println("TransactionHistoryVM: OPERATOR: Loaded ${txns.size} transactions")
+                            println("TransactionHistoryVM: MARSHAL: Loaded ${txns.size} transactions")
                             val filtered = applyFilter(txns, normalizedFilter)
                             _uiState.value = _uiState.value.copy(
                                 allTransactions = txns,
@@ -72,7 +72,7 @@ class TransactionHistoryViewModel @Inject constructor(
                             )
                         }
                         is ApiResult.Error -> {
-                            println("TransactionHistoryVM: OPERATOR: API Error: ${result.exception.message}")
+                            println("TransactionHistoryVM: MARSHAL: API Error: ${result.exception.message}")
                             _uiState.value = _uiState.value.copy(
                                 isLoading = false,
                                 errorMessage = result.exception.message

@@ -52,9 +52,9 @@ fun SupervisorTransactionReviewScreen(
             title = { Text("Close Shift Without Cashup", fontWeight = FontWeight.Bold) },
             text = {
                 Text("Close shift for ${uiState.summary?.operator} (${uiState.summary?.id})?\n\n" +
-                    "Transactions: ${uiState.totalTransactions}\n" +
-                    "Revenue: USD ${String.format("%.2f", uiState.totalRevenue)}\n\n" +
-                    "This will close the shift WITHOUT requiring operator cashup submission.")
+                        "Transactions: ${uiState.totalTransactions}\n" +
+                        "Revenue: USD ${String.format("%.2f", uiState.totalRevenue)}\n\n" +
+                        "This will close the shift WITHOUT requiring operator cashup submission.")
             },
             confirmButton = {
                 Button(
@@ -343,7 +343,7 @@ fun TransactionReviewCard(
             ) {
                 Column {
                     Text("Customer: ${transaction.customerName ?: "Walk-in"}", fontSize = 12.sp)
-                    Text("Operator: ${transaction.operatorName}", fontSize = 11.sp, color = Color.Gray)
+                    Text("Marshal: ${transaction.operatorName}", fontSize = 11.sp, color = Color.Gray)
                 }
                 Text("USD ${String.format("%.2f", transaction.amount)}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
             }

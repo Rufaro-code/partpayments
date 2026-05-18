@@ -272,7 +272,7 @@ fun ActiveOperatorsCard(operators: List<ActiveOperatorData>) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(text = "Active Operators", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ZimGreen)
+                Text(text = "Active Marshals", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ZimGreen)
                 Box(modifier = Modifier.background(ZimGreen, CircleShape)
                     .padding(horizontal = 10.dp, vertical = 4.dp)) {
                     Text(text = operators.size.toString(), color = Color.White,
@@ -281,7 +281,7 @@ fun ActiveOperatorsCard(operators: List<ActiveOperatorData>) {
             }
             Spacer(modifier = Modifier.height(12.dp))
             if (operators.isEmpty()) {
-                Text(text = "No active operators at this station.", fontSize = 13.sp, color = Color.Gray)
+                Text(text = "No active marshals at this station.", fontSize = 13.sp, color = Color.Gray)
             } else {
                 operators.forEachIndexed { index, operator ->
                     OperatorRow(operator)

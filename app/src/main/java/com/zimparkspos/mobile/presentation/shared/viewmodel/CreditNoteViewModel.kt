@@ -21,10 +21,18 @@ data class CreditNoteUiState(
     val isLoadingCreditNotes: Boolean = false,
 
     // Voids
+    /* VOID_HIDDEN_START — void state field
     val allVoids: List<TransactionResponse> = emptyList(),
+    // VOID_HIDDEN_END */
+    /* VOID_HIDDEN_START — void state field
     val filteredVoids: List<TransactionResponse> = emptyList(),
+    // VOID_HIDDEN_END */
+    /* VOID_HIDDEN_START — void state field
     val voidSearch: String = "",
+    // VOID_HIDDEN_END */
+    /* VOID_HIDDEN_START — void state field
     val isLoadingVoids: Boolean = false,
+    // VOID_HIDDEN_END */
 
     // Actions
     val isProcessing: Boolean = false,
@@ -46,7 +54,9 @@ class CreditNoteViewModel @Inject constructor(
 
     init {
         loadCreditNotes()
-        loadVoids()
+        /* VOID_HIDDEN_START — loadVoids init call
+            loadVoids()
+        // VOID_HIDDEN_END */
     }
 
     // ─── Tab ──────────────────────────────────────────────────────────────────
@@ -134,7 +144,7 @@ class CreditNoteViewModel @Inject constructor(
         }
     }
 
-    // ─── Voids ────────────────────────────────────────────────────────────────
+    /* VOID_HIDDEN_START — entire void section (loadVoids, onVoidSearch, approveVoid, rejectVoid)
 
     fun loadVoids() {
         viewModelScope.launch {
@@ -163,7 +173,7 @@ class CreditNoteViewModel @Inject constructor(
         val filtered = _uiState.value.allVoids.filter {
             it.customerName?.contains(query, ignoreCase = true) == true ||
                     it.ref.contains(query, ignoreCase = true) ||
-                    it.operatorName.contains(query, ignoreCase = true)
+                    it.operatorName?.contains(query, ignoreCase = true) == true
         }
         _uiState.value = _uiState.value.copy(filteredVoids = filtered)
     }
@@ -211,6 +221,8 @@ class CreditNoteViewModel @Inject constructor(
             }
         }
     }
+
+    VOID_HIDDEN_END */
 
     fun clearMessages() {
         _uiState.value = _uiState.value.copy(

@@ -45,7 +45,9 @@ object NavRoutes {
 
     // Shared
     const val CREDIT_NOTES        = "credit_notes"
+    /* VOID_HIDDEN_START
     const val VOID_TRANSACTIONS    = "void_transactions"
+    // VOID_HIDDEN_END */
     const val TRANSACTION_REVIEW   = "transaction_review/{username}"
     const val CLOSE_SHIFT         = "close_shift/{username}"
     const val SHIFT_SUMMARY       = "shift_summary/{username}"

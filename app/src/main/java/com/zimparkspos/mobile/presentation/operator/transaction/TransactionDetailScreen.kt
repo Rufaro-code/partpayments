@@ -61,15 +61,6 @@ fun TransactionDetailScreen(
         }
     }
 
-    // Void Dialog
-    if (uiState.showVoidDialog) {
-        VoidTransactionDialog(
-            reason = uiState.voidReason,
-            onReasonChange = viewModel::onVoidReasonChange,
-            onConfirm = viewModel::voidTransaction,
-            onDismiss = viewModel::dismissVoidDialog
-        )
-    }
 
     // Credit Note Bottom Sheet
     if (uiState.showCreditNoteSheet && uiState.transaction != null) {
@@ -122,7 +113,9 @@ fun TransactionDetailScreen(
                 TransactionDetailContent(
                     transaction      = uiState.transaction!!,
                     entryTicketCount = uiState.entryTickets.size,
+                    /* VOID_HIDDEN_START — isVoiding call-site
                     isVoiding        = uiState.isVoiding,
+                    // VOID_HIDDEN_END */
                     isReceiptPrinted = uiState.isReceiptPrinted,
                     isTicketsPrinted = uiState.isTicketsPrinted,
                     modifier         = Modifier.padding(padding),
@@ -130,7 +123,9 @@ fun TransactionDetailScreen(
                     onReprintEntry   = { viewModel.reprintEntryTickets() },
                     onForceReprintEntry = { viewModel.forceReprintEntryTickets() },
                     onIssueCreditNote = { viewModel.showCreditNoteSheet() },
-                    onVoid           = { viewModel.showVoidDialog() }
+                    /* VOID_HIDDEN_START — onVoid call
+                                    onVoid           = { viewModel.showVoidDialog() }
+                    // VOID_HIDDEN_END */
                 )
             }
         }
@@ -141,7 +136,9 @@ fun TransactionDetailScreen(
 fun TransactionDetailContent(
     transaction: TransactionResponse,
     entryTicketCount: Int,
+    /* VOID_HIDDEN_START — isVoiding param
     isVoiding: Boolean,
+    // VOID_HIDDEN_END */
     isReceiptPrinted: Boolean = false,
     isTicketsPrinted: Boolean = false,
     modifier: Modifier = Modifier,
@@ -149,13 +146,19 @@ fun TransactionDetailContent(
     onReprintEntry: () -> Unit,
     onForceReprintEntry: () -> Unit = onReprintEntry,
     onIssueCreditNote: () -> Unit,
+    /* VOID_HIDDEN_START — onVoid param
     onVoid: () -> Unit
+    // VOID_HIDDEN_END */
 ) {
     val statusColor = when (transaction.status) {
         "PAID" -> ZimGreenLight
-        "VOID_PENDING" -> ZimRedLight
+        /* VOID_HIDDEN_START — void status color
+            "VOID_PENDING" -> ZimRedLight
+        // VOID_HIDDEN_END */
         "VOIDED" -> ZimRed
-        "VOID_REJECTED" -> ZimRed
+        /* VOID_HIDDEN_START — void status color
+            "VOID_REJECTED" -> ZimRed
+        // VOID_HIDDEN_END */
         else -> Color.Gray
     }
     val isPaid = transaction.status == "PAID"
@@ -209,7 +212,7 @@ fun TransactionDetailContent(
                 Spacer(modifier = Modifier.height(12.dp))
                 HorizontalDivider()
                 Spacer(modifier = Modifier.height(12.dp))
-                TxDetailRow("Marshal", transaction.operatorName)
+                TxDetailRow("Marshal", transaction.operatorName ?: transaction.operatorUsername ?: "")
                 TxDetailRow("Shift", transaction.shiftId)
                 TxDetailRow("Customer", transaction.customerName ?: "Walk-in")
                 transaction.receipt?.let { TxDetailRow("Receipt No.", it.receiptNumber) }
@@ -221,16 +224,18 @@ fun TransactionDetailContent(
                 TxDetailRow("VAT Rate", "${transaction.vatRate}%")
                 TxDetailRow("VAT Amount", "${transaction.currency} ${String.format("%.2f", transaction.vatAmount)}")
 
-                if (transaction.status == "VOIDED" || transaction.status == "VOID_PENDING" || transaction.status == "VOID_REJECTED") {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    HorizontalDivider()
-                    Spacer(modifier = Modifier.height(8.dp))
-                    val requestedBy = transaction.voidRequestedBy?.takeIf { it.isNotBlank() }
-                        ?: transaction.operatorName
-                    TxDetailRow("Requested By", requestedBy)
-                    transaction.voidReason?.let { TxDetailRow("Void Reason", it) }
-                    transaction.voidedBy?.let { TxDetailRow("Voided By", it) }
-                }
+                /* VOID_HIDDEN_START — void info rows
+                            if (transaction.status == "VOIDED" || transaction.status == "VOID_PENDING" || transaction.status == "VOID_REJECTED") {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                HorizontalDivider()
+                                Spacer(modifier = Modifier.height(8.dp))
+                                val requestedBy = transaction.voidRequestedBy?.takeIf { it.isNotBlank() }
+                                    ?: transaction.operatorName ?: transaction.operatorUsername ?: ""
+                                TxDetailRow("Requested By", requestedBy)
+                                transaction.voidReason?.let { TxDetailRow("Void Reason", it) }
+                                transaction.voidedBy?.let { TxDetailRow("Voided By", it) }
+                            }
+                // VOID_HIDDEN_END */
             }
         }
 
@@ -370,24 +375,6 @@ fun TransactionDetailContent(
                     }
                 }
 
-                // Void Transaction
-                if (isPaid) {
-                    Button(
-                        onClick = onVoid,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !isVoiding,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935))
-                    ) {
-                        if (isVoiding) {
-                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = "Void Transaction", fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
 
                 // Issue Credit Note
                 if (isPaid) {
@@ -420,47 +407,49 @@ fun TxDetailRow(label: String, value: String) {
     }
 }
 
+/* VOID_HIDDEN_START — VoidTransactionDialog fn
 // ─── Void Dialog ──────────────────────────────────────────────────────────────
 
 @Composable
 fun VoidTransactionDialog(
-    reason: String,
-    onReasonChange: (String) -> Unit,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+reason: String,
+onReasonChange: (String) -> Unit,
+onConfirm: () -> Unit,
+onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFE53935)) },
-        title = { Text("Void Transaction", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("This cannot be undone.")
-                OutlinedTextField(
-                    value = reason,
-                    onValueChange = onReasonChange,
-                    label = { Text("Reason for voiding") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    minLines = 2
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                enabled = reason.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935))
-            ) {
-                Text("Void Transaction", color = Color.White)
-            }
-        },
-        dismissButton = {
-            OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+AlertDialog(
+    onDismissRequest = onDismiss,
+    icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFE53935)) },
+    title = { Text("Void Transaction", fontWeight = FontWeight.Bold) },
+    text = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("This cannot be undone.")
+            OutlinedTextField(
+                value = reason,
+                onValueChange = onReasonChange,
+                label = { Text("Reason for voiding") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(8.dp),
+                minLines = 2
+            )
         }
-    )
+    },
+    confirmButton = {
+        Button(
+            onClick = onConfirm,
+            enabled = reason.isNotBlank(),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935))
+        ) {
+            Text("Void Transaction", color = Color.White)
+        }
+    },
+    dismissButton = {
+        OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+    }
+)
 }
 
+// VOID_HIDDEN_END */
 @SuppressLint("DefaultLocale")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

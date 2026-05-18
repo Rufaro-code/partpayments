@@ -65,7 +65,7 @@ class ShiftRepository @Inject constructor(
                         totalTxns = s.totalTxns,
                         id = s.id,
                         voids = s.voids,
-                        operator = s.operator,
+                        operator = s.operator ?: "",
                         status = s.status
                     )
                 )
@@ -136,7 +136,7 @@ class ShiftRepository @Inject constructor(
                         totalTxns = s.totalTxns,
                         id = s.id,
                         voids = s.voids,
-                        operator = s.operator,
+                        operator = s.operator ?: "",
                         status = s.status
                     )
                 )

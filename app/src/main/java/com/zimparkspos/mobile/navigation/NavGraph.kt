@@ -151,9 +151,9 @@ fun NavGraph(
         composable(NavRoutes.CREDIT_NOTES) {
             CreditNoteScreen(navController = navController, defaultTab = 0)
         }
-        composable(NavRoutes.VOID_TRANSACTIONS) {
-            CreditNoteScreen(navController = navController, defaultTab = 1)
-        }
+//        composable(NavRoutes.VOID_TRANSACTIONS) {
+//            CreditNoteScreen(navController = navController, defaultTab = 1)
+//        }
         composable(NavRoutes.REPORTS) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("Reports — coming soon", color = Color.Gray)

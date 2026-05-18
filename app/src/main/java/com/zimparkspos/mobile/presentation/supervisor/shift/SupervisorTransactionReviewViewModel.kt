@@ -26,12 +26,14 @@ data class TransactionReviewUiState(
     val isClosed: Boolean = false,
     val errorMessage: String? = null,
     val closeError: String? = null,
-    
+
     // Summary stats
     val totalTransactions: Int = 0,
     val totalRevenue: Double = 0.0,
     val paidTransactions: Int = 0,
+    /* VOID_HIDDEN_START — voidTransactions
     val voidTransactions: Int = 0
+    // VOID_HIDDEN_END */
 )
 
 @HiltViewModel
@@ -56,12 +58,12 @@ class SupervisorTransactionReviewViewModel @Inject constructor(
                     is ShiftResult.CloseSuccess -> {
                         val shiftId = summaryResult.shift.id
                         // Load transactions in parallel
-                        val txns = try { 
+                        val txns = try {
                             shiftRepository.getShiftTransactions(shiftId)
-                        } catch (_: Exception) { 
-                            emptyList() 
+                        } catch (_: Exception) {
+                            emptyList()
                         }
-                        
+
                         // Calculate stats
                         val totalTxns = txns.size
                         val paidTxns = txns.count { it.status == "PAID" }
@@ -69,7 +71,7 @@ class SupervisorTransactionReviewViewModel @Inject constructor(
                         val totalRev = txns
                             .filter { it.status == "PAID" }
                             .sumOf { it.amount }
-                        
+
                         _uiState.value = _uiState.value.copy(
                             summary      = summaryResult.shift,
                             allTransactions = txns,
@@ -77,7 +79,9 @@ class SupervisorTransactionReviewViewModel @Inject constructor(
                             isLoading    = false,
                             totalTransactions = totalTxns,
                             paidTransactions = paidTxns,
-                            voidTransactions = voidTxns,
+                            /* VOID_HIDDEN_START — voidTransactions
+                                                    voidTransactions = voidTxns,
+                            // VOID_HIDDEN_END */
                             totalRevenue = totalRev
                         )
                     }
@@ -97,8 +101,8 @@ class SupervisorTransactionReviewViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(searchQuery = query)
         val filtered = _uiState.value.allTransactions.filter {
             it.ref.contains(query, ignoreCase = true) ||
-            it.customerName?.contains(query, ignoreCase = true) == true ||
-            it.operatorName.contains(query, ignoreCase = true)
+                    it.customerName?.contains(query, ignoreCase = true) == true ||
+                    it.operatorName?.contains(query, ignoreCase = true) == true
         }
         _uiState.value = _uiState.value.copy(filteredTransactions = filtered)
     }

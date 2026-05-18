@@ -147,7 +147,7 @@ fun CloseShiftReviewContent(
                 ) {
                     Column {
                         Text(
-                            text = summary.operator,
+                            text = summary.operator ?: "",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp
@@ -234,7 +234,6 @@ fun CloseShiftReviewContent(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 ShiftInfoRow("Transactions", summary.totalTxns.toString())
-                ShiftInfoRow("Voids", summary.voids.toString())
                 ShiftInfoRow("Credit Notes", summary.creditNotes.toString())
             }
         }

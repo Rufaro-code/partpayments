@@ -226,25 +226,11 @@ fun OperatorDashboardScreen(
                         )
                     }
 
-                    // ── Voids + Credit Notes tiles (2-col) ────────────────────
+                    // ── Credit Notes tile ────────────────────────────────────
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        StatTile(
-                            modifier = Modifier.weight(1f),
-                            icon = Icons.Default.Cancel,
-                            label = "Voids",
-                            value = data.totalVoids.toString(),
-                            tileColor = ZimRed,
-                            textColor = Color.White,
-                            onClick = {
-                                navController.navigate(NavRoutes.transactionHistory("voids")) {
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            }
-                        )
                         StatTile(
                             modifier = Modifier.weight(1f),
                             icon = Icons.Default.ConfirmationNumber,

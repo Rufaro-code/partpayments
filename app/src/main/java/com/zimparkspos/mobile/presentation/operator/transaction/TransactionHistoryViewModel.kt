@@ -64,7 +64,9 @@ class TransactionHistoryViewModel @Inject constructor(
                                 role = role,
                                 filter = normalizedFilter,
                                 scopeLabel = when (normalizedFilter) {
-                                    "voids" -> "Voids"
+                                    /* VOID_HIDDEN_START — voids filter
+                                                                    "voids" -> "Voids"
+                                    // VOID_HIDDEN_END */
                                     "credits" -> "Credit Notes"
                                     else -> ""
                                 },
@@ -98,7 +100,9 @@ class TransactionHistoryViewModel @Inject constructor(
                                 role = role,
                                 filter = normalizedFilter,
                                 scopeLabel = when (normalizedFilter) {
-                                    "voids" -> "Voids · $todayLabel"
+                                    /* VOID_HIDDEN_START — voids filter
+                                                                    "voids" -> "Voids · $todayLabel"
+                                    // VOID_HIDDEN_END */
                                     "credits" -> "Credit Notes · $todayLabel"
                                     else -> "Today · $todayLabel"
                                 },
@@ -122,7 +126,9 @@ class TransactionHistoryViewModel @Inject constructor(
     private fun applyFilter(transactions: List<TransactionResponse>, filter: String): List<TransactionResponse> {
         if (filter.isBlank()) return transactions
         return when (filter) {
-            "voids" -> transactions.filter { it.status.startsWith("VOID") }
+            /* VOID_HIDDEN_START — voids filter
+                    "voids" -> transactions.filter { it.status.startsWith("VOID") }
+            // VOID_HIDDEN_END */
             "credits" -> transactions.filter {
                 it.status.startsWith("CN") || it.status.contains("CREDIT", ignoreCase = true)
             }
@@ -152,7 +158,7 @@ class TransactionHistoryViewModel @Inject constructor(
         return transactions.filter {
             it.ref.contains(query, ignoreCase = true) ||
                     it.customerName?.contains(query, ignoreCase = true) == true ||
-                    it.operatorName.contains(query, ignoreCase = true) ||
+                    it.operatorName?.contains(query, ignoreCase = true) == true ||
                     it.txDate.contains(query, ignoreCase = true) ||
                     it.status.contains(query, ignoreCase = true)
         }

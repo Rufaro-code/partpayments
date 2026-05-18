@@ -63,7 +63,7 @@ fun ShiftSummaryScreen(
             title = { Text("Close Shift", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Close ${uiState.summary?.id} for ${uiState.summary?.operator}?")
+                    Text("Close ${uiState.summary?.id} for ${uiState.summary?.operator ?: ""}?")
                     Text("This will permanently close the shift without requiring a cashup from the operator.")
                 }
             },
@@ -203,7 +203,7 @@ fun ShiftSummaryContent(summary: CloseShiftData, transactions: List<TransactionR
                 ) {
                     Column {
                         Text(
-                            text = summary.operator,
+                            text = summary.operator ?: "",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp
@@ -258,12 +258,6 @@ fun ShiftSummaryContent(summary: CloseShiftData, transactions: List<TransactionR
                 label = "Transactions",
                 count = summary.totalTxns,
                 color = ZimBlue,
-                modifier = Modifier.weight(1f)
-            )
-            SummaryCounterCard(
-                label = "Voids",
-                count = summary.voids,
-                color = ZimRed,
                 modifier = Modifier.weight(1f)
             )
             SummaryCounterCard(

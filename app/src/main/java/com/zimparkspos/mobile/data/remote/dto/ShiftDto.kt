@@ -35,7 +35,7 @@ data class CloseShiftResponse(
     val totalTxns: Int,
     val id: String,
     val voids: Int,
-    val operator: String,
+    @com.google.gson.annotations.SerializedName("marshal") val operator: String?,
     val status: String
 )
 

@@ -179,6 +179,9 @@ class PrinterManager @Inject constructor(
         val lines = mutableListOf<L>()
         lines += L.Logo(logo)
         lines += L.BigCenter("Zimbabwe National Parks")
+        lines += L.SmallCenter(d.address)
+        lines += L.SmallCenter("TIN: ${d.tin}")
+        lines += L.SmallCenter("VAT Reg: ${d.vatReg}")
         lines += L.SmallCenter("Official Receipt")
         lines += L.SmallCenter("VAT ${d.vatRate}% Inclusive")
         lines += L.Divider
@@ -350,7 +353,11 @@ data class TransactionReceiptData(
     val vehiclePlate : String = "",
     val vehicleMake  : String = "",
     val vehicleModel : String = "",
-    val vehicleColour: String = ""
+    val vehicleColour: String = "",
+    // Organisation header details
+    val address : String = "P.O. Box CY140, Causeway, Harare, Zimbabwe",
+    val tin      : String = "220094391",
+    val vatReg   : String = "2000101822"
 )
 data class ReceiptItem(val description: String, val qty: Int, val unitPrice: String, val total: String)
 data class ReceiptPayment(val type: String, val currency: String, val amount: String)

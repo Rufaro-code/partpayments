@@ -1,5 +1,7 @@
 package com.zimparkspos.mobile.data.remote.dto
 
+import com.google.gson.annotations.SerializedName
+
 data class TransactionResponse(
     val ref: String,
     val productCode: String,
@@ -11,7 +13,8 @@ data class TransactionResponse(
     val currency: String,
     val customerName: String,
     val customerId: String?,
-    val operatorName: String,
+    @SerializedName("marshalName")     val operatorName    : String?,
+    @SerializedName("marshalUsername") val operatorUsername: String?,
     val station: TransactionStation,
     val bankCode: String,
     val voidReason: String?,

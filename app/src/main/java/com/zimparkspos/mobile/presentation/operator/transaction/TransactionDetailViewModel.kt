@@ -2,6 +2,7 @@ package com.zimparkspos.mobile.presentation.operator.transaction
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.zimparkspos.mobile.BuildConfig
 import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.core.utils.ApiResult
 import com.zimparkspos.mobile.data.remote.dto.CreateCreditNoteRequest
@@ -21,15 +22,23 @@ data class TransactionDetailUiState(
     val isTicketsPrinted: Boolean = false,
     val entryTickets: List<EntryTransactionResponse> = emptyList(),
     val isLoading: Boolean = false,
+    /* VOID_HIDDEN_START — void state field
     val isVoiding: Boolean = false,
+    // VOID_HIDDEN_END */
+    /* VOID_HIDDEN_START — void state field
     val showVoidDialog: Boolean = false,
+    // VOID_HIDDEN_END */
+    /* VOID_HIDDEN_START — void state field
     val voidReason: String = "",
+    // VOID_HIDDEN_END */
     val errorMessage: String? = null,
     val successMessage: String? = null,
     val showCreditNoteSheet: Boolean = false,
     val creditNoteReason: String = "",
     val creditNoteNoticeDate: String = "",
-    val isIssuingCreditNote: Boolean = false
+    val isIssuingCreditNote: Boolean = false,
+    val orgTin    : String = "",
+    val orgVatReg : String = ""
 )
 
 @HiltViewModel
@@ -38,11 +47,25 @@ class TransactionDetailViewModel @Inject constructor(
     private val creditNoteRepository: CreditNoteRepository,
     private val sessionManager: SessionManager,
     private val devicePreferences: com.zimparkspos.mobile.core.device.DevicePreferences,
-    private val printerManager: com.zimparkspos.mobile.core.printer.PrinterManager
+    private val printerManager: com.zimparkspos.mobile.core.printer.PrinterManager,
+    private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TransactionDetailUiState())
     val uiState: StateFlow<TransactionDetailUiState> = _uiState
+
+    init {
+        viewModelScope.launch {
+            val phoneSerial = devicePreferences.getPhoneSerial()
+            val device = localRepo.getByPhoneSerial(phoneSerial)
+            _uiState.value = _uiState.value.copy(
+                orgTin    = device?.tin?.takeIf { it.isNotBlank() }
+                    ?: BuildConfig.ORG_TIN,
+                orgVatReg = device?.vatNumber?.takeIf { it.isNotBlank() }
+                    ?: BuildConfig.ORG_VAT_REG
+            )
+        }
+    }
 
     fun loadTransaction(ref: String) {
         viewModelScope.launch {
@@ -82,18 +105,25 @@ class TransactionDetailViewModel @Inject constructor(
         }
     }
 
+    /* VOID_HIDDEN_START — void function
     fun showVoidDialog() {
         _uiState.value = _uiState.value.copy(showVoidDialog = true)
     }
+    // VOID_HIDDEN_END */
 
+    /* VOID_HIDDEN_START — void function
     fun dismissVoidDialog() {
         _uiState.value = _uiState.value.copy(showVoidDialog = false, voidReason = "")
     }
+    // VOID_HIDDEN_END */
 
+    /* VOID_HIDDEN_START — void function
     fun onVoidReasonChange(reason: String) {
         _uiState.value = _uiState.value.copy(voidReason = reason)
     }
+    // VOID_HIDDEN_END */
 
+    /* VOID_HIDDEN_START — void function
     fun voidTransaction() {
         val ref = _uiState.value.transaction?.ref ?: return
         val reason = _uiState.value.voidReason
@@ -122,6 +152,7 @@ class TransactionDetailViewModel @Inject constructor(
             }
         }
     }
+    // VOID_HIDDEN_END */
 
     fun showCreditNoteSheet() {
         _uiState.value = _uiState.value.copy(showCreditNoteSheet = true)
@@ -217,7 +248,7 @@ class TransactionDetailViewModel @Inject constructor(
                 date          = formattedDate,
                 time          = formattedTime,
                 stationName   = txn.station.name,
-                operatorName  = txn.operatorName,
+                operatorName  = txn.operatorName ?: (sessionManager.getFullName() ?: txn.operatorUsername ?: ""),
                 customerName  = txn.customerName,
                 items         = txn.itemsList.map { item ->
                     com.zimparkspos.mobile.core.printer.ReceiptItem(
@@ -243,7 +274,9 @@ class TransactionDetailViewModel @Inject constructor(
                         type = b.type, currency = b.originalCurrency,
                         amount = String.format("%.2f", b.originalAmount)
                     )
-                }
+                },
+                tin      = _uiState.value.orgTin.ifBlank { BuildConfig.ORG_TIN },
+                vatReg   = _uiState.value.orgVatReg.ifBlank { BuildConfig.ORG_VAT_REG }
             )
             val result = printerManager.printTransactionReceipt(receiptData)
             if (result is com.zimparkspos.mobile.core.printer.PrintResult.Success) {

@@ -89,7 +89,7 @@ class LoginViewModel @Inject constructor(
                             val sessionName = sessionManager.getFullName()
                                 ?.takeIf { it.isNotBlank() }
                             val shiftName = (shiftResult as? ShiftResult.Success)
-                                ?.shift?.operator
+                                ?.shift?.operator ?: ""
                                 ?.takeIf { it.isNotBlank() }
                             val resolvedName = sessionName
                                 ?: shiftName

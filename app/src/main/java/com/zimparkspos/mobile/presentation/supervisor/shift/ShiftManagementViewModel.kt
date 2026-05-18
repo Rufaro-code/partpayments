@@ -121,8 +121,8 @@ class ShiftManagementViewModel @Inject constructor(
             // username → their most recent ShiftResponse (by startFull desc)
             val latestShiftByOperator = allShifts
                 .sortedByDescending { it.startFull }
-                .distinctBy { it.operator }
-                .associateBy { it.operator }
+                .distinctBy { it.operator ?: "" }
+                .associateBy { it.operator ?: "" }
 
             // Set of usernames that currently have an open shift
             val activeUsernames = activeShifts.map { it.username }.toSet()

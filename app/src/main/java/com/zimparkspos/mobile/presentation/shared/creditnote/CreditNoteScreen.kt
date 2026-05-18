@@ -138,46 +138,9 @@ fun CreditNoteScreen(
                         }
                     }
                 )
-
-                // Voids Tab
-                Tab(
-                    selected = uiState.selectedTab == 1,
-                    onClick = { viewModel.onTabSelected(1) },
-                    selectedContentColor = Color.White,
-                    unselectedContentColor = Color.White.copy(alpha = 0.5f),
-                    text = {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Voids",
-                                fontWeight = if (uiState.selectedTab == 1)
-                                    FontWeight.Bold else FontWeight.Normal
-                            )
-                            if (uiState.filteredVoids.count() > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .background(ZimYellow, CircleShape)
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = uiState.filteredVoids.count().toString(),
-                                        color = ZimGreen,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
-                    }
-                )
             }
 
-            when (uiState.selectedTab) {
-                0 -> CreditNotesTab(uiState, viewModel)
-                1 -> VoidsTab(uiState, viewModel)
-            }
+            CreditNotesTab(uiState, viewModel)
         }
     }
 }
@@ -236,59 +199,61 @@ fun CreditNotesTab(uiState: CreditNoteUiState, viewModel: CreditNoteViewModel) {
     }
 }
 
+/* VOID_HIDDEN_START — VoidsTab composable
 // ─── Voids Tab ────────────────────────────────────────────────────────────────
 
 @Composable
 fun VoidsTab(uiState: CreditNoteUiState, viewModel: CreditNoteViewModel) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        OutlinedTextField(
-            value = uiState.voidSearch,
-            onValueChange = viewModel::onVoidSearch,
-            label = { Text("Search by customer, ref...") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = {
-                if (uiState.voidSearch.isNotBlank()) {
-                    IconButton(onClick = { viewModel.onVoidSearch("") }) {
-                        Icon(Icons.Default.Clear, contentDescription = null)
-                    }
+Column(
+    modifier = Modifier
+        .fillMaxSize()
+        .padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp)
+) {
+    OutlinedTextField(
+        value = uiState.voidSearch,
+        onValueChange = viewModel::onVoidSearch,
+        label = { Text("Search by customer, ref...") },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = {
+            if (uiState.voidSearch.isNotBlank()) {
+                IconButton(onClick = { viewModel.onVoidSearch("") }) {
+                    Icon(Icons.Default.Clear, contentDescription = null)
                 }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            shape = RoundedCornerShape(8.dp)
-        )
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        shape = RoundedCornerShape(8.dp)
+    )
 
-        when {
-            uiState.isLoadingVoids -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = ZimGreen)
-                }
+    when {
+        uiState.isLoadingVoids -> {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = ZimGreen)
             }
-            uiState.filteredVoids.isEmpty() -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No pending voids requests.", color = Color.Gray)
-                }
+        }
+        uiState.filteredVoids.isEmpty() -> {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("No pending voids requests.", color = Color.Gray)
             }
-            else -> {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(uiState.filteredVoids) { void ->
-                        VoidCard(
-                            transaction = void,
-                            onApprove = { viewModel.approveVoid(void.ref) },
-                            onReject = { viewModel.rejectVoid(void.ref) },
-                            isProcessing = uiState.isProcessing
-                        )
-                    }
+        }
+        else -> {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(uiState.filteredVoids) { void ->
+                    VoidCard(
+                        transaction = void,
+                        onApprove = { viewModel.approveVoid(void.ref) },
+                        onReject = { viewModel.rejectVoid(void.ref) },
+                        isProcessing = uiState.isProcessing
+                    )
                 }
             }
         }
     }
 }
+}
+VOID_HIDDEN_END */
 
 // ─── Credit Note Card ─────────────────────────────────────────────────────────
 
@@ -435,6 +400,7 @@ fun CreditNoteDetailRow(label: String, value: String, valueColor: Color = Color.
 
 // ─── Void Card ────────────────────────────────────────────────────────────────
 
+/* VOID_HIDDEN_START — VoidCard composable
 @Composable
 fun VoidCard(
     transaction: TransactionResponse,
@@ -508,11 +474,11 @@ fun VoidCard(
                     "${transaction.currency} ${String.format("%.2f", transaction.amount)}",
                     valueColor = ZimGreen
                 )
-                CreditNoteDetailRow("Marshal", transaction.operatorName)
+                CreditNoteDetailRow("Marshal", transaction.operatorName ?: transaction.operatorUsername ?: "")
                 CreditNoteDetailRow(
                     "Requested By",
                     transaction.voidRequestedBy?.takeIf { it.isNotBlank() }
-                        ?: transaction.operatorName
+                        ?: transaction.operatorName ?: transaction.operatorUsername ?: ""
                 )
 
 
@@ -557,4 +523,4 @@ fun VoidCard(
             }
         }
     }
-}
+    VOID_HIDDEN_END } */

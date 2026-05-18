@@ -25,6 +25,7 @@ import java.util.UUID
 import javax.inject.Inject
 import android.util.Log
 import com.google.gson.Gson
+import com.zimparkspos.mobile.BuildConfig
 
 // ─── UI-layer model for a single confirmed payment line ───────────────────────
 
@@ -121,6 +122,10 @@ data class CreateTransactionUiState(
     val receiptPrinted: Boolean        = false,  // true after successful receipt print
     val receiptPrintedWithFiscal: Boolean = false, // true if fiscal data was present when printed
     val entryTicketsPrinted: Boolean   = false,  // true after successful entry ticket print
+    // Organisation header — populated from local fiscal device on init
+    val orgTin           : String = "",
+    val orgVatReg        : String = "",
+    val marshalDisplayName: String = "",
     // Non-null when payment is blocked because the fiscal day is closed —
     // the screen shows a dialog then navigates back to the dashboard
     val fiscalDayBlockedMessage: String? = null
@@ -155,6 +160,21 @@ class CreateTransactionViewModel @Inject constructor(
         loadVat()
         loadCurrencies()
         loadQuotations()
+        loadOrgDetails()
+    }
+
+    private fun loadOrgDetails() {
+        viewModelScope.launch {
+            val phoneSerial = devicePreferences.getPhoneSerial()
+            val device = localRepo.getByPhoneSerial(phoneSerial)
+            _uiState.value = _uiState.value.copy(
+                orgTin             = device?.tin?.takeIf { it.isNotBlank() }
+                    ?: BuildConfig.ORG_TIN,
+                orgVatReg          = device?.vatNumber?.takeIf { it.isNotBlank() }
+                    ?: BuildConfig.ORG_VAT_REG,
+                marshalDisplayName = sessionManager.getFullName() ?: ""
+            )
+        }
     }
 
     // ─── Products ─────────────────────────────────────────────────────────────
@@ -734,7 +754,7 @@ class CreateTransactionViewModel @Inject constructor(
                 date          = formattedDate,
                 time          = formattedTime,
                 stationName   = txn.station.name,
-                operatorName  = txn.operatorName,
+                operatorName  = txn.operatorName ?: sessionManager.getFullName() ?: txn.operatorUsername ?: "",
                 customerName  = txn.customerName,
                 currency      = displayCurrency,
                 items         = txn.itemsList.map { item ->
@@ -775,7 +795,9 @@ class CreateTransactionViewModel @Inject constructor(
                 vehiclePlate  = txn.vehicle?.plate  ?: "",
                 vehicleMake   = txn.vehicle?.make   ?: "",
                 vehicleModel  = txn.vehicle?.model  ?: "",
-                vehicleColour = txn.vehicle?.colour ?: ""
+                vehicleColour = txn.vehicle?.colour ?: "",
+                tin      = _uiState.value.orgTin.ifBlank { BuildConfig.ORG_TIN },
+                vatReg   = _uiState.value.orgVatReg.ifBlank { BuildConfig.ORG_VAT_REG }
             )
             val result = printerManager.printTransactionReceipt(receiptData)
             val printedOk = result is PrintResult.Success

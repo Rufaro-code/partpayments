@@ -51,7 +51,7 @@ fun SupervisorTransactionReviewScreen(
             onDismissRequest = { showCloseDialog = false },
             title = { Text("Close Shift Without Cashup", fontWeight = FontWeight.Bold) },
             text = {
-                Text("Close shift for ${uiState.summary?.operator} (${uiState.summary?.id})?\n\n" +
+                Text("Close shift for ${uiState.summary?.operator ?: ""} (${uiState.summary?.id})?\n\n" +
                         "Transactions: ${uiState.totalTransactions}\n" +
                         "Revenue: USD ${String.format("%.2f", uiState.totalRevenue)}\n\n" +
                         "This will close the shift WITHOUT requiring operator cashup submission.")
@@ -86,7 +86,7 @@ fun SupervisorTransactionReviewScreen(
                     Column {
                         Text("Transaction Review", fontWeight = FontWeight.Bold, color = ZimYellow, fontSize = 18.sp)
                         uiState.summary?.let {
-                            Text("${it.operator} · ${it.id}", color = ZimYellow.copy(alpha = 0.7f), fontSize = 12.sp)
+                            Text("${it.operator ?: ""} · ${it.id}", color = ZimYellow.copy(alpha = 0.7f), fontSize = 12.sp)
                         }
                     }
                 },
@@ -180,12 +180,6 @@ fun SupervisorTransactionReviewScreen(
                                         label = "Paid",
                                         value = uiState.paidTransactions.toString(),
                                         color = ZimGreen,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    SummaryCard(
-                                        label = "Voids",
-                                        value = uiState.voidTransactions.toString(),
-                                        color = ZimRed,
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -343,7 +337,7 @@ fun TransactionReviewCard(
             ) {
                 Column {
                     Text("Customer: ${transaction.customerName ?: "Walk-in"}", fontSize = 12.sp)
-                    Text("Marshal: ${transaction.operatorName}", fontSize = 11.sp, color = Color.Gray)
+                    Text("Marshal: ${transaction.operatorName ?: transaction.operatorUsername ?: ""}", fontSize = 11.sp, color = Color.Gray)
                 }
                 Text("USD ${String.format("%.2f", transaction.amount)}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
             }

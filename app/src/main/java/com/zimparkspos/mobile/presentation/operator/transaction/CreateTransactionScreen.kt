@@ -138,7 +138,10 @@ fun CreateTransactionScreen(
             onClearPrintMessage  = { viewModel.clearPrintMessage() },
             receiptPrinted       = uiState.receiptPrinted,
             receiptPrintedWithFiscal = uiState.receiptPrintedWithFiscal,
-            entryTicketsPrinted  = uiState.entryTicketsPrinted
+            entryTicketsPrinted  = uiState.entryTicketsPrinted,
+            orgTin               = uiState.orgTin,
+            orgVatReg            = uiState.orgVatReg,
+            marshalDisplayName   = uiState.marshalDisplayName
         )
         return
     }
@@ -1309,6 +1312,9 @@ fun TransactionSuccessScreen(
     receiptPrintedWithFiscal: Boolean = false,
     entryTicketsPrinted: Boolean = false,
     isFetchingFiscal: Boolean = false,
+    orgTin    : String = "",
+    orgVatReg : String = "",
+    marshalDisplayName: String = "",
 ) {
     Column(
         modifier = Modifier
@@ -1331,7 +1337,10 @@ fun TransactionSuccessScreen(
             onPrint                 = onPrint,
             receiptPrinted          = receiptPrinted,
             receiptPrintedWithFiscal = receiptPrintedWithFiscal,
-            isFetchingFiscal        = isFetchingFiscal
+            isFetchingFiscal        = isFetchingFiscal,
+            orgTin                  = orgTin,
+            orgVatReg               = orgVatReg,
+            marshalDisplayName      = marshalDisplayName
         )
 
         if (isLoadingEntryTickets) {
@@ -1427,7 +1436,10 @@ fun ReceiptCard(
     onPrint                 : () -> Unit,
     receiptPrinted          : Boolean = false,
     receiptPrintedWithFiscal: Boolean = false,
-    isFetchingFiscal        : Boolean = false
+    isFetchingFiscal        : Boolean = false,
+    orgTin                  : String  = "",
+    orgVatReg               : String  = "",
+    marshalDisplayName      : String  = ""
 ) {
     // ── Derive display currency & exchange rate from payment lines ─────────────
     val currency = paymentLines.firstOrNull()?.currency ?: "USD"
@@ -1463,6 +1475,9 @@ fun ReceiptCard(
             // ── Header ─────────────────────────────────────────────────────────
             AsyncImage(model = "https://www.zimparks.org.zw/media/2020/04/ZimParks_Logo.png", contentDescription = "ZimParks Logo", modifier = Modifier.size(80.dp))
             Text(text = "Zimbabwe National Parks", fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
+            Text(text = "P.O. Box CY140, Causeway, Harare, Zimbabwe", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
+            Text(text = "TIN: $orgTin",        fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
+            Text(text = "VAT Reg: $orgVatReg", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
             Text(text = "Official Receipt", fontSize = 14.sp, textAlign = TextAlign.Center)
             Text(text = "VAT ${vatValue}% Inclusive", fontSize = 12.sp, color = Color.Gray, textAlign = TextAlign.Center)
 
@@ -1475,7 +1490,7 @@ fun ReceiptCard(
             transaction.receipt?.receiptNumber?.takeIf { it.isNotBlank() }?.let {
                 ReceiptDetailRow("Receipt No :", it)
             }
-            ReceiptDetailRow("Marshal :", transaction.operatorName)
+            ReceiptDetailRow("Marshal :", marshalDisplayName.ifBlank { transaction.operatorName ?: transaction.operatorUsername ?: "" })
             ReceiptDetailRow("Shift :",    transaction.shiftId)
             ReceiptDetailRow("Date :",     transaction.txDate)
             ReceiptDetailRow("Time :",     transaction.txTime)

@@ -23,7 +23,7 @@ data class CloseShiftData(
     val totalTxns: Int,
     val id: String,
     val voids: Int,
-    val operator: String,
+    val operator: String?,
     val status: String
 )
 

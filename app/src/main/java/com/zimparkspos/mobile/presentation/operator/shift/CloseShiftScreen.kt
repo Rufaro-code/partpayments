@@ -179,7 +179,7 @@ fun ShiftClosedCard(shift: CloseShiftData, isBlind: Boolean = false, onDone: () 
 
             HorizontalDivider()
             ShiftInfoRow("Shift ID",   shift.id)
-            ShiftInfoRow("Marshal",   shift.operator)
+            ShiftInfoRow("Marshal",   shift.operator ?: "")
             shift.closedBy?.let { ShiftInfoRow("Closed By", it) }
             ShiftInfoRow("Date",       shift.date)
             ShiftInfoRow("Start Time", shift.start)
@@ -190,7 +190,6 @@ fun ShiftClosedCard(shift: CloseShiftData, isBlind: Boolean = false, onDone: () 
                 color = ZimGreen, modifier = Modifier.align(Alignment.Start))
 
             ShiftInfoRow("Total Transactions", shift.totalTxns.toString())
-            ShiftInfoRow("Voids",              shift.voids.toString())
             ShiftInfoRow("Credit Notes",       shift.creditNotes.toString())
             ShiftInfoRow("Total Revenue",
                 if (isBlind) "*****"

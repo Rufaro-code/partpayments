@@ -241,17 +241,6 @@ fun PendingActionsCard(navController: NavController, data: SupervisorDashboardDa
         Box(modifier = Modifier.weight(1f)) {
             StatTile(
                 modifier  = Modifier.fillMaxWidth(),
-                icon      = Icons.Default.Cancel,
-                label     = "Pending Voids",
-                value     = data.pendingVoids.toString(),
-                tileColor = ZimRed,
-                textColor = Color.White,
-                onClick   = { navController.navigate(NavRoutes.VOID_TRANSACTIONS) { launchSingleTop = true } }
-            )
-        }
-        Box(modifier = Modifier.weight(1f)) {
-            StatTile(
-                modifier  = Modifier.fillMaxWidth(),
                 icon      = Icons.Default.ConfirmationNumber,
                 label     = "Pending Credit Notes",
                 value     = data.pendingCreditNotes.toString(),

@@ -25,7 +25,6 @@ import java.util.UUID
 import javax.inject.Inject
 import android.util.Log
 import com.google.gson.Gson
-import com.zimparkspos.mobile.BuildConfig
 
 // ─── UI-layer model for a single confirmed payment line ───────────────────────
 
@@ -126,6 +125,7 @@ data class CreateTransactionUiState(
     val orgTin           : String = "",
     val orgVatReg        : String = "",
     val marshalDisplayName: String = "",
+    val doubleReceiptPrint: Boolean = false,
     // Non-null when payment is blocked because the fiscal day is closed —
     // the screen shows a dialog then navigates back to the dashboard
     val fiscalDayBlockedMessage: String? = null
@@ -145,7 +145,8 @@ class CreateTransactionViewModel @Inject constructor(
     private val printerManager: PrinterManager,
     private val onlinePaymentRepository: com.zimparkspos.mobile.data.repository.OnlinePaymentRepository,
     private val devicePreferences: com.zimparkspos.mobile.core.device.DevicePreferences,
-    private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
+    private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository,
+    private val appSettingsRepository: com.zimparkspos.mobile.data.repository.AppSettingsRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CreateTransactionUiState())
@@ -161,10 +162,17 @@ class CreateTransactionViewModel @Inject constructor(
         loadCurrencies()
         loadQuotations()
         loadOrgDetails()
+        // Observe setting changes while screen stays open (e.g. backend toggled mid-session)
+        viewModelScope.launch {
+            sessionManager.doubleReceiptPrintFlow.collect { enabled ->
+                _uiState.value = _uiState.value.copy(doubleReceiptPrint = enabled)
+            }
+        }
     }
 
     private fun loadOrgDetails() {
         viewModelScope.launch {
+            appSettingsRepository.syncSettings() // ensure setting is fresh on screen open
             val phoneSerial = devicePreferences.getPhoneSerial()
             val device = localRepo.getByPhoneSerial(phoneSerial)
             _uiState.value = _uiState.value.copy(
@@ -172,7 +180,8 @@ class CreateTransactionViewModel @Inject constructor(
                     ?: BuildConfig.ORG_TIN,
                 orgVatReg          = device?.vatNumber?.takeIf { it.isNotBlank() }
                     ?: BuildConfig.ORG_VAT_REG,
-                marshalDisplayName = sessionManager.getFullName() ?: ""
+                marshalDisplayName  = sessionManager.getFullName() ?: "",
+                doubleReceiptPrint  = appSettingsRepository.isDoubleReceiptPrint()
             )
         }
     }
@@ -799,7 +808,17 @@ class CreateTransactionViewModel @Inject constructor(
                 tin      = _uiState.value.orgTin.ifBlank { BuildConfig.ORG_TIN },
                 vatReg   = _uiState.value.orgVatReg.ifBlank { BuildConfig.ORG_VAT_REG }
             )
-            val result = printerManager.printTransactionReceipt(receiptData)
+            // Fetch latest setting from backend; falls back to cached value if offline
+            appSettingsRepository.syncSettings()
+            val result = if (appSettingsRepository.isDoubleReceiptPrint()) {
+                // Customer Copy first, then Marshal Copy
+                val r1 = printerManager.printTransactionReceipt(receiptData, copyLabel = "** Customer Copy **")
+                if (r1 is PrintResult.Success) {
+                    printerManager.printTransactionReceipt(receiptData, copyLabel = "** Marshal Copy **")
+                } else r1
+            } else {
+                printerManager.printTransactionReceipt(receiptData)
+            }
             val printedOk = result is PrintResult.Success
             if (printedOk) devicePreferences.markReceiptPrinted(txn.ref)
             _uiState.value = _uiState.value.copy(

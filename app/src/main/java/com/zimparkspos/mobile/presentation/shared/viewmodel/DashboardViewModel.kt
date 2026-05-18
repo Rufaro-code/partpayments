@@ -69,13 +69,17 @@ data class DashboardUiState(
     val pendingCashupCount: Int         = 0,
     val zwgToUsdRate: Double            = 0.0,  // ZWG→USD rate; 0 = not loaded yet
     val zarToUsdRate: Double            = 0.0,  // ZAR→USD rate; 0 = not loaded yet
+    val doubleReceiptPrint: Boolean     = false,
+    /* VOID_HIDDEN_START — void state field
     val showVoidCreditPopup: Boolean    = false,
+    // VOID_HIDDEN_END */
+    /* VOID_HIDDEN_START — void state field
     val lastVoidCreditEvent: String?    = null
+    // VOID_HIDDEN_END */
 )
 
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
-    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val sessionManager: SessionManager,
     private val repository: DashboardRepository,
     private val shiftRepository: ShiftRepository,
@@ -88,7 +92,11 @@ class DashboardViewModel @Inject constructor(
     private val printerManager: PrinterManager,
     private val cashupRepository: CashupRepository,
     private val currencyRepository: CurrencyRepository,
+<<<<<<< HEAD
     private val userApi: UserApiService
+=======
+    private val appSettingsRepository: com.zimparkspos.mobile.data.repository.AppSettingsRepository
+>>>>>>> d7df110 (double receipt print logic)
 ) : ViewModel() {
 
 
@@ -101,12 +109,29 @@ class DashboardViewModel @Inject constructor(
         printerManager.init()
         refreshPrinterStatus()
         loadUserInfo()
-        // NOTE: startPolling() is called by OperatorDashboardScreen's DisposableEffect.
-        // This ensures polling only runs while the dashboard is active — not mid-transaction.
         observeDevicePrefs()
         resolveFiscalDevice()
         deviceMonitor.start()
         fetchZwgRate()
+        syncAppSettings()
+        observeDoubleReceiptPrint()
+    }
+
+    private fun syncAppSettings() {
+        viewModelScope.launch {
+            while (true) {
+                appSettingsRepository.syncSettings()
+                kotlinx.coroutines.delay(2_000L)
+            }
+        }
+    }
+
+    private fun observeDoubleReceiptPrint() {
+        viewModelScope.launch {
+            sessionManager.doubleReceiptPrintFlow.collect { enabled ->
+                _uiState.value = _uiState.value.copy(doubleReceiptPrint = enabled)
+            }
+        }
     }
 
     private fun loadUserInfo() {
@@ -458,7 +483,9 @@ class DashboardViewModel @Inject constructor(
                     totalTransactions  = activeOperators.sumOf { it.totalTransactions },
                     revenueByCurrency  = stationData.revenueByCurrency,
                     pendingCreditNotes = stationData.pendingCreditNotes,
-                    pendingVoids       = stationData.pendingVoids,
+                    /* VOID_HIDDEN_START — void state field
+                                    pendingVoids       = stationData.pendingVoids,
+                    // VOID_HIDDEN_END */
                     activeOperators    = activeOperators
                 )
             )
@@ -535,7 +562,7 @@ class DashboardViewModel @Inject constructor(
                 is PrintResult.NoPaper      -> "Out of paper"
                 is PrintResult.Busy         -> "Printer busy"
                 is PrintResult.Overheat     -> "Printer overheating"
-                is PrintResult.Error        -> "Error: ${(result as PrintResult.Error).message}"
+                is PrintResult.Error        -> "Error: ${result.message}"
             }
             val lastPrintTime = if (result is PrintResult.Success)
                 java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
@@ -601,7 +628,9 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    /* VOID_HIDDEN_START — dismissVoidCreditPopup fn
     fun dismissVoidCreditPopup() {
         _uiState.value = _uiState.value.copy(showVoidCreditPopup = false, lastVoidCreditEvent = null)
     }
+    VOID_HIDDEN_END */
 }

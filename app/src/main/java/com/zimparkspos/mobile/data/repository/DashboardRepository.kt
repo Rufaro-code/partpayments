@@ -15,7 +15,9 @@ class DashboardRepository @Inject constructor(
 ) {
 
     // GET /api/dashboard/operator
+    /* VOID_HIDDEN_START — void field
     // Returns: shiftId, status, startTime, totalRevenue, totalVoids,
+    // VOID_HIDDEN_END */
     //          totalCreditNotes, revenueByCurrency == to add more
     suspend fun getOperatorDashboard(): ApiResult<DashboardData> {
         return when (val result = errorHandler.safeApiCall { api.getOperatorDashboard() }) {
@@ -27,7 +29,9 @@ class DashboardRepository @Inject constructor(
                         status = d.status,
                         startTime = d.startTime,
                         totalRevenue = d.totalRevenue,
-                        totalVoids = d.totalVoids,
+                        /* VOID_HIDDEN_START — void field
+                                            totalVoids = d.totalVoids,
+                        // VOID_HIDDEN_END */
                         totalCreditNotes = d.totalCreditNotes,
                         revenueByCurrency = d.revenueByCurrency
                         // totalTransactions and revenueByPaymentType are derived
@@ -42,7 +46,9 @@ class DashboardRepository @Inject constructor(
 
     // GET /api/dashboard/supervisor
     // Returns: stationId, stationName, totalOpenShifts, totalRevenueFromOpenShifts,
+    /* VOID_HIDDEN_START — void field
     //          revenueByCurrency, pendingCreditNotes (count), pendingVoids (count)
+    // VOID_HIDDEN_END */
     suspend fun getSupervisorDashboard(): ApiResult<SupervisorDashboardData> {
         return when (val result = errorHandler.safeApiCall { api.getSupervisorDashboard() }) {
             is ApiResult.Success -> {
@@ -56,7 +62,9 @@ class DashboardRepository @Inject constructor(
                         totalTransactions = 0, // computed in ViewModel from active operator summaries
                         revenueByCurrency = d.revenueByCurrency,
                         pendingCreditNotes = d.pendingCreditNotes,
-                        pendingVoids = d.pendingVoids
+                        /* VOID_HIDDEN_START — void field
+                                            pendingVoids = d.pendingVoids
+                        // VOID_HIDDEN_END */
                     )
                 )
             }

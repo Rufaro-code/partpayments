@@ -77,12 +77,6 @@ fun TransactionSummaryScreen(
                         modifier = Modifier.weight(1f)
                     )
                     TxCountTile(
-                        label = "Voids",
-                        count = data?.totalVoids?.toInt() ?: 0,
-                        color = ZimRed,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TxCountTile(
                         label = "Credits",
                         count = data?.totalCreditNotes?.toInt() ?: 0,
                         color = ZimBrown,

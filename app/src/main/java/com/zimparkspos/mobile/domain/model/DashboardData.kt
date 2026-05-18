@@ -7,7 +7,9 @@ data class DashboardData(
     val status: String,
     val startTime: String,
     val totalRevenue: Double,
-    val totalVoids: Long,
+    /* VOID_HIDDEN_START — void field
+    val totalVoids: Long = 0L,
+    // VOID_HIDDEN_END */
     val totalCreditNotes: Long,
     val revenueByCurrency: Map<String, Double>,
     // Derived on mobile from GET /api/transactions?shiftId
@@ -26,7 +28,9 @@ data class SupervisorDashboardData(
     val totalTransactions: Int,          // summed from all active operator summaries
     val revenueByCurrency: Map<String, Double>,
     val pendingCreditNotes: Long,
-    val pendingVoids: Long,
+    /* VOID_HIDDEN_START — void field
+    val pendingVoids: Long = 0L,
+    // VOID_HIDDEN_END */
     val activeOperators: List<ActiveOperatorData> = emptyList()
 )
 

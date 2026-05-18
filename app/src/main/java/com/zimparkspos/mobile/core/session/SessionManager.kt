@@ -32,9 +32,15 @@ class SessionManager @Inject constructor(
         private val KEY_STATION_ID     = stringPreferencesKey("station_id")
         private val KEY_STATION_BANKS  = stringPreferencesKey("station_banks")
         private val KEY_TOKEN_EXPIRY   = longPreferencesKey("token_expiry")
+<<<<<<< HEAD
         private val KEY_SHIFT_ID       = stringPreferencesKey("shift_id")
         private val KEY_VIRTUAL_DEVICE_ID = stringPreferencesKey("virtual_device_id")
         private val KEY_PERMISSIONS       = stringPreferencesKey("permissions")
+=======
+        private val KEY_SHIFT_ID              = stringPreferencesKey("shift_id")
+        private val KEY_VIRTUAL_DEVICE_ID     = stringPreferencesKey("virtual_device_id")
+        private val KEY_DOUBLE_RECEIPT_PRINT  = stringPreferencesKey("double_receipt_print")
+>>>>>>> d7df110 (double receipt print logic)
     }
 
     suspend fun saveSession(
@@ -133,6 +139,7 @@ class SessionManager @Inject constructor(
     suspend fun getVirtualDeviceId(): String? =
         context.dataStore.data.first()[KEY_VIRTUAL_DEVICE_ID]
 
+<<<<<<< HEAD
     suspend fun savePermissions(permissions: List<String>) {
         context.dataStore.edit { prefs ->
             prefs[KEY_PERMISSIONS] = gson.toJson(permissions)
@@ -148,6 +155,21 @@ class SessionManager @Inject constructor(
             emptyList()
         }
     }
+=======
+    suspend fun saveDoubleReceiptPrint(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_DOUBLE_RECEIPT_PRINT] = enabled.toString()
+        }
+    }
+
+    suspend fun getDoubleReceiptPrint(): Boolean =
+        context.dataStore.data.first()[KEY_DOUBLE_RECEIPT_PRINT]?.toBoolean() ?: false
+
+    val doubleReceiptPrintFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_DOUBLE_RECEIPT_PRINT]?.toBoolean() ?: false
+    }
+
+>>>>>>> d7df110 (double receipt print logic)
     suspend fun clearSession() {
         context.dataStore.edit { it.clear() }
     }

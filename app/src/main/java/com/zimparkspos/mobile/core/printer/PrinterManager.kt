@@ -93,10 +93,13 @@ class PrinterManager @Inject constructor(
 
     // ── Public API ────────────────────────────────────────────────────────────
 
-    suspend fun printTransactionReceipt(receipt: TransactionReceiptData): PrintResult =
+    suspend fun printTransactionReceipt(
+        receipt: TransactionReceiptData,
+        copyLabel: String? = null
+    ): PrintResult =
         withContext(Dispatchers.IO) {
             val logo = downloadLogo()
-            print(buildReceiptBitmap(receipt, logo), skipCooldown = false)
+            print(buildReceiptBitmap(receipt, logo, copyLabel), skipCooldown = false)
         }
 
     suspend fun printEntryTicket(ticket: EntryTicketData): PrintResult =
@@ -175,7 +178,11 @@ class PrinterManager @Inject constructor(
 
     // ── Receipt builder ───────────────────────────────────────────────────────
 
-    private fun buildReceiptBitmap(d: TransactionReceiptData, logo: Bitmap?): Bitmap {
+    private fun buildReceiptBitmap(
+        d: TransactionReceiptData,
+        logo: Bitmap?,
+        copyLabel: String? = null
+    ): Bitmap {
         val lines = mutableListOf<L>()
         lines += L.Logo(logo)
         lines += L.BigCenter("Zimbabwe National Parks")
@@ -184,6 +191,10 @@ class PrinterManager @Inject constructor(
         lines += L.SmallCenter("VAT Reg: ${d.vatReg}")
         lines += L.SmallCenter("Official Receipt")
         lines += L.SmallCenter("VAT ${d.vatRate}% Inclusive")
+        if (!copyLabel.isNullOrBlank()) {
+            lines += L.Divider
+            lines += L.BigCenter(copyLabel)
+        }
         lines += L.Divider
         lines += L.Row("Ref :",        d.ref)
         if (d.receiptNo.isNotBlank()) lines += L.Row("Receipt No :", d.receiptNo)

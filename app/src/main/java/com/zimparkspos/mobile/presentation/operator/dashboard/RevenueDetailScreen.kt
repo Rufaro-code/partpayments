@@ -88,10 +88,10 @@ fun RevenueDetailScreen(
                                 fontSize = 32.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            if ((data?.totalVoids ?: 0) > 0 || (data?.totalCreditNotes ?: 0) > 0) {
+                            if ((data?.totalCreditNotes ?: 0) > 0) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "This shift includes voids or credit note adjustments.",
+                                    text = "This shift includes credit note adjustments.",
                                     color = Color.White.copy(alpha = 0.8f),
                                     fontSize = 12.sp
                                 )

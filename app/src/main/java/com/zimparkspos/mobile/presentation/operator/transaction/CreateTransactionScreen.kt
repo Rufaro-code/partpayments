@@ -141,7 +141,8 @@ fun CreateTransactionScreen(
             entryTicketsPrinted  = uiState.entryTicketsPrinted,
             orgTin               = uiState.orgTin,
             orgVatReg            = uiState.orgVatReg,
-            marshalDisplayName   = uiState.marshalDisplayName
+            marshalDisplayName   = uiState.marshalDisplayName,
+            doubleReceiptPrint   = uiState.doubleReceiptPrint
         )
         return
     }
@@ -1315,6 +1316,7 @@ fun TransactionSuccessScreen(
     orgTin    : String = "",
     orgVatReg : String = "",
     marshalDisplayName: String = "",
+    doubleReceiptPrint: Boolean = false,
 ) {
     Column(
         modifier = Modifier
@@ -1340,7 +1342,8 @@ fun TransactionSuccessScreen(
             isFetchingFiscal        = isFetchingFiscal,
             orgTin                  = orgTin,
             orgVatReg               = orgVatReg,
-            marshalDisplayName      = marshalDisplayName
+            marshalDisplayName      = marshalDisplayName,
+            doubleReceiptPrint      = doubleReceiptPrint
         )
 
         if (isLoadingEntryTickets) {
@@ -1439,7 +1442,8 @@ fun ReceiptCard(
     isFetchingFiscal        : Boolean = false,
     orgTin                  : String  = "",
     orgVatReg               : String  = "",
-    marshalDisplayName      : String  = ""
+    marshalDisplayName      : String  = "",
+    doubleReceiptPrint      : Boolean = false
 ) {
     // ── Derive display currency & exchange rate from payment lines ─────────────
     val currency = paymentLines.firstOrNull()?.currency ?: "USD"
@@ -1480,6 +1484,18 @@ fun ReceiptCard(
             Text(text = "VAT Reg: $orgVatReg", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
             Text(text = "Official Receipt", fontSize = 14.sp, textAlign = TextAlign.Center)
             Text(text = "VAT ${vatValue}% Inclusive", fontSize = 12.sp, color = Color.Gray, textAlign = TextAlign.Center)
+            if (doubleReceiptPrint) {
+                Spacer(modifier = Modifier.height(4.dp))
+                HorizontalDivider()
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "** CUSTOMER COPY **",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()

@@ -3,6 +3,11 @@ package com.zimparkspos.mobile.presentation.operator.transaction
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.BuildConfig
+import com.zimparkspos.mobile.core.printer.PrintResult
+import com.zimparkspos.mobile.core.printer.PrinterManager
+import com.zimparkspos.mobile.core.printer.ReceiptItem
+import com.zimparkspos.mobile.core.printer.ReceiptPayment
+import com.zimparkspos.mobile.core.printer.TransactionReceiptData
 import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.core.utils.ApiResult
 import com.zimparkspos.mobile.data.remote.dto.CreateCreditNoteRequest
@@ -11,9 +16,11 @@ import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
 import com.zimparkspos.mobile.data.repository.CreditNoteRepository
 import com.zimparkspos.mobile.data.repository.TransactionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class TransactionDetailUiState(
@@ -48,7 +55,8 @@ class TransactionDetailViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val devicePreferences: com.zimparkspos.mobile.core.device.DevicePreferences,
     private val printerManager: com.zimparkspos.mobile.core.printer.PrinterManager,
-    private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
+    private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository,
+    private val appSettingsRepository: com.zimparkspos.mobile.data.repository.AppSettingsRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TransactionDetailUiState())
@@ -56,6 +64,7 @@ class TransactionDetailViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            appSettingsRepository.syncSettings()         // fresh value from backend
             val phoneSerial = devicePreferences.getPhoneSerial()
             val device = localRepo.getByPhoneSerial(phoneSerial)
             _uiState.value = _uiState.value.copy(
@@ -64,6 +73,10 @@ class TransactionDetailViewModel @Inject constructor(
                 orgVatReg = device?.vatNumber?.takeIf { it.isNotBlank() }
                     ?: BuildConfig.ORG_VAT_REG
             )
+        }
+        // Observe for backend toggle while screen is open
+        viewModelScope.launch {
+            sessionManager.doubleReceiptPrintFlow.collect { }   // keeps DataStore warm
         }
     }
 
@@ -278,7 +291,16 @@ class TransactionDetailViewModel @Inject constructor(
                 tin      = _uiState.value.orgTin.ifBlank { BuildConfig.ORG_TIN },
                 vatReg   = _uiState.value.orgVatReg.ifBlank { BuildConfig.ORG_VAT_REG }
             )
-            val result = printerManager.printTransactionReceipt(receiptData)
+            // Fetch latest setting from backend; falls back to cached value if offline
+            appSettingsRepository.syncSettings()
+            val result = if (appSettingsRepository.isDoubleReceiptPrint()) {
+                val r1 = printerManager.printTransactionReceipt(receiptData, copyLabel = "** Customer Copy **")
+                if (r1 is PrintResult.Success) {
+                    printerManager.printTransactionReceipt(receiptData, copyLabel = "** Marshal Copy **")
+                } else r1
+            } else {
+                printerManager.printTransactionReceipt(receiptData)
+            }
             if (result is com.zimparkspos.mobile.core.printer.PrintResult.Success) {
                 devicePreferences.markReceiptPrinted(txn.ref)
                 _uiState.value = _uiState.value.copy(isReceiptPrinted = true)

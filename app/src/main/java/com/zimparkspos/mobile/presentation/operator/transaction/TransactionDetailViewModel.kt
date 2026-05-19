@@ -20,8 +20,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import com.zimparkspos.mobile.core.device.DevicePreferences
+import com.zimparkspos.mobile.core.printer.EntryTicketData
+import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
+import com.zimparkspos.mobile.data.repository.AppSettingsRepository
+import kotlinx.coroutines.delay
 
 data class TransactionDetailUiState(
     val transaction: TransactionResponse? = null,
@@ -53,10 +57,10 @@ class TransactionDetailViewModel @Inject constructor(
     private val repository: TransactionRepository,
     private val creditNoteRepository: CreditNoteRepository,
     private val sessionManager: SessionManager,
-    private val devicePreferences: com.zimparkspos.mobile.core.device.DevicePreferences,
-    private val printerManager: com.zimparkspos.mobile.core.printer.PrinterManager,
-    private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository,
-    private val appSettingsRepository: com.zimparkspos.mobile.data.repository.AppSettingsRepository
+    private val devicePreferences: DevicePreferences,
+    private val printerManager: PrinterManager,
+    private val localRepo: FiscalDeviceLocalRepository,
+    private val appSettingsRepository: AppSettingsRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TransactionDetailUiState())
@@ -253,7 +257,7 @@ class TransactionDetailViewModel @Inject constructor(
                     )
                     dt.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy hh:mm a"))
                 } catch (_: Exception) { entry.createdAt }
-                val ticketData = com.zimparkspos.mobile.core.printer.EntryTicketData(
+                val ticketData = EntryTicketData(
                     ticketNo     = txn.ref,
                     parkName     = "Zimbabwe National Parks",
                     date         = formattedDate,
@@ -265,7 +269,7 @@ class TransactionDetailViewModel @Inject constructor(
                         ?: txn.receipt?.receiptNumber?.let { "https://fdms.zimra.co.zw/verify/$it" } ?: ""
                 )
                 lastResult = printerManager.printEntryTicket(ticketData)
-                if (index < entryTickets.size - 1) kotlinx.coroutines.delay(200)
+                if (index < entryTickets.size - 1) delay(200)
             }
             val printedOk = lastResult is PrintResult.Success
             if (printedOk) devicePreferences.markEntryTicketsPrinted(txn.ref)

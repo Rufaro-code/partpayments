@@ -30,6 +30,8 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import androidx.compose.material.icons.filled.Lock
 import com.zimparkspos.mobile.core.utils.AppPermission
+import kotlinx.coroutines.delay
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShiftManagementScreen(
@@ -170,7 +172,7 @@ fun ShiftManagementScreen(
             // space for these cards when they appear.
             uiState.successMessage?.let { msg ->
                 LaunchedEffect(msg) {
-                    kotlinx.coroutines.delay(3000)
+                    delay(3000)
                     viewModel.clearMessages()
                 }
                 Card(

@@ -1394,7 +1394,7 @@ fun TransactionSuccessScreen(
         // Print feedback message
         printMessage?.let { msg ->
             LaunchedEffect(msg) {
-                kotlinx.coroutines.delay(3000)
+                delay(3000)
                 onClearPrintMessage()
             }
             Card(

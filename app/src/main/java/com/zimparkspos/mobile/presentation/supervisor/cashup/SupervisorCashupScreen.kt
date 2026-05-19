@@ -35,6 +35,7 @@ import com.zimparkspos.mobile.ui.theme.*
 import com.zimparkspos.mobile.ui.theme.ZimTextPrimary
 import com.zimparkspos.mobile.ui.theme.ZimBorder
 import com.zimparkspos.mobile.ui.theme.ZimBackground
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,7 +50,7 @@ fun SupervisorCashupScreen(
 
     LaunchedEffect(uiState.successMessage) {
         if (uiState.successMessage != null) {
-            kotlinx.coroutines.delay(3000)
+            delay(3000)
             viewModel.clearMessages()
         }
     }

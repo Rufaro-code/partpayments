@@ -41,10 +41,9 @@ import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimRedLight
 import androidx.compose.ui.window.Dialog
+import com.zimparkspos.mobile.domain.model.PrinterData
 import com.zimparkspos.mobile.ui.theme.ZimBackground
-import com.zimparkspos.mobile.ui.theme.ZimBlue
 import com.zimparkspos.mobile.ui.theme.ZimBorder
-import com.zimparkspos.mobile.ui.theme.ZimBrownish
 import com.zimparkspos.mobile.ui.theme.ZimGreenSurface
 import com.zimparkspos.mobile.ui.theme.ZimOrange
 import com.zimparkspos.mobile.ui.theme.ZimOrangeLight
@@ -219,7 +218,7 @@ fun OperatorDashboardScreen(
                             icon = Icons.Default.Receipt,
                             label = "Transactions",
                             value = data.totalTransactions.toString(),
-                            tileColor = ZimBlue,
+                            tileColor = Color(0xFF1565C0),
                             textColor = Color.White,
                             onClick = { navController.navigate(NavRoutes.TRANSACTION_HISTORY) }
                         )
@@ -325,50 +324,50 @@ private fun ShiftBannerCard(
     canCloseShift: Boolean,
     onCloseShift : () -> Unit
 ) {    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = ZimGreen.copy(alpha = 0.06f)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, ZimGreen.copy(alpha = 0.25f))
+    modifier = Modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(12.dp),
+    colors = CardDefaults.cardColors(containerColor = ZimGreen.copy(alpha = 0.06f)),
+    border = androidx.compose.foundation.BorderStroke(1.dp, ZimGreen.copy(alpha = 0.25f))
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(modifier = Modifier.size(8.dp).clip(CircleShape)
-                        .background(if (shift.status == "Open") ZimGreen else ZimRed))
-                    Text(text = shift.id, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                if (shift.status == "Open") ZimGreen.copy(alpha = 0.12f) else ZimRed.copy(alpha = 0.12f),
-                                RoundedCornerShape(20.dp)
-                            )
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = shift.status.uppercase(),
-                            fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                            color = if (shift.status == "Open") ZimGreen else ZimRed
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(modifier = Modifier.size(8.dp).clip(CircleShape)
+                    .background(if (shift.status == "Open") ZimGreen else ZimRed))
+                Text(text = shift.id, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
+                Box(
+                    modifier = Modifier
+                        .background(
+                            if (shift.status == "Open") ZimGreen.copy(alpha = 0.12f) else ZimRed.copy(alpha = 0.12f),
+                            RoundedCornerShape(20.dp)
                         )
-                    }
-                }
-                Text(text = "${shift.type} · Started: ${formatShiftDate(shift.startFull)}", fontSize = 12.sp, color = Color.Gray)
-            }
-            if (shift.status == "Open" && canCloseShift) {
-                OutlinedButton(
-                    onClick = onCloseShift,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimRed),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, ZimRed)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
-                    Text("Close Shift", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(
+                        text = shift.status.uppercase(),
+                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        color = if (shift.status == "Open") ZimGreen else ZimRed
+                    )
                 }
+            }
+            Text(text = "${shift.type} · Started: ${formatShiftDate(shift.startFull)}", fontSize = 12.sp, color = Color.Gray)
+        }
+        if (shift.status == "Open" && canCloseShift) {
+            OutlinedButton(
+                onClick = onCloseShift,
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimRed),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ZimRed)
+            ) {
+                Text("Close Shift", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
     }
+}
 }
 
 
@@ -492,7 +491,7 @@ private fun StatTile(
 // ─── Printer Tile ─────────────────────────────────────────────────────────────
 
 @Composable
-private fun PrinterTile(printer: com.zimparkspos.mobile.domain.model.PrinterData, onClick: () -> Unit) {
+private fun PrinterTile(printer: PrinterData, onClick: () -> Unit) {
     val isOnline = printer.status in listOf("OK", "ONLINE")
     val statusColor = if (isOnline) ZimGreen else ZimRed
     Card(
@@ -567,7 +566,7 @@ private fun CashupPendingBanner() {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape    = RoundedCornerShape(12.dp),
-        colors   = CardDefaults.cardColors(containerColor = ZimBackground)
+        colors   = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E1))
     ) {
         Row(modifier = Modifier.padding(14.dp),
             verticalAlignment   = Alignment.CenterVertically,
@@ -578,7 +577,7 @@ private fun CashupPendingBanner() {
                     fontSize = 14.sp, color = ZimOrange)
                 Text("Your cashup declaration has been submitted. " +
                         "Awaiting supervisor approval.",
-                    fontSize = 12.sp, color = ZimBrownish)
+                    fontSize = 12.sp, color = Color(0xFF5D4037))
             }
         }
     }
@@ -595,7 +594,7 @@ private fun CashupWaivedBanner(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape    = RoundedCornerShape(12.dp),
-        colors   = CardDefaults.cardColors(containerColor = ZimBackground)
+        colors   = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))
     ) {
         Column(modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -608,7 +607,7 @@ private fun CashupWaivedBanner(
             }
             if (notes.isNotBlank()) {
                 Text("Supervisor notes: $notes",
-                    fontSize = 12.sp, color = ZimRed)
+                    fontSize = 12.sp, color = Color(0xFFB71C1C))
             }
             Button(
                 onClick = {
@@ -658,8 +657,8 @@ private fun CashupStatusDialog(
 
                 Card(shape = RoundedCornerShape(10.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isPending) ZimBackground
-                        else ZimBackground)) {
+                        containerColor = if (isPending) Color(0xFFFFF8E1)
+                        else Color(0xFFFFEBEE))) {
                     Column(modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(

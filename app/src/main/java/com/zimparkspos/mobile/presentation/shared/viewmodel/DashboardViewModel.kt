@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.device.DevicePreferences
 import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.core.utils.ApiResult
-import com.google.gson.Gson
 import com.zimparkspos.mobile.core.device.DeviceMonitorManager
 import com.zimparkspos.mobile.core.printer.PrinterManager
 import com.zimparkspos.mobile.core.printer.PrintResult
@@ -38,6 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import javax.inject.Inject
+import com.zimparkspos.mobile.data.repository.AppSettingsRepository
 import com.zimparkspos.mobile.data.remote.api.UserApiService
 
 data class DashboardUiState(
@@ -94,7 +94,7 @@ class DashboardViewModel @Inject constructor(
     private val printerManager: PrinterManager,
     private val cashupRepository: CashupRepository,
     private val currencyRepository: CurrencyRepository,
-    private val appSettingsRepository: com.zimparkspos.mobile.data.repository.AppSettingsRepository,
+    private val appSettingsRepository: AppSettingsRepository,
     private val userApi: UserApiService
 ) : ViewModel() {
 
@@ -119,7 +119,7 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch {
             while (true) {
                 appSettingsRepository.syncSettings()
-                kotlinx.coroutines.delay(2_000L)
+                delay(2_000L)
             }
         }
     }

@@ -12,6 +12,11 @@ import retrofit2.http.Query
 
 interface UserApiService {
 
+    @GET("users/by-username/{username}/permissions")
+    suspend fun getUserPermissions(
+        @Path("username") username: String
+    ): Response<List<String>>
+
     @GET("users")
     suspend fun getUsersByStationAndRole(
         @Query("stationId") stationId: String,

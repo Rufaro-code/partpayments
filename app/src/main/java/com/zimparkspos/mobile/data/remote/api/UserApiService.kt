@@ -1,5 +1,6 @@
 package com.zimparkspos.mobile.data.remote.api
 
+import androidx.compose.ui.semantics.Role
 import com.zimparkspos.mobile.data.remote.dto.PagedUserResponse
 import com.zimparkspos.mobile.data.remote.dto.UpdateUserRequest
 import com.zimparkspos.mobile.data.remote.dto.UserResponse
@@ -21,11 +22,6 @@ interface UserApiService {
     suspend fun getUsersByStationAndRole(
         @Query("stationId") stationId: String,
         @Query("role") role: String
-    ): Response<PagedUserResponse>
-
-    @GET("users")
-    suspend fun getUsers(
-        @Query("size") size: Int = 100
     ): Response<PagedUserResponse>
     @PATCH("users/{id}")
     suspend fun updateUser(

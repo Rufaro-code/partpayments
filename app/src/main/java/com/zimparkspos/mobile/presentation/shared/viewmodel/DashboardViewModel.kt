@@ -39,12 +39,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import javax.inject.Inject
 import com.zimparkspos.mobile.data.remote.api.UserApiService
+
 data class DashboardUiState(
     val fullName: String  = "",
     val role: String      = "",
     val stationId: String = "",
     val username: String  = "",
-    val permissions: List<String> = emptyList(),
     val shiftData: ShiftData? = null,
     val isShiftOpen: Boolean  = false,
     val dashboardData: DashboardData? = null,
@@ -70,6 +70,8 @@ data class DashboardUiState(
     val zwgToUsdRate: Double            = 0.0,  // ZWG→USD rate; 0 = not loaded yet
     val zarToUsdRate: Double            = 0.0,  // ZAR→USD rate; 0 = not loaded yet
     val doubleReceiptPrint: Boolean     = false,
+    val isBlindCashup    : Boolean     = false,
+    val permissions      : List<String> = emptyList(),
     /* VOID_HIDDEN_START — void state field
     val showVoidCreditPopup: Boolean    = false,
     // VOID_HIDDEN_END */
@@ -92,13 +94,9 @@ class DashboardViewModel @Inject constructor(
     private val printerManager: PrinterManager,
     private val cashupRepository: CashupRepository,
     private val currencyRepository: CurrencyRepository,
-<<<<<<< HEAD
+    private val appSettingsRepository: com.zimparkspos.mobile.data.repository.AppSettingsRepository,
     private val userApi: UserApiService
-=======
-    private val appSettingsRepository: com.zimparkspos.mobile.data.repository.AppSettingsRepository
->>>>>>> d7df110 (double receipt print logic)
 ) : ViewModel() {
-
 
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState
@@ -145,6 +143,7 @@ class DashboardViewModel @Inject constructor(
                 stationId              = sessionManager.getStationId() ?: "",
                 username               = username,
                 isFiscalizationEnabled = fiscalizationEnabled,
+                isBlindCashup          = sessionManager.getBlindCashup(),
                 permissions            = sessionManager.getPermissions()
             )
             // Only operators have a personal shift to check.
@@ -377,7 +376,7 @@ class DashboardViewModel @Inject constructor(
                 val pendingCount = cashupRepository.getPendingCashups().size
                 _uiState.value   = _uiState.value.copy(pendingCashupCount = pendingCount)
                 refreshPermissions()
-                delay(2_500L)
+                delay(15_000L)
             }
         }
     }
@@ -492,26 +491,25 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    private suspend fun refreshPermissions() = withContext(Dispatchers.IO) {
+    private suspend fun refreshPermissions() {
         try {
-            val username = sessionManager.getUsername() ?: return@withContext
-            if (username.isBlank()) return@withContext
-            val response = userApi.getUsers()
+            val username = sessionManager.getUsername() ?: return
+            val response = userApi.getUserPermissions(username)
             if (response.isSuccessful) {
-                val user = response.body()?.content
-                    ?.find { it.username.equals(username, ignoreCase = true) }
-                val newPermissions = user?.permissions ?: return@withContext
+                val newPermissions = response.body() ?: return
                 if (newPermissions.toSet() != _uiState.value.permissions.toSet()) {
                     sessionManager.savePermissions(newPermissions)
-                    _uiState.value = _uiState.value.copy(permissions = newPermissions)
+                    sessionManager.saveBlindCashup(newPermissions.contains("dashboard:blind-cashup"))
+                    _uiState.value = _uiState.value.copy(
+                        permissions   = newPermissions,
+                        isBlindCashup = newPermissions.contains("dashboard:blind-cashup")
+                    )
                 }
             }
-        } catch (e: Exception) {
-            // Fail silently
-        }
+        } catch (_: Exception) { /* fail silently */ }
     }
 
-    fun refreshDashboard()  {
+    fun refreshDashboard() {
         viewModelScope.launch {
             fetchDashboard()
             val pendingCount = cashupRepository.getPendingCashups().size
@@ -519,7 +517,7 @@ class DashboardViewModel @Inject constructor(
             refreshPermissions()
         }
     }
-    fun stopPolling()        { pollingJob?.cancel() }
+    fun stopPolling() { pollingJob?.cancel() }
 
     fun logout() {
         viewModelScope.launch {

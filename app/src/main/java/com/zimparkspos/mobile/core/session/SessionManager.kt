@@ -32,15 +32,11 @@ class SessionManager @Inject constructor(
         private val KEY_STATION_ID     = stringPreferencesKey("station_id")
         private val KEY_STATION_BANKS  = stringPreferencesKey("station_banks")
         private val KEY_TOKEN_EXPIRY   = longPreferencesKey("token_expiry")
-<<<<<<< HEAD
-        private val KEY_SHIFT_ID       = stringPreferencesKey("shift_id")
-        private val KEY_VIRTUAL_DEVICE_ID = stringPreferencesKey("virtual_device_id")
-        private val KEY_PERMISSIONS       = stringPreferencesKey("permissions")
-=======
         private val KEY_SHIFT_ID              = stringPreferencesKey("shift_id")
         private val KEY_VIRTUAL_DEVICE_ID     = stringPreferencesKey("virtual_device_id")
         private val KEY_DOUBLE_RECEIPT_PRINT  = stringPreferencesKey("double_receipt_print")
->>>>>>> d7df110 (double receipt print logic)
+        private val KEY_BLIND_CASHUP          = stringPreferencesKey("blind_cashup")
+        private val KEY_PERMISSIONS           = stringPreferencesKey("user_permissions")
     }
 
     suspend fun saveSession(
@@ -139,23 +135,22 @@ class SessionManager @Inject constructor(
     suspend fun getVirtualDeviceId(): String? =
         context.dataStore.data.first()[KEY_VIRTUAL_DEVICE_ID]
 
-<<<<<<< HEAD
+    suspend fun saveBlindCashup(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_BLIND_CASHUP] = enabled.toString() }
+    }
+
+    suspend fun getBlindCashup(): Boolean =
+        context.dataStore.data.first()[KEY_BLIND_CASHUP]?.toBoolean() ?: false
+
     suspend fun savePermissions(permissions: List<String>) {
-        context.dataStore.edit { prefs ->
-            prefs[KEY_PERMISSIONS] = gson.toJson(permissions)
-        }
+        context.dataStore.edit { it[KEY_PERMISSIONS] = permissions.joinToString(",") }
     }
 
     suspend fun getPermissions(): List<String> {
-        val json = context.dataStore.data.first()[KEY_PERMISSIONS] ?: return emptyList()
-        return try {
-            val type = object : TypeToken<List<String>>() {}.type
-            gson.fromJson(json, type)
-        } catch (e: Exception) {
-            emptyList()
-        }
+        val raw = context.dataStore.data.first()[KEY_PERMISSIONS] ?: return emptyList()
+        return if (raw.isBlank()) emptyList() else raw.split(",").map { it.trim() }.filter { it.isNotBlank() }
     }
-=======
+
     suspend fun saveDoubleReceiptPrint(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[KEY_DOUBLE_RECEIPT_PRINT] = enabled.toString()
@@ -169,7 +164,6 @@ class SessionManager @Inject constructor(
         prefs[KEY_DOUBLE_RECEIPT_PRINT]?.toBoolean() ?: false
     }
 
->>>>>>> d7df110 (double receipt print logic)
     suspend fun clearSession() {
         context.dataStore.edit { it.clear() }
     }

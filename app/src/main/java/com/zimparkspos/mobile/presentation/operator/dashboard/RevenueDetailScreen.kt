@@ -28,7 +28,8 @@ fun RevenueDetailScreen(
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val isBlind = !uiState.permissions.contains("BLIND_CASHUP")
+    LaunchedEffect(Unit) { viewModel.refreshDashboard() }
+    val isBlind = uiState.isBlindCashup
     Scaffold(
         topBar = {
             TopAppBar(

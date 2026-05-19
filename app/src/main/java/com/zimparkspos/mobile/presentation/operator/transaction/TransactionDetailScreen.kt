@@ -339,12 +339,9 @@ fun TransactionDetailContent(
                                 fontWeight = FontWeight.SemiBold)
                         }
                     } else {
-<<<<<<< HEAD
                         // Successfully printed — confirmation only, no reprint allowed
-=======
                         // Successfully printed → show confirmation + separate Reprint button
                         // so accidental taps don't duplicate tickets
->>>>>>> 53e2d3d (Print ticket)
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape    = RoundedCornerShape(8.dp),

@@ -14,6 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.zimparkspos.mobile.data.remote.api.UserApiService
+
 data class StationSettingsUiState(
     val stationId: String = "",
     val stationName: String = "",
@@ -44,11 +45,9 @@ class SettingsViewModel @Inject constructor(
     private suspend fun loadUserPermissions() {
         try {
             val username = sessionManager.getUsername() ?: return
-            val response = userApi.getUsers()
+            val response = userApi.getUserPermissions(username)
             if (response.isSuccessful) {
-                val user = response.body()?.content
-                    ?.find { it.username.equals(username, ignoreCase = true) }
-                val permissions: List<String> = user?.permissions ?: emptyList()
+                val permissions = response.body() ?: emptyList()
                 sessionManager.savePermissions(permissions)
                 _uiState.value = _uiState.value.copy(userPermissions = permissions)
             }
@@ -76,6 +75,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun refresh() { load() }
+
     private fun load() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
@@ -83,7 +83,6 @@ class SettingsViewModel @Inject constructor(
             val stationId   = sessionManager.getStationId() ?: ""
             val linkedBanks = sessionManager.getStationBanks().distinctBy { it.code }
             _uiState.value  = _uiState.value.copy(stationId = stationId, linkedBanks = linkedBanks)
-
             when (val result = productRepository.getProducts(stationId)) {
                 is ApiResult.Success -> _uiState.value = _uiState.value.copy(productCount = result.data.size)
                 else -> {}

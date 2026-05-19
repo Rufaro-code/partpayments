@@ -76,7 +76,6 @@ object NetworkModule {
         .build()
 
     @Provides @Singleton fun provideAppSettingsApiService(r: Retrofit): AppSettingsApiService = r.create(AppSettingsApiService::class.java)
-    @Provides @Singleton fun provideUserApiService(r: Retrofit): UserApiService = r.create(UserApiService::class.java)
     @Provides @Singleton fun provideAuthApiService(r: Retrofit): AuthApiService = r.create(AuthApiService::class.java)
     @Provides @Singleton fun provideDashboardApiService(r: Retrofit): DashboardApiService = r.create(DashboardApiService::class.java)
     @Provides @Singleton fun provideShiftApiService(r: Retrofit): ShiftApiService = r.create(ShiftApiService::class.java)

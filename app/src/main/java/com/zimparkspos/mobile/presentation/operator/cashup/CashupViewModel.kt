@@ -60,7 +60,7 @@ class CashupViewModel @Inject constructor(
     ) {
         viewModelScope.launch(Dispatchers.IO) {
             val permissions = sessionManager.getPermissions()
-            val isBlind     = !permissions.contains("BLIND_CASHUP")
+            val isBlind     = permissions.contains("dashboard:blind-cashup")
             _uiState.value  = _uiState.value.copy(
                 shiftId         = shiftId,
                 shiftTime       = shiftTime,

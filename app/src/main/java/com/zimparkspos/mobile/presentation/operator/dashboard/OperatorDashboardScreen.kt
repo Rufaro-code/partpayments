@@ -75,11 +75,8 @@ fun OperatorDashboardScreen(
         onDispose { viewModel.stopPolling() }
     }
 
-<<<<<<< HEAD
     val isBlind       = !uiState.permissions.contains("BLIND_CASHUP")
     val canCloseShift =  uiState.permissions.contains("CLOSE_SHIFT")
-=======
->>>>>>> 58991ce (Create Transaction Fix - resolve logout crash, duplicate transactions, receipt/entry ticket printing, fiscal day gate, and preview-print)
     LaunchedEffect(uiState.navigateTo) {
         uiState.navigateTo?.let {
             navController.navigate(it) { popUpTo(0) { inclusive = true } }

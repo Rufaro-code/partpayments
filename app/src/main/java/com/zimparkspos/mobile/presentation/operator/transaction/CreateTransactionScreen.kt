@@ -142,7 +142,9 @@ fun CreateTransactionScreen(
             orgTin               = uiState.orgTin,
             orgVatReg            = uiState.orgVatReg,
             marshalDisplayName   = uiState.marshalDisplayName,
-            doubleReceiptPrint   = uiState.doubleReceiptPrint
+            doubleReceiptPrint   = uiState.doubleReceiptPrint,
+            buyerTin             = uiState.selectedCustomer?.tin,
+            buyerVatReg          = uiState.selectedCustomer?.vatNumber
         )
         return
     }
@@ -1317,6 +1319,8 @@ fun TransactionSuccessScreen(
     orgVatReg : String = "",
     marshalDisplayName: String = "",
     doubleReceiptPrint: Boolean = false,
+    buyerTin    : String? = null,
+    buyerVatReg : String? = null,
 ) {
     Column(
         modifier = Modifier
@@ -1343,7 +1347,9 @@ fun TransactionSuccessScreen(
             orgTin                  = orgTin,
             orgVatReg               = orgVatReg,
             marshalDisplayName      = marshalDisplayName,
-            doubleReceiptPrint      = doubleReceiptPrint
+            doubleReceiptPrint      = doubleReceiptPrint,
+            buyerTin                = buyerTin,
+            buyerVatReg             = buyerVatReg
         )
 
         if (isLoadingEntryTickets) {
@@ -1443,7 +1449,9 @@ fun ReceiptCard(
     orgTin                  : String  = "",
     orgVatReg               : String  = "",
     marshalDisplayName      : String  = "",
-    doubleReceiptPrint      : Boolean = false
+    doubleReceiptPrint      : Boolean = false,
+    buyerTin                : String? = null,
+    buyerVatReg             : String? = null
 ) {
     // ── Derive display currency & exchange rate from payment lines ─────────────
     val currency = paymentLines.firstOrNull()?.currency ?: "USD"
@@ -1478,7 +1486,8 @@ fun ReceiptCard(
 
             // ── Header ─────────────────────────────────────────────────────────
             AsyncImage(model = "https://www.zimparks.org.zw/media/2020/04/ZimParks_Logo.png", contentDescription = "ZimParks Logo", modifier = Modifier.size(80.dp))
-            Text(text = "Zimbabwe National Parks", fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
+            Text(text = "National Parks and", fontWeight = FontWeight.Bold, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Text(text = "Wildlife Management", fontWeight = FontWeight.Bold, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Text(text = "P.O. Box CY140, Causeway, Harare, Zimbabwe", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
             Text(text = "TIN: $orgTin",        fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
             Text(text = "VAT Reg: $orgVatReg", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
@@ -1490,7 +1499,7 @@ fun ReceiptCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "** CUSTOMER COPY **",
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
@@ -1510,7 +1519,11 @@ fun ReceiptCard(
             ReceiptDetailRow("Shift :",    transaction.shiftId)
             ReceiptDetailRow("Date :",     transaction.txDate)
             ReceiptDetailRow("Time :",     transaction.txTime)
-            ReceiptDetailRow("Customer :", transaction.customerName ?: "Walk-in")
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            Text(text = "BUYER", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            ReceiptDetailRow("Name :",    transaction.customerName ?: "Walk-in")
+            if (!buyerTin.isNullOrBlank())    ReceiptDetailRow("TIN :",     buyerTin)
+            if (!buyerVatReg.isNullOrBlank()) ReceiptDetailRow("VAT Reg :", buyerVatReg)
 
             // ── Vehicle details (shown only when vehicle was recorded) ─────────
             transaction.vehicle?.let { v ->

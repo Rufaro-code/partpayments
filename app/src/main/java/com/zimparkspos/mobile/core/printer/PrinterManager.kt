@@ -185,7 +185,8 @@ class PrinterManager @Inject constructor(
     ): Bitmap {
         val lines = mutableListOf<L>()
         lines += L.Logo(logo)
-        lines += L.BigCenter("Zimbabwe National Parks")
+        lines += L.MedCenter("National Parks and")
+        lines += L.MedCenter("Wildlife Management")
         lines += L.SmallCenter(d.address)
         lines += L.SmallCenter("TIN: ${d.tin}")
         lines += L.SmallCenter("VAT Reg: ${d.vatReg}")
@@ -193,7 +194,7 @@ class PrinterManager @Inject constructor(
         lines += L.SmallCenter("VAT ${d.vatRate}% Inclusive")
         if (!copyLabel.isNullOrBlank()) {
             lines += L.Divider
-            lines += L.BigCenter(copyLabel)
+            lines += L.MedCenter(copyLabel)
         }
         lines += L.Divider
         lines += L.Row("Ref :",        d.ref)
@@ -203,6 +204,11 @@ class PrinterManager @Inject constructor(
         lines += L.Row("Date :",     d.date)
         lines += L.Row("Time :",     d.time)
         lines += L.Row("Customer :", d.customerName ?: "Walk-in")
+        lines += L.Divider
+        lines += L.Bold("BUYER", "")
+        lines += L.Row("Name :", d.customerName ?: "Walk-in")
+        if (!d.buyerTin.isNullOrBlank())    lines += L.Row("TIN :",     d.buyerTin)
+        if (!d.buyerVatReg.isNullOrBlank()) lines += L.Row("VAT Reg :", d.buyerVatReg)
         if (d.vehiclePlate.isNotBlank()) {
             lines += L.Divider
             lines += L.Bold("VEHICLE", "")
@@ -277,6 +283,7 @@ class PrinterManager @Inject constructor(
             h += when (l) {
                 is L.Logo        -> if (l.bm != null) { val w = minOf(l.bm.width, LOGO_W); (l.bm.height * w.toFloat() / l.bm.width).toInt() + 16 } else 0
                 is L.BigCenter   -> (TXT_LG + GAP).toInt()
+                is L.MedCenter   -> (TXT_MD + GAP).toInt()
                 is L.SmallCenter -> (TXT_SM + GAP).toInt()
                 is L.Row         -> (TXT_MD + GAP).toInt()
                 is L.Bold        -> (TXT_MD + 4 + GAP).toInt()
@@ -296,6 +303,7 @@ class PrinterManager @Inject constructor(
             when (l) {
                 is L.Logo -> { if (l.bm != null) { val w = minOf(l.bm.width, LOGO_W); val lh = (l.bm.height * w.toFloat() / l.bm.width).toInt(); canvas.drawBitmap(Bitmap.createScaledBitmap(l.bm, w, lh, true), ((PRINT_W - w) / 2f), y, paint); y += lh + 8f } }
                 is L.BigCenter   -> { paint.textSize = TXT_LG; paint.typeface = Typeface.DEFAULT_BOLD; paint.color = Color.BLACK; paint.textAlign = Paint.Align.CENTER; y += TXT_LG; canvas.drawText(l.text, PRINT_W / 2f, y, paint); y += GAP }
+                is L.MedCenter   -> { paint.textSize = TXT_MD; paint.typeface = Typeface.DEFAULT_BOLD; paint.color = Color.BLACK; paint.textAlign = Paint.Align.CENTER; y += TXT_MD; canvas.drawText(l.text, PRINT_W / 2f, y, paint); y += GAP }
                 is L.SmallCenter -> { paint.textSize = TXT_SM; paint.typeface = Typeface.DEFAULT; paint.color = Color.BLACK; paint.textAlign = Paint.Align.CENTER; y += TXT_SM; canvas.drawText(l.text, PRINT_W / 2f, y, paint); y += GAP }
                 is L.Row  -> { paint.textSize = TXT_MD; paint.typeface = Typeface.DEFAULT; paint.color = Color.BLACK; y += TXT_MD; paint.textAlign = Paint.Align.LEFT; canvas.drawText(l.label, 8f, y, paint); paint.textAlign = Paint.Align.RIGHT; canvas.drawText(l.value, PRINT_W - 8f, y, paint); y += GAP }
                 is L.Bold -> { paint.textSize = TXT_MD + 2f; paint.typeface = Typeface.DEFAULT_BOLD; paint.color = Color.BLACK; y += TXT_MD + 2f; paint.textAlign = Paint.Align.LEFT; canvas.drawText(l.label, 8f, y, paint); paint.textAlign = Paint.Align.RIGHT; canvas.drawText(l.value, PRINT_W - 8f, y, paint); y += GAP + 4f }
@@ -331,6 +339,7 @@ class PrinterManager @Inject constructor(
     private sealed class L {
         data class Logo(val bm: Bitmap?)                                         : L()
         data class BigCenter(val text: String)                                   : L()
+        data class MedCenter(val text: String)                                   : L()
         data class SmallCenter(val text: String)                                 : L()
         data class Row(val label: String, val value: String)                     : L()
         data class Bold(val label: String, val value: String)                    : L()
@@ -368,7 +377,10 @@ data class TransactionReceiptData(
     // Organisation header details
     val address : String = "P.O. Box CY140, Causeway, Harare, Zimbabwe",
     val tin      : String = "220094391",
-    val vatReg   : String = "2000101822"
+    val vatReg   : String = "2000101822",
+    // Buyer details — populated from selected customer when available
+    val buyerTin    : String? = null,
+    val buyerVatReg : String? = null
 )
 data class ReceiptItem(val description: String, val qty: Int, val unitPrice: String, val total: String)
 data class ReceiptPayment(val type: String, val currency: String, val amount: String)

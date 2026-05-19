@@ -52,6 +52,12 @@ fun SupervisorDashboardScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showCashupBanner by remember { mutableStateOf(true) }
 
+    // Start polling on entry, stop on exit — mirrors OperatorDashboardScreen behaviour
+    DisposableEffect(Unit) {
+        viewModel.startPolling()
+        onDispose { viewModel.stopPolling() }
+    }
+
     // Show banner when pending cashups detected
     LaunchedEffect(uiState.pendingCashupCount) {
         if (uiState.pendingCashupCount > 0) {

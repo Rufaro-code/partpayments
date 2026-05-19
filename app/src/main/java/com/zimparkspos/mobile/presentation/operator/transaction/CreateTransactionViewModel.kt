@@ -25,6 +25,7 @@ import java.util.UUID
 import javax.inject.Inject
 import android.util.Log
 import com.google.gson.Gson
+import com.zimparkspos.mobile.BuildConfig
 
 // ─── UI-layer model for a single confirmed payment line ───────────────────────
 
@@ -806,7 +807,9 @@ class CreateTransactionViewModel @Inject constructor(
                 vehicleModel  = txn.vehicle?.model  ?: "",
                 vehicleColour = txn.vehicle?.colour ?: "",
                 tin      = _uiState.value.orgTin.ifBlank { BuildConfig.ORG_TIN },
-                vatReg   = _uiState.value.orgVatReg.ifBlank { BuildConfig.ORG_VAT_REG }
+                vatReg   = _uiState.value.orgVatReg.ifBlank { BuildConfig.ORG_VAT_REG },
+                buyerTin    = _uiState.value.selectedCustomer?.tin,
+                buyerVatReg = _uiState.value.selectedCustomer?.vatNumber
             )
             // Fetch latest setting from backend; falls back to cached value if offline
             appSettingsRepository.syncSettings()

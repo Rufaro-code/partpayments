@@ -23,7 +23,7 @@ val ZimOrange = Color(0xFFE65100)
 val ZimRed = Color(0xFFE53935)
 val ZimOrangeLight = Color(0xFFFF9800)
 val ZimRedLight = Color(0xFFB45309)
-
+val ZimBrownish = Color(0xFF5D4037)
 val ZimPurple = Color(0xFF5248E5)
 val ZimBlue = Color(0xFF1565C0)
 

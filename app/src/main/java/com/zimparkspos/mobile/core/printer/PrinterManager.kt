@@ -355,7 +355,8 @@ class PrinterManager @Inject constructor(
 
 data class TransactionReceiptData(
     val ref: String, val date: String, val time: String,
-    val stationName: String, val operatorName: String, val customerName: String?,
+    val stationName: String, val operatorName: String,
+    val customerName: String?,
     val items: List<ReceiptItem>, val currency: String = "USD",
     val subTotal: String, val vatRate: String, val vatAmount: String, val total: String,
     val payments: List<ReceiptPayment>, val shiftId: String = "",

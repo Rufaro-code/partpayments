@@ -203,7 +203,6 @@ class PrinterManager @Inject constructor(
         lines += L.Row("Shift :",    d.shiftId)
         lines += L.Row("Date :",     d.date)
         lines += L.Row("Time :",     d.time)
-        lines += L.Row("Customer :", d.customerName ?: "Walk-in")
         lines += L.Divider
         lines += L.Bold("BUYER", "")
         lines += L.Row("Name :", d.customerName ?: "Walk-in")

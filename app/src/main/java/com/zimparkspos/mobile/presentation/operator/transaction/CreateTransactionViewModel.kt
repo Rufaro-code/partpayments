@@ -119,7 +119,12 @@ data class CreateTransactionUiState(
     val filteredQuotations: List<QuotationDto> = emptyList(),
     val quotationSearch: String = "",
     val isLoadingQuotations: Boolean = false,
-    val productTabIndex: Int = 0,  // 0 = Products, 1 = Quotations
+    val productTabIndex: Int = 0,  // 0 = Products, 1 = Load (Quotations/Bookings)
+    val loadSubTabIndex: Int = 0,  // 0 = Quotations, 1 = Bookings
+    val bookingSearch    : String  = "",
+    val bookingResult    : BookingResponse? = null,
+    val isLoadingBooking : Boolean = false,
+    val bookingError     : String? = null,
 
     // Navigation / async state
     val currentStep: Int = 0,
@@ -154,15 +159,12 @@ class CreateTransactionViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val quotationRepository: QuotationRepository,
     private val printerManager: PrinterManager,
-    private val onlinePaymentRepository: OnlinePaymentRepository,
-    private val devicePreferences: com.zimparkspos.mobile.core.device.DevicePreferences,
-    private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository,
-    private val appSettingsRepository: AppSettingsRepository,
     private val hsCodeRepository: HsCodeRepository,
     private val onlinePaymentRepository: OnlinePaymentRepository,
     private val devicePreferences: DevicePreferences,
     private val localRepo: FiscalDeviceLocalRepository,
-    private val appSettingsRepository: AppSettingsRepository
+    private val appSettingsRepository: AppSettingsRepository,
+    private val bookingRepository: BookingRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CreateTransactionUiState())
@@ -407,10 +409,40 @@ class CreateTransactionViewModel @Inject constructor(
     fun onProductTabChange(index: Int) {
         _uiState.value = _uiState.value.copy(
             productTabIndex    = index,
-            // Clear search + results when switching tabs
             quotationSearch    = if (index != 1) "" else _uiState.value.quotationSearch,
-            filteredQuotations = if (index != 1) emptyList() else _uiState.value.filteredQuotations
+            filteredQuotations = if (index != 1) emptyList() else _uiState.value.filteredQuotations,
+            loadSubTabIndex    = if (index != 1) 0 else _uiState.value.loadSubTabIndex
         )
+    }
+
+    fun onLoadSubTabChange(index: Int) {
+        _uiState.value = _uiState.value.copy(loadSubTabIndex = index)
+    }
+
+    // ─── Bookings ─────────────────────────────────────────────────────────────
+
+    fun onBookingSearchChange(query: String) {
+        _uiState.value = _uiState.value.copy(bookingSearch = query, bookingError = null)
+        if (query.isBlank()) _uiState.value = _uiState.value.copy(bookingResult = null)
+    }
+
+    fun searchBooking() {
+        val ref = _uiState.value.bookingSearch.trim()
+        if (ref.isBlank()) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoadingBooking = true, bookingError = null, bookingResult = null)
+            when (val result = bookingRepository.getBooking(ref)) {
+                is ApiResult.Success ->
+                    _uiState.value = _uiState.value.copy(isLoadingBooking = false, bookingResult = result.data)
+                is ApiResult.Error ->
+                    _uiState.value = _uiState.value.copy(isLoadingBooking = false, bookingError = result.exception.message ?: "Booking not found")
+                else -> _uiState.value = _uiState.value.copy(isLoadingBooking = false)
+            }
+        }
+    }
+
+    fun clearBooking() {
+        _uiState.value = _uiState.value.copy(bookingSearch = "", bookingResult = null, bookingError = null)
     }
 
     fun loadQuotationToCart(quotation: QuotationDto) {
@@ -831,7 +863,7 @@ class CreateTransactionViewModel @Inject constructor(
                 date          = formattedDate,
                 time          = formattedTime,
                 stationName   = txn.station.name,
-                operatorName  = txn.operatorName ?: sessionManager.getFullName() ?: txn.operatorUsername ?: "",
+                marshalName   = txn.marshalName ?: sessionManager.getFullName() ?: txn.marshalUsername ?: "",
                 customerName  = txn.customerName,
                 currency      = displayCurrency,
                 items         = txn.itemsList.map { item ->

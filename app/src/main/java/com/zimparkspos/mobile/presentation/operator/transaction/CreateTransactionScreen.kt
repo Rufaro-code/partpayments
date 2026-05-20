@@ -37,6 +37,7 @@ import com.zimparkspos.mobile.data.remote.dto.ProductResponse
 import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
 import com.zimparkspos.mobile.data.remote.dto.VatResponse
 import com.zimparkspos.mobile.data.remote.dto.QuotationDto
+import com.zimparkspos.mobile.data.remote.dto.BookingResponse
 import com.zimparkspos.mobile.domain.model.CartItem
 import com.zimparkspos.mobile.domain.model.CountryData
 import com.zimparkspos.mobile.ui.theme.ZimGreen
@@ -393,7 +394,7 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
                 .fillMaxSize()
                 .padding(bottom = if (uiState.cartItems.isNotEmpty()) 72.dp else 0.dp)
         ) {
-            // ── Tabs: Products | Quotations ───────────────────────────────────
+            // ── Tabs: Products | Load ──────────────────────────────────────────
             TabRow(
                 selectedTabIndex = uiState.productTabIndex,
                 containerColor   = Color.White,
@@ -407,7 +408,7 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
                 Tab(
                     selected = uiState.productTabIndex == 1,
                     onClick  = { viewModel.onProductTabChange(1) },
-                    text     = { Text("Quotations", fontWeight = if (uiState.productTabIndex == 1) FontWeight.Bold else FontWeight.Normal) }
+                    text     = { Text("Load", fontWeight = if (uiState.productTabIndex == 1) FontWeight.Bold else FontWeight.Normal) }
                 )
             }
 
@@ -454,49 +455,156 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
                     }
                 }
 
-                // ── Quotations tab ────────────────────────────────────────────
-                1 -> Column(
-                    modifier = Modifier.fillMaxSize().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedTextField(
-                        value = uiState.quotationSearch,
-                        onValueChange = viewModel::onQuotationSearch,
-                        label = { Text("Search ref or customer...") },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (uiState.quotationSearch.isNotBlank()) {
-                                IconButton(onClick = { viewModel.onQuotationSearch("") }) {
-                                    Icon(Icons.Default.Clear, contentDescription = null)
+                // ── Load tab: Quotations & Bookings ───────────────────────────
+                1 -> Column(modifier = Modifier.fillMaxSize()) {
+
+                    // Sub-tab header
+                    TabRow(
+                        selectedTabIndex = uiState.loadSubTabIndex,
+                        containerColor   = ZimGreen.copy(alpha = 0.06f),
+                        contentColor     = ZimGreen
+                    ) {
+                        Tab(
+                            selected = uiState.loadSubTabIndex == 0,
+                            onClick  = { viewModel.onLoadSubTabChange(0) },
+                            text     = { Text("Quotations", fontSize = 13.sp,
+                                fontWeight = if (uiState.loadSubTabIndex == 0) FontWeight.Bold else FontWeight.Normal) }
+                        )
+                        Tab(
+                            selected = uiState.loadSubTabIndex == 1,
+                            onClick  = { viewModel.onLoadSubTabChange(1) },
+                            text     = { Text("Bookings", fontSize = 13.sp,
+                                fontWeight = if (uiState.loadSubTabIndex == 1) FontWeight.Bold else FontWeight.Normal) }
+                        )
+                    }
+
+                    when (uiState.loadSubTabIndex) {
+
+                        // ── Quotations sub-tab ────────────────────────────────
+                        0 -> Column(
+                            modifier = Modifier.fillMaxSize().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = uiState.quotationSearch,
+                                onValueChange = viewModel::onQuotationSearch,
+                                label = { Text("Search ref or customer...") },
+                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                                trailingIcon = {
+                                    if (uiState.quotationSearch.isNotBlank()) {
+                                        IconButton(onClick = { viewModel.onQuotationSearch("") }) {
+                                            Icon(Icons.Default.Clear, contentDescription = null)
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            when {
+                                uiState.isLoadingQuotations -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(color = ZimGreen)
+                                }
+                                uiState.quotationSearch.isBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Icon(Icons.Default.Receipt, null,
+                                            tint = Color.LightGray, modifier = Modifier.size(40.dp))
+                                        Text("Search by quotation ref or customer name",
+                                            color = Color.Gray, fontSize = 13.sp)
+                                    }
+                                }
+                                uiState.filteredQuotations.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("No quotations found", color = Color.Gray)
+                                }
+                                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(items = uiState.filteredQuotations, key = { it.ref }) { quotation ->
+                                        QuotationSelectCard(
+                                            quotation = quotation,
+                                            onLoad    = { viewModel.loadQuotationToCart(quotation) }
+                                        )
+                                    }
                                 }
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(8.dp)
-                    )
-                    when {
-                        uiState.isLoadingQuotations -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = ZimGreen)
                         }
-                        uiState.quotationSearch.isBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Default.Receipt, null,
-                                    tint = Color.LightGray, modifier = Modifier.size(40.dp))
-                                Text("Search by quotation ref or customer name",
-                                    color = Color.Gray, fontSize = 13.sp)
+
+                        // ── Bookings sub-tab ──────────────────────────────────
+                        1 -> Column(
+                            modifier = Modifier.fillMaxSize().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = uiState.bookingSearch,
+                                onValueChange = viewModel::onBookingSearchChange,
+                                label = { Text("Search by booking ref...") },
+                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                                trailingIcon = {
+                                    if (uiState.bookingSearch.isNotBlank()) {
+                                        IconButton(onClick = { viewModel.clearBooking() }) {
+                                            Icon(Icons.Default.Clear, contentDescription = null)
+                                        }
+                                    }
+                                },
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                                ),
+                                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                                    onSearch = { viewModel.searchBooking() }
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                shape = RoundedCornerShape(8.dp)
+                            )
+
+                            Text(
+                                text = "Bookings can only be loaded from the external booking system — no manual entry",
+                                fontSize = 11.sp,
+                                color = Color.Gray,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+
+                            if (uiState.bookingSearch.isNotBlank()) {
+                                Button(
+                                    onClick = { viewModel.searchBooking() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = ZimGreen),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    if (uiState.isLoadingBooking) {
+                                        CircularProgressIndicator(
+                                            color = Color.White,
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Text("Search Booking", fontWeight = FontWeight.Bold)
+                                    }
+                                }
                             }
-                        }
-                        uiState.filteredQuotations.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("No quotations found", color = Color.Gray)
-                        }
-                        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(items = uiState.filteredQuotations, key = { it.ref }) { quotation ->
-                                QuotationSelectCard(
-                                    quotation = quotation,
-                                    onLoad    = { viewModel.loadQuotationToCart(quotation) }
-                                )
+
+                            when {
+                                uiState.isLoadingBooking -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(color = ZimGreen)
+                                }
+                                uiState.bookingError != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Icon(Icons.Default.ErrorOutline, null,
+                                            tint = Color.Red.copy(alpha = 0.7f), modifier = Modifier.size(36.dp))
+                                        Text(uiState.bookingError!!, color = Color.Red.copy(alpha = 0.8f),
+                                            fontSize = 13.sp, textAlign = TextAlign.Center)
+                                    }
+                                }
+                                uiState.bookingResult != null -> BookingResultCard(booking = uiState.bookingResult!!)
+                                uiState.bookingSearch.isBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Icon(Icons.Default.CalendarToday, null,
+                                            tint = Color.LightGray, modifier = Modifier.size(40.dp))
+                                        Text("Enter a booking reference to search",
+                                            color = Color.Gray, fontSize = 13.sp)
+                                    }
+                                }
                             }
                         }
                     }
@@ -546,6 +654,48 @@ fun QuotationSelectCard(quotation: QuotationDto, onLoad: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
             ) {
                 Text("Load", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+// ─── Booking Result Card ──────────────────────────────────────────────────────
+
+@Composable
+fun BookingResultCard(booking: BookingResponse) {
+    Card(
+        modifier  = Modifier.fillMaxWidth(),
+        shape     = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(2.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(booking.bookingNumber, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = ZimGreen)
+                Text(booking.status, fontSize = 11.sp, color = Color.Gray)
+            }
+            booking.customerName?.let { Text(it, fontSize = 13.sp) }
+            booking.customerPhone?.let { Text(it, fontSize = 12.sp, color = Color.Gray) }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                booking.checkInDate?.let  { Text("In: $it",  fontSize = 11.sp, color = Color.Gray) }
+                booking.checkOutDate?.let { Text("Out: $it", fontSize = 11.sp, color = Color.Gray) }
+            }
+            if (booking.items.isNotEmpty()) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                booking.items.forEach { item ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${item.quantity}x ${item.description}",
+                            fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text("${booking.currency} ${"%.2f".format(item.totalPrice)}",
+                            fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Total", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("${booking.currency} ${"%.2f".format(booking.totalAmount)}",
+                    fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
             }
         }
     }

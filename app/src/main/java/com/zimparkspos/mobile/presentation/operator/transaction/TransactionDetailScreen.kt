@@ -5,16 +5,16 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,7 +30,6 @@ import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimRed
-import com.zimparkspos.mobile.ui.theme.ZimRedLight
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -230,7 +229,7 @@ fun TransactionDetailContent(
                                 HorizontalDivider()
                                 Spacer(modifier = Modifier.height(8.dp))
                                 val requestedBy = transaction.voidRequestedBy?.takeIf { it.isNotBlank() }
-                                    ?: transaction.operatorName ?: transaction.operatorUsername ?: ""
+                                    ?: transaction.marshalName ?: transaction.marshalUsername ?: ""
                                 TxDetailRow("Requested By", requestedBy)
                                 transaction.voidReason?.let { TxDetailRow("Void Reason", it) }
                                 transaction.voidedBy?.let { TxDetailRow("Voided By", it) }
@@ -308,7 +307,7 @@ fun TransactionDetailContent(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape    = RoundedCornerShape(8.dp),
-                        colors   = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFFE8F5E9))
+                        colors   = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9))
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp).fillMaxWidth(),
@@ -346,7 +345,8 @@ fun TransactionDetailContent(
                             modifier = Modifier.fillMaxWidth(),
                             shape    = RoundedCornerShape(8.dp),
                             colors   = CardDefaults.cardColors(
-                                containerColor = androidx.compose.ui.graphics.Color(0xFFE8F5E9))
+                                containerColor = Color(0xFFE8F5E9)
+                            )
                         ) {
                             Row(modifier = Modifier.padding(12.dp).fillMaxWidth(),
                                 horizontalArrangement = Arrangement.Center,

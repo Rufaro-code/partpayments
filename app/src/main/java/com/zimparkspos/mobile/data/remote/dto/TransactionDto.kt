@@ -11,7 +11,7 @@ data class TransactionResponse(
     val currency: String,
     val customerName: String,
     val customerId: String?,
-    val marshalName: String?,
+    val marshalName    : String?,
     val marshalUsername: String?,
     val station: TransactionStation,
     val bankCode: String,

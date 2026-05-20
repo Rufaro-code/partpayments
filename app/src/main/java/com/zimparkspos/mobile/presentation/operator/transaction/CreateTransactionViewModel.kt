@@ -23,6 +23,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
+import com.zimparkspos.mobile.data.repository.OnlinePaymentRepository
+import com.zimparkspos.mobile.data.repository.AppSettingsRepository
+import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
+import com.zimparkspos.mobile.data.remote.dto.TransactionVehicle
+import com.zimparkspos.mobile.data.remote.dto.OnlinePaymentRequest
+import com.zimparkspos.mobile.data.remote.dto.OnlinePaymentBreakdown
+import com.zimparkspos.mobile.data.remote.dto.TransactionItem
+import com.zimparkspos.mobile.core.device.DevicePreferences
 import android.util.Log
 import com.google.gson.Gson
 import com.zimparkspos.mobile.BuildConfig
@@ -150,7 +158,11 @@ class CreateTransactionViewModel @Inject constructor(
     private val devicePreferences: com.zimparkspos.mobile.core.device.DevicePreferences,
     private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository,
     private val appSettingsRepository: AppSettingsRepository,
-    private val hsCodeRepository: HsCodeRepository
+    private val hsCodeRepository: HsCodeRepository,
+    private val onlinePaymentRepository: OnlinePaymentRepository,
+    private val devicePreferences: DevicePreferences,
+    private val localRepo: FiscalDeviceLocalRepository,
+    private val appSettingsRepository: AppSettingsRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CreateTransactionUiState())
@@ -560,12 +572,12 @@ class CreateTransactionViewModel @Inject constructor(
             val deviceIdLong = fiscalDevice?.deviceId ?: devicePreferences.getDeviceId()
             val virtualDeviceId = if ((deviceIdLong ?: 0L) > 0L) deviceIdLong.toString() else ""
             val vehicle = if (state.addVehicle && state.vehiclePlate.isNotBlank())
-                com.zimparkspos.mobile.data.remote.dto.TransactionVehicle(
+                TransactionVehicle(
                     plate  = state.vehiclePlate, make = state.vehicleMake,
                     model  = state.vehicleModel, colour = state.vehicleColour)
             else null
 
-            val request = com.zimparkspos.mobile.data.remote.dto.OnlinePaymentRequest(
+            val request = OnlinePaymentRequest(
                 cell             = state.customerCell,
                 productCode      = state.cartItems.first().productCode,
                 items            = state.cartItems.sumOf { it.quantity * it.numberOfDays },
@@ -577,10 +589,10 @@ class CreateTransactionViewModel @Inject constructor(
                 stationId        = stationId, shiftId = shiftId,
                 virtualDeviceId  = virtualDeviceId, bankCode = state.currentStationBank,
                 quotationRef     = state.quotationRef, paymentMethod = state.currentPaymentMethod,
-                breakdown = listOf(com.zimparkspos.mobile.data.remote.dto.OnlinePaymentBreakdown(
+                breakdown = listOf(OnlinePaymentBreakdown(
                     type = state.currentPaymentMethod, currency = state.currentCurrency, amount = amount)),
                 itemsList = state.cartItems.map {
-                    com.zimparkspos.mobile.data.remote.dto.TransactionItem(
+                    TransactionItem(
                         productCode = it.productCode, descr = it.description,
                         quantity = it.quantity * it.numberOfDays,
                         unitPrice = it.unitPrice, totalPrice = it.totalPrice)
@@ -588,7 +600,7 @@ class CreateTransactionViewModel @Inject constructor(
                 vehicle = vehicle
             )
             when (val result = onlinePaymentRepository.initiate(request)) {
-                is com.zimparkspos.mobile.core.utils.ApiResult.Success -> {
+                is ApiResult.Success -> {
                     val response = result.data
                     if (!response.errorMessage.isNullOrBlank()) {
                         _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = response.errorMessage)
@@ -600,7 +612,7 @@ class CreateTransactionViewModel @Inject constructor(
                         startPollingPaymentStatus(response.paynowRef)
                     }
                 }
-                is com.zimparkspos.mobile.core.utils.ApiResult.Error ->
+                is ApiResult.Error ->
                     _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = result.exception.message)
                 else -> {}
             }
@@ -615,7 +627,7 @@ class CreateTransactionViewModel @Inject constructor(
             delay(2_500)
             while (isActive) {
                 when (val result = onlinePaymentRepository.getStatus(paynowRef)) {
-                    is com.zimparkspos.mobile.core.utils.ApiResult.Success -> {
+                    is ApiResult.Success -> {
                         val status = result.data.status.uppercase()
                         _uiState.value = _uiState.value.copy(onlinePaymentStatus = status)
                         when (status) {
@@ -638,7 +650,7 @@ class CreateTransactionViewModel @Inject constructor(
     private fun onOnlinePaymentConfirmed(txRef: String) {
         viewModelScope.launch {
             when (val result = transactionRepository.getTransaction(txRef)) {
-                is com.zimparkspos.mobile.core.utils.ApiResult.Success -> {
+                is ApiResult.Success -> {
                     _uiState.value = _uiState.value.copy(
                         isPollingPayment = false, showOnlinePaymentDialog = false,
                         successTransaction = result.data,
@@ -646,7 +658,7 @@ class CreateTransactionViewModel @Inject constructor(
                         entryTicketsPrinted = devicePreferences.isEntryTicketsPrinted(result.data.ref))
                     if (_uiState.value.cartItems.any { it.isEntry }) fetchEntryTickets(txRef)
                 }
-                is com.zimparkspos.mobile.core.utils.ApiResult.Error ->
+                is ApiResult.Error ->
                     _uiState.value = _uiState.value.copy(
                         isPollingPayment = false,
                         onlinePaymentError = "Payment received ✓\nRef: $txRef\n\nFailed to load receipt: ${result.exception.message}")
@@ -819,7 +831,7 @@ class CreateTransactionViewModel @Inject constructor(
                 date          = formattedDate,
                 time          = formattedTime,
                 stationName   = txn.station.name,
-                marshalName  = txn.marshalName ?: sessionManager.getFullName() ?: txn.marshalUsername ?: "",
+                operatorName  = txn.operatorName ?: sessionManager.getFullName() ?: txn.operatorUsername ?: "",
                 customerName  = txn.customerName,
                 currency      = displayCurrency,
                 items         = txn.itemsList.map { item ->

@@ -6,7 +6,7 @@ import com.zimparkspos.mobile.core.device.DeviceConfig
 import com.zimparkspos.mobile.core.device.DevicePreferences
 import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
 import com.zimparkspos.mobile.core.session.SessionManager
-import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
+import com.zimparkspos.mobile.data.repository.FiscalizationRepository
 import com.zimparkspos.mobile.data.remote.dto.FiscalDeviceResponse
 import com.zimparkspos.mobile.data.remote.dto.UpdateFiscalConfigRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,7 +37,7 @@ data class DeviceSettingsUiState(
 @HiltViewModel
 class DeviceSettingsViewModel @Inject constructor(
     private val devicePreferences : DevicePreferences,
-    private val fiscalizationApi  : FiscalizationApiService,
+    private val fiscalizationRepository: FiscalizationRepository,
     private val localRepo         : FiscalDeviceLocalRepository,
     private val sessionManager    : SessionManager
 ) : ViewModel() {
@@ -155,7 +155,7 @@ class DeviceSettingsViewModel @Inject constructor(
             }
 
             // ── Step 2: External FDMS — live deviceID + fiscal status ──────────
-            val extResult = runCatching { fiscalizationApi.getDeviceByPhoneSerial(phoneSerial) }
+            val extResult = fiscalizationRepository.getDeviceByPhoneSerial(phoneSerial)?.let { Result.success(it) } ?: Result.failure(Exception("Not found"))
             val extDevice = extResult.getOrNull()
 
             if (extDevice == null) {
@@ -172,7 +172,7 @@ class DeviceSettingsViewModel @Inject constructor(
                         else -> "Sync failed: $msg"
                     }
                 )
-                
+
                 return@launch
             }
 
@@ -183,7 +183,7 @@ class DeviceSettingsViewModel @Inject constructor(
             // ── Step 3: Backend local DB — authoritative station source ────────
             // getAllLocalDevices() is the backend's own DB — station assigned via web
             // admin always appears here. This is how web reassignments are picked up.
-            runCatching { fiscalizationApi.getAllLocalDevices() }
+            fiscalizationRepository.getAllLocalDevices().let { Result.success(it) }
                 .getOrNull()
                 ?.firstOrNull { it.phoneSerialNumber?.equals(phoneSerial, ignoreCase = true) == true }
                 ?.let { local ->

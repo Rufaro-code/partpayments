@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.device.DevicePreferences
 import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.core.utils.ApiResult
-import com.google.gson.Gson
 import com.zimparkspos.mobile.core.device.DeviceMonitorManager
 import com.zimparkspos.mobile.core.printer.PrinterManager
 import com.zimparkspos.mobile.core.printer.PrintResult
@@ -13,7 +12,7 @@ import com.zimparkspos.mobile.core.printer.ReceiptItem
 import com.zimparkspos.mobile.core.printer.ReceiptPayment
 import com.zimparkspos.mobile.core.printer.TransactionReceiptData
 import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
-import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
+import com.zimparkspos.mobile.data.repository.FiscalizationRepository
 import com.zimparkspos.mobile.data.repository.CurrencyRepository
 import com.zimparkspos.mobile.data.repository.DashboardRepository
 import com.zimparkspos.mobile.data.repository.CashupRepository
@@ -38,6 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import javax.inject.Inject
+import com.zimparkspos.mobile.data.repository.AppSettingsRepository
 import com.zimparkspos.mobile.data.remote.api.UserApiService
 
 data class DashboardUiState(
@@ -88,13 +88,13 @@ class DashboardViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val logoutUseCase: LogoutUseCase,
     private val devicePreferences: DevicePreferences,
-    private val fiscalizationApi: FiscalizationApiService,
+    private val fiscalizationRepository: FiscalizationRepository,
     private val localRepo: FiscalDeviceLocalRepository,
     private val deviceMonitor: DeviceMonitorManager,
     private val printerManager: PrinterManager,
     private val cashupRepository: CashupRepository,
     private val currencyRepository: CurrencyRepository,
-    private val appSettingsRepository: com.zimparkspos.mobile.data.repository.AppSettingsRepository,
+    private val appSettingsRepository: AppSettingsRepository,
     private val userApi: UserApiService
 ) : ViewModel() {
 
@@ -119,7 +119,7 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch {
             while (true) {
                 appSettingsRepository.syncSettings()
-                kotlinx.coroutines.delay(2_000L)
+                delay(2_000L)
             }
         }
     }
@@ -228,7 +228,7 @@ class DashboardViewModel @Inject constructor(
 
             // Step 2: Backend API — GET /api/fiscalization (list all) → filter by phoneSerial
             // Works after clear app data. Response includes @ManyToOne Station with id + name.
-            runCatching { fiscalizationApi.getAllLocalDevices() }
+            fiscalizationRepository.getAllLocalDevices().let { Result.success(it) }
                 .onSuccess { allDevices ->
                     val device = allDevices.firstOrNull {
                         it.phoneSerialNumber?.equals(phoneSerial, ignoreCase = true) == true
@@ -580,7 +580,7 @@ class DashboardViewModel @Inject constructor(
     }
 
     private fun fetchZwgRate() {
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
             when (val result = currencyRepository.getCurrencies()) {
                 is ApiResult.Success -> {
                     val zwg = result.data.find { it.code.equals("ZWG", ignoreCase = true) }

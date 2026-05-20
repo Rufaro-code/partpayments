@@ -60,16 +60,16 @@ class ProductFormViewModel @Inject constructor(
             // Load categories, products, and HS codes in parallel
             val categoriesDeferred = async { productRepository.getCategories() }
             val productsDeferred   = async { productRepository.getProducts(stationId) }
-            val hsCodesDeferred    = async { hsCodeRepository.getHsCodes() }       // ← NEW
+            val hsCodesDeferred    = async { hsCodeRepository.getHsCodes() }
 
             val categories = (categoriesDeferred.await() as? ApiResult.Success)?.data ?: emptyList()
             val product    = (productsDeferred.await()   as? ApiResult.Success)
                 ?.data?.find { it.id.code == productCode }
-            val hsCodes    = (hsCodesDeferred.await()    as? ApiResult.Success)?.data ?: emptyList()  // ← NEW
+            val hsCodes    = (hsCodesDeferred.await()    as? ApiResult.Success)?.data ?: emptyList()
 
             _uiState.value = _uiState.value.copy(
                 categories           = categories,
-                hsCodes              = hsCodes,                                    // ← NEW
+                hsCodes              = hsCodes,
                 productCode          = product?.id?.code ?: "",
                 description          = product?.descr ?: "",
                 price                = product?.price?.toString() ?: "",
@@ -79,7 +79,7 @@ class ProductFormViewModel @Inject constructor(
                 hsCode               = product?.hsCode ?: "",
                 parksProductCode     = product?.parksProductCode ?: "",
                 revenueCode          = product?.revenueCode ?: "",
-                selectedVisitorCategory = product?.visitorCategory ?: "",         // ← NEW
+                selectedVisitorCategory = product?.visitorCategory ?: "",
                 isLoading            = false,
                 errorMessage         = if (productCode != null && product == null)
                     "Product not found." else null
@@ -101,14 +101,14 @@ class ProductFormViewModel @Inject constructor(
     fun onHsCodeChange(v: String)           { _uiState.value = _uiState.value.copy(hsCode = v) }
     fun onParksProductCodeChange(v: String) { _uiState.value = _uiState.value.copy(parksProductCode = v) }
     fun onRevenueCodeChange(v: String)      { _uiState.value = _uiState.value.copy(revenueCode = v) }
-    fun onVisitorCategoryChange(v: String)  { _uiState.value = _uiState.value.copy(selectedVisitorCategory = v) } // ← NEW
+    fun onVisitorCategoryChange(v: String)  { _uiState.value = _uiState.value.copy(selectedVisitorCategory = v) }
 
     fun save() {
         val state = _uiState.value
+        if (state.selectedVisitorCategory.isBlank()) { _uiState.value = state.copy(errorMessage = "Please select a visitor category."); return }
         if (state.description.isBlank())          { _uiState.value = state.copy(errorMessage = "Description is required.");      return }
         if (state.price.toDoubleOrNull() == null) { _uiState.value = state.copy(errorMessage = "Enter a valid price.");          return }
         if (state.selectedCategory.isBlank())     { _uiState.value = state.copy(errorMessage = "Please select a category.");     return }
-        if (state.selectedVisitorCategory.isBlank()) { _uiState.value = state.copy(errorMessage = "Please select a visitor category."); return } // ← NEW
 
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, errorMessage = null)

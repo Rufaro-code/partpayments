@@ -164,6 +164,15 @@ class CreateTransactionViewModel @Inject constructor(
             return codes.size <= 1
         }
 
+    val isUsdOnly: Boolean
+        get() {
+            val cartCodes = _uiState.value.cartItems.map { it.productCode }.toSet()
+            return _uiState.value.products.any { product ->
+                product.id.code in cartCodes &&
+                        product.visitorCategory?.uppercase() in listOf("R", "I")
+            }
+        }
+
     init {
         loadProducts()
         loadCustomers()
@@ -750,6 +759,13 @@ class CreateTransactionViewModel @Inject constructor(
                     )
                     return@launch
                 }
+            }
+            // Force USD for Regional / International products
+            if (isUsdOnly) {
+                _uiState.value = _uiState.value.copy(
+                    currentCurrency      = "USD",
+                    selectedCurrencyRate = 1.0
+                )
             }
             goToStep(2)
         }

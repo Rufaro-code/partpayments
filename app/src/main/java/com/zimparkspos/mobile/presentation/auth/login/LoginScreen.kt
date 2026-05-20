@@ -259,10 +259,10 @@ private fun NoActiveShiftScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
+                Brush.verticalGradient(
                     listOf(
-                        com.zimparkspos.mobile.ui.theme.ZimGreen,
-                        com.zimparkspos.mobile.ui.theme.ZimGreenLight
+                        ZimGreen,
+                        ZimGreenLight
                     )
                 )
             ),

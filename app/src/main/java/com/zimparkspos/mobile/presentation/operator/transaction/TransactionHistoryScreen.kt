@@ -188,7 +188,7 @@ fun TransactionHistoryCard(
                 Text(text = "${transaction.txDate} · ${transaction.txTime}", color = Color.Gray, fontSize = 12.sp)
                 if (showOperator) {
                     Text(
-                        text = transaction.operatorName ?: transaction.operatorUsername ?: "",
+                        text = transaction.marshalName ?: transaction.marshalUsername ?: "",
                         color = ZimGreen,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium

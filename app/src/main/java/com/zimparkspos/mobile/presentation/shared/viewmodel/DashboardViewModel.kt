@@ -542,7 +542,7 @@ class DashboardViewModel @Inject constructor(
                 currency     = "USD",
                 stationName  = "ZimParks POS",
                 shiftId      = sessionManager.getShiftId() ?: "",
-                operatorName = sessionManager.getFullName() ?: "Marshal",
+                marshalName = sessionManager.getFullName() ?: "Marshal",
                 customerName = "Test Customer",
                 items        = listOf(
                     ReceiptItem(description = "Test Print Item", qty = 1, unitPrice = "0.00", total = "0.00")

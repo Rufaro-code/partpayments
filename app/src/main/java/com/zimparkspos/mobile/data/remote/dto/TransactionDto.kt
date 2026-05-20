@@ -1,7 +1,5 @@
 package com.zimparkspos.mobile.data.remote.dto
 
-import com.google.gson.annotations.SerializedName
-
 data class TransactionResponse(
     val ref: String,
     val productCode: String,
@@ -13,8 +11,8 @@ data class TransactionResponse(
     val currency: String,
     val customerName: String,
     val customerId: String?,
-    @SerializedName("marshalName")     val operatorName    : String?,
-    @SerializedName("marshalUsername") val operatorUsername: String?,
+    val marshalName: String?,
+    val marshalUsername: String?,
     val station: TransactionStation,
     val bankCode: String,
     val voidReason: String?,
@@ -25,6 +23,8 @@ data class TransactionResponse(
     val shiftId: String,
     val virtualDeviceId: String?,
     val hasEntry: Boolean,
+    val quotationRef: String?,
+    val bookingNumber: String?,
     val itemsList: List<TransactionItem>,
     val breakdown: List<TransactionBreakdown>,
     val vehicle: TransactionVehicle?,
@@ -38,7 +38,7 @@ data class CreateTransactionRequest(
     val currency: String,
     val customerName: String? = null,
     val customerId: String? = null,
-    val operatorName: String,
+    val marshalName: String,
     val station: TransactionStation,
     val bankCode: String,
     val vatRate: Double,
@@ -68,7 +68,11 @@ data class TransactionItem(
     val quantity: Int,
     val unitPrice: Double,
     val totalPrice: Double,
-    val hsCode: String? = null
+    val hsCode: String? = null,
+    val parksProductCode: String? = null,
+    val revenueCode: String? = null,
+    val visitorCountry: String? = null
+
 )
 
 data class TransactionBreakdown(

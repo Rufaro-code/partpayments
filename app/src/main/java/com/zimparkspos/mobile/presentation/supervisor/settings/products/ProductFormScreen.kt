@@ -168,6 +168,70 @@ fun ProductFormScreen(
                         HorizontalDivider()
                     }
 
+                    // ── Visitor Category ──────────────────────────────────────────────
+                    var showVisitorCategoryDropdown by remember { mutableStateOf(false) }
+
+                    ExposedDropdownMenuBox(
+                        expanded        = showVisitorCategoryDropdown,
+                        onExpandedChange = { showVisitorCategoryDropdown = it }
+                    ) {
+                        OutlinedTextField(
+                            value         = uiState.selectedVisitorCategory,
+                            onValueChange = {},
+                            readOnly      = true,
+                            label         = { Text("Visitor Category *", color = Color.Gray) },
+                            placeholder   = { Text("Select visitor category", color = Color.Gray) },
+                            trailingIcon  = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = showVisitorCategoryDropdown)
+                            },
+                            isError  = uiState.selectedVisitorCategory.isBlank(),
+                            modifier = Modifier.fillMaxWidth().menuAnchor(),
+                            shape    = RoundedCornerShape(8.dp)
+                        )
+                        ExposedDropdownMenu(
+                            expanded        = showVisitorCategoryDropdown,
+                            onDismissRequest = { showVisitorCategoryDropdown = false }
+                        ) {
+                            ProductFormViewModel.VISITOR_CATEGORIES.forEach { cat ->
+                                val isSelected = cat == uiState.selectedVisitorCategory
+                                DropdownMenuItem(
+                                    text = {
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                cat,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                color      = if (isSelected) ZimGreen else Color.Unspecified,
+                                                fontSize   = 14.sp
+                                            )
+                                            Text(
+                                                when (cat) {
+                                                    "L" -> "Zimbabwe residents only"
+                                                    "R" -> "SADC countries (excl. Zimbabwe)"
+                                                    "I" -> "All other countries"
+                                                    else -> ""
+                                                },
+                                                fontSize = 11.sp,
+                                                color    = Color.Gray
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        viewModel.onVisitorCategoryChange(cat)
+                                        showVisitorCategoryDropdown = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    if (uiState.selectedVisitorCategory.isBlank()) {
+                        Text(
+                            "Visitor category is required",
+                            fontSize = 11.sp,
+                            color    = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(start = 4.dp)
+                        )
+                    }
+
                     OutlinedTextField(
                         value = uiState.description,
                         onValueChange = viewModel::onDescriptionChange,
@@ -224,43 +288,77 @@ fun ProductFormScreen(
                         }
                     }
 
+                    // ── HS Code — from API ────────────────────────────────────────────
                     var showHsDropdown by remember { mutableStateOf(false) }
-                    val hsCodes = listOf(
-                        "99001000" to "99001000 – Services at 15.5% VAT",
-                        "99002000" to "99002000 – Services at 0% VAT",
-                        "99003000" to "99003000 – Services — VAT Exempt"
-                    )
+                    val selectedHs = uiState.hsCodes.find { it.code == uiState.hsCode }
+
                     ExposedDropdownMenuBox(
-                        expanded = showHsDropdown,
+                        expanded        = showHsDropdown,
                         onExpandedChange = { showHsDropdown = it }
                     ) {
                         OutlinedTextField(
-                            value = uiState.hsCode,
+                            value         = if (selectedHs != null)
+                                "${selectedHs.code} – ${selectedHs.description}"
+                            else
+                                uiState.hsCode,
                             onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Select HS Code", color = Color.Gray) },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showHsDropdown) },
+                            readOnly      = true,
+                            label         = { Text("Select HS Code", color = Color.Gray) },
+                            trailingIcon  = {
+                                if (uiState.isLoadingHsCodes)
+                                    CircularProgressIndicator(
+                                        modifier   = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color      = ZimGreen
+                                    )
+                                else
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = showHsDropdown)
+                            },
+                            enabled  = !uiState.isLoadingHsCodes,
                             modifier = Modifier.fillMaxWidth().menuAnchor(),
                             singleLine = true,
-                            shape = RoundedCornerShape(8.dp)
+                            shape    = RoundedCornerShape(8.dp)
                         )
                         ExposedDropdownMenu(
-                            expanded = showHsDropdown,
+                            expanded        = showHsDropdown,
                             onDismissRequest = { showHsDropdown = false }
                         ) {
-                            hsCodes.forEach { (code, label) ->
+                            if (uiState.hsCodes.isEmpty()) {
                                 DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(code, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                            Text(label, fontSize = 11.sp, color = Color.Gray)
-                                        }
-                                    },
-                                    onClick = {
-                                        viewModel.onHsCodeChange(code)
-                                        showHsDropdown = false
-                                    }
+                                    text    = { Text("No HS codes available", color = Color.Gray, fontSize = 13.sp) },
+                                    onClick = {},
+                                    enabled = false
                                 )
+                            } else {
+                                uiState.hsCodes.forEach { hs ->
+                                    val isSelected = hs.code == uiState.hsCode
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    hs.code,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize   = 13.sp,
+                                                    color      = if (isSelected) ZimGreen else Color.Unspecified
+                                                )
+                                                Text(
+                                                    hs.description,
+                                                    fontSize = 11.sp,
+                                                    color    = Color.Gray
+                                                )
+                                                Text(
+                                                    "${hs.taxType.name.replace("_", " ")} · Tax Code: ${hs.taxCode}",
+                                                    fontSize = 10.sp,
+                                                    color    = Color.Gray
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            viewModel.onHsCodeChange(hs.code)
+                                            showHsDropdown = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

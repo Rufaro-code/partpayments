@@ -46,6 +46,7 @@ data class CreateTransactionUiState(
     val filteredProducts: List<ProductResponse> = emptyList(),
     val productSearch: String = "",
     val isLoadingProducts: Boolean = false,
+    val hsCodes: List<HsCodeResponse> = emptyList(),
 
     // Cart
     val cartItems: List<CartItem> = emptyList(),
@@ -56,6 +57,7 @@ data class CreateTransactionUiState(
     val pendingIsDaily: Boolean = false,
     val pendingQuantity: Int = 1,
     val pendingDays: Int = 1,
+    val pendingVisitorCountry: String = "",
 
     // Customer
     val customers: List<CustomerResponse> = emptyList(),
@@ -144,10 +146,11 @@ class CreateTransactionViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val quotationRepository: QuotationRepository,
     private val printerManager: PrinterManager,
-    private val onlinePaymentRepository: com.zimparkspos.mobile.data.repository.OnlinePaymentRepository,
+    private val onlinePaymentRepository: OnlinePaymentRepository,
     private val devicePreferences: com.zimparkspos.mobile.core.device.DevicePreferences,
     private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository,
-    private val appSettingsRepository: com.zimparkspos.mobile.data.repository.AppSettingsRepository
+    private val appSettingsRepository: AppSettingsRepository,
+    private val hsCodeRepository: HsCodeRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CreateTransactionUiState())
@@ -155,6 +158,11 @@ class CreateTransactionViewModel @Inject constructor(
 
     private val gson = Gson()
     private var pollingJob: Job? = null
+    val hasConsistentHsCodes: Boolean
+        get() {
+            val codes = _uiState.value.cartItems.mapNotNull { it.hsCode }.distinct()
+            return codes.size <= 1
+        }
 
     init {
         loadProducts()
@@ -163,6 +171,7 @@ class CreateTransactionViewModel @Inject constructor(
         loadCurrencies()
         loadQuotations()
         loadOrgDetails()
+        loadHsCodes()
         // Observe setting changes while screen stays open (e.g. backend toggled mid-session)
         viewModelScope.launch {
             sessionManager.doubleReceiptPrintFlow.collect { enabled ->
@@ -208,6 +217,15 @@ class CreateTransactionViewModel @Inject constructor(
         }
     }
 
+    private fun loadHsCodes() {
+        viewModelScope.launch {
+            when (val result = hsCodeRepository.getHsCodes()) {
+                is ApiResult.Success -> _uiState.value = _uiState.value.copy(hsCodes = result.data)
+                else -> {}
+            }
+        }
+    }
+
     fun onProductSearch(query: String) {
         _uiState.value = _uiState.value.copy(productSearch = query)
         val filtered = _uiState.value.products.filter {
@@ -223,11 +241,12 @@ class CreateTransactionViewModel @Inject constructor(
     fun onProductPlusTapped(product: ProductResponse) {
         val existing = _uiState.value.cartItems.find { it.productCode == product.id.code }
         _uiState.value = _uiState.value.copy(
-            showDurationSheet = true,
-            pendingProduct = product,
-            pendingIsDaily = existing?.isDaily ?: false,
-            pendingQuantity = existing?.quantity ?: 1,
-            pendingDays = existing?.numberOfDays ?: 1
+            showDurationSheet     = true,
+            pendingProduct        = product,
+            pendingIsDaily        = existing?.isDaily ?: false,
+            pendingQuantity       = existing?.quantity ?: 1,
+            pendingDays           = existing?.numberOfDays ?: 1,
+            pendingVisitorCountry = existing?.visitorCountry ?: ""
         )
     }
 
@@ -243,38 +262,58 @@ class CreateTransactionViewModel @Inject constructor(
         if (days > 0) _uiState.value = _uiState.value.copy(pendingDays = days)
     }
 
+    fun onVisitorCountryChange(country: String) {
+        _uiState.value = _uiState.value.copy(pendingVisitorCountry = country)
+    }
+
     fun confirmAddToCart() {
         val product = _uiState.value.pendingProduct ?: return
-        val qty = _uiState.value.pendingQuantity
-        val days = if (_uiState.value.pendingIsDaily) _uiState.value.pendingDays else 1
+        val qty     = _uiState.value.pendingQuantity
+        val days    = if (_uiState.value.pendingIsDaily) _uiState.value.pendingDays else 1
+        val cat     = product.visitorCategory?.uppercase() ?: ""
+
+        val requiresCountry = cat in listOf("I", "R")
+        if (requiresCountry && _uiState.value.pendingVisitorCountry.isBlank()) {
+            _uiState.value = _uiState.value.copy(errorMessage = "Please select a visitor country.")
+            return
+        }
+
         val newItem = CartItem(
-            productCode = product.id.code,
-            description = product.descr,
-            unitPrice = product.price,
-            quantity = qty,
-            numberOfDays = days,
-            isDaily = _uiState.value.pendingIsDaily,
-            isEntry = product.entryProduct,
-            totalPrice = product.price * qty * days
+            productCode    = product.id.code,
+            description    = product.descr,
+            unitPrice      = product.price,
+            quantity       = qty,
+            numberOfDays   = days,
+            isDaily        = _uiState.value.pendingIsDaily,
+            isEntry        = product.entryProduct,
+            totalPrice     = product.price * qty * days,
+            visitorCountry = _uiState.value.pendingVisitorCountry.takeIf { it.isNotBlank() },
+            hsCode         = product.hsCode?.takeIf { it.isNotBlank() }                  // ← NEW
         )
-        val existing = _uiState.value.cartItems.find { it.productCode == product.id.code }
+        val existing    = _uiState.value.cartItems.find { it.productCode == product.id.code }
         val updatedCart = if (existing != null)
             _uiState.value.cartItems.map { if (it.productCode == product.id.code) newItem else it }
         else
             _uiState.value.cartItems + newItem
 
         _uiState.value = _uiState.value.copy(
-            cartItems = updatedCart,
-            showDurationSheet = false,
-            pendingProduct = null,
-            pendingQuantity = 1,
-            pendingDays = 1,
-            pendingIsDaily = false
+            cartItems             = updatedCart,
+            showDurationSheet     = false,
+            pendingProduct        = null,
+            pendingQuantity       = 1,
+            pendingDays           = 1,
+            pendingIsDaily        = false,
+            pendingVisitorCountry = "",
+            errorMessage          = null
         )
     }
 
     fun dismissDurationSheet() {
-        _uiState.value = _uiState.value.copy(showDurationSheet = false, pendingProduct = null)
+        _uiState.value = _uiState.value.copy(
+            showDurationSheet     = false,
+            pendingProduct        = null,
+            pendingVisitorCountry = ""
+        )
     }
 
     fun addProductDirectly(product: ProductResponse, newQty: Int) {
@@ -764,7 +803,7 @@ class CreateTransactionViewModel @Inject constructor(
                 date          = formattedDate,
                 time          = formattedTime,
                 stationName   = txn.station.name,
-                operatorName  = txn.operatorName ?: sessionManager.getFullName() ?: txn.operatorUsername ?: "",
+                marshalName  = txn.marshalName ?: sessionManager.getFullName() ?: txn.marshalUsername ?: "",
                 customerName  = txn.customerName,
                 currency      = displayCurrency,
                 items         = txn.itemsList.map { item ->
@@ -1030,7 +1069,7 @@ class CreateTransactionViewModel @Inject constructor(
                     currency    = "USD",
                     customerName = state.selectedCustomer?.name,
                     customerId   = state.selectedCustomer?.id,
-                    operatorName = fullName,
+                    marshalName = fullName,
                     station = TransactionStation(id = stationId, name = stationName),
                     bankCode        = state.paymentLines.firstOrNull { it.bankCode.isNotBlank() }?.bankCode ?: "",
                     vatRate         = vatRateValue,
@@ -1045,7 +1084,8 @@ class CreateTransactionViewModel @Inject constructor(
                             descr       = it.description,
                             quantity    = it.quantity * it.numberOfDays,
                             unitPrice   = it.unitPrice,
-                            totalPrice  = it.totalPrice
+                            totalPrice  = it.totalPrice,
+                            visitorCountry = it.visitorCountry
                         )
                     },
                     breakdown = state.paymentLines.map { line ->

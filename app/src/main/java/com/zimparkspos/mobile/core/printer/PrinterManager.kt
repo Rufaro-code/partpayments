@@ -199,7 +199,7 @@ class PrinterManager @Inject constructor(
         lines += L.Divider
         lines += L.Row("Ref :",        d.ref)
         if (d.receiptNo.isNotBlank()) lines += L.Row("Receipt No :", d.receiptNo)
-        lines += L.Row("Marshal :",   d.operatorName)
+        lines += L.Row("Marshal :",   d.marshalName)
         lines += L.Row("Shift :",    d.shiftId)
         lines += L.Row("Date :",     d.date)
         lines += L.Row("Time :",     d.time)
@@ -355,7 +355,7 @@ class PrinterManager @Inject constructor(
 
 data class TransactionReceiptData(
     val ref: String, val date: String, val time: String,
-    val stationName: String, val operatorName: String, val customerName: String?,
+    val stationName: String, val marshalName: String, val customerName: String?,
     val items: List<ReceiptItem>, val currency: String = "USD",
     val subTotal: String, val vatRate: String, val vatAmount: String, val total: String,
     val payments: List<ReceiptPayment>, val shiftId: String = "",

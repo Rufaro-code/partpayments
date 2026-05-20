@@ -190,7 +190,7 @@ class TransactionDetailViewModel @Inject constructor(
                 date          = formattedDate,
                 time          = formattedTime,
                 stationName   = txn.station.name,
-                operatorName  = txn.operatorName ?: sessionManager.getFullName() ?: txn.operatorUsername ?: "",
+                marshalName  = txn.marshalName ?: sessionManager.getFullName() ?: txn.marshalUsername ?: "",
                 customerName  = txn.customerName,
                 items         = txn.itemsList.map { item ->
                     ReceiptItem(

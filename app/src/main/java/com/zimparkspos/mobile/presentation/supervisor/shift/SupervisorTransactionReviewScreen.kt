@@ -329,7 +329,7 @@ fun TransactionReviewCard(
                 )
             }
 
-            // Customer and Operator
+            // Customer and Marshal
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -337,7 +337,7 @@ fun TransactionReviewCard(
             ) {
                 Column {
                     Text("Customer: ${transaction.customerName ?: "Walk-in"}", fontSize = 12.sp)
-                    Text("Marshal: ${transaction.operatorName ?: transaction.operatorUsername ?: ""}", fontSize = 11.sp, color = Color.Gray)
+                    Text("Marshal: ${transaction.marshalName ?: transaction.marshalUsername ?: ""}", fontSize = 11.sp, color = Color.Gray)
                 }
                 Text("USD ${String.format("%.2f", transaction.amount)}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
             }

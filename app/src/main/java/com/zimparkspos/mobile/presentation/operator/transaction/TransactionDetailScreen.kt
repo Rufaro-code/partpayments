@@ -212,7 +212,7 @@ fun TransactionDetailContent(
                 Spacer(modifier = Modifier.height(12.dp))
                 HorizontalDivider()
                 Spacer(modifier = Modifier.height(12.dp))
-                TxDetailRow("Marshal", transaction.operatorName ?: transaction.operatorUsername ?: "")
+                TxDetailRow("Marshal", transaction.marshalName ?: transaction.marshalUsername ?: "")
                 TxDetailRow("Shift", transaction.shiftId)
                 TxDetailRow("Customer", transaction.customerName ?: "Walk-in")
                 transaction.receipt?.let { TxDetailRow("Receipt No.", it.receiptNumber) }

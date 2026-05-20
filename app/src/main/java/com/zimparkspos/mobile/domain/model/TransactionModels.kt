@@ -8,7 +8,9 @@ data class CartItem(
     val numberOfDays: Int = 1,
     val isDaily: Boolean,
     val isEntry: Boolean = false,
-    val totalPrice: Double = unitPrice * quantity
+    val totalPrice: Double = unitPrice * quantity,
+    val visitorCountry: String? = null,
+    val hsCode: String? = null
 )
 
 data class PaymentBreakdown(

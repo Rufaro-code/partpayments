@@ -19,7 +19,8 @@ data class ProductResponse(
     val createdAt: String,
     val entryProduct: Boolean,
     val parksProductCode: String,
-    val revenueCode: String
+    val revenueCode: String,
+    val visitorCategory: String
 )
 
 data class ProductId(
@@ -41,7 +42,8 @@ data class ProductRequest(
     val entryProduct: Boolean,
     val hsCode: String? = null,
     val parksProductCode: String,
-    val revenueCode: String
+    val revenueCode: String,
+    val visitorCategory: String? = null
 )
 
 data class SyncRevenueCodesResponse(

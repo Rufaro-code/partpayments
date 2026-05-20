@@ -33,22 +33,23 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.zimparkspos.mobile.core.utils.generateQrCode
-import com.zimparkspos.mobile.data.remote.dto.CurrencyResponse
 import com.zimparkspos.mobile.data.remote.dto.ProductResponse
 import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
 import com.zimparkspos.mobile.data.remote.dto.VatResponse
 import com.zimparkspos.mobile.data.remote.dto.QuotationDto
 import com.zimparkspos.mobile.domain.model.CartItem
+import com.zimparkspos.mobile.domain.model.CountryData
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimGreenSurface
-import com.zimparkspos.mobile.ui.theme.ZimOrange
 import com.zimparkspos.mobile.ui.theme.ZimOrangeLight
 import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimTextSecondary
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import kotlinx.coroutines.delay
 import com.zimparkspos.mobile.navigation.NavRoutes
+import com.zimparkspos.mobile.ui.theme.ZimBlue
+import com.zimparkspos.mobile.ui.theme.ZimOrange
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,6 +80,11 @@ fun CreateTransactionScreen(
             isDaily = uiState.pendingIsDaily,
             quantity = uiState.pendingQuantity,
             days = uiState.pendingDays,
+            visitorCountry = uiState.pendingVisitorCountry,
+            hsCodeDescription     = uiState.hsCodes
+                .find { it.code == uiState.pendingProduct!!.hsCode }
+                ?.description,
+            onVisitorCountryChange = viewModel::onVisitorCountryChange,
             onDurationTypeSelected = viewModel::onDurationTypeSelected,
             onQuantityChange = viewModel::onPendingQuantityChange,
             onDaysChange = viewModel::onPendingDaysChange,
@@ -578,52 +584,325 @@ fun ProductCard(product: ProductResponse, quantity: Int, onClick: () -> Unit, on
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DurationBottomSheet(
-    product: ProductResponse, isDaily: Boolean, quantity: Int, days: Int,
-    onDurationTypeSelected: (Boolean) -> Unit, onQuantityChange: (Int) -> Unit,
-    onDaysChange: (Int) -> Unit, onConfirm: () -> Unit, onDismiss: () -> Unit
+    product: ProductResponse,
+    isDaily: Boolean,
+    quantity: Int,
+    days: Int,
+    visitorCountry: String,
+    hsCodeDescription: String?,
+    onVisitorCountryChange: (String) -> Unit,
+    onDurationTypeSelected: (Boolean) -> Unit,
+    onQuantityChange: (Int) -> Unit,
+    onDaysChange: (Int) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)) {
-        Column(modifier = Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(text = product.descr, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text(text = "USD ${String.format("%.2f", product.price)} per unit", color = Color.Gray, fontSize = 13.sp)
+    val category = product.visitorCategory?.uppercase() ?: ""
+    val requiresCountry = category in listOf("I", "R")
+    val confirmEnabled  = !requiresCountry || visitorCountry.isNotBlank()
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(product.descr, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(
+                "USD ${String.format("%.2f", product.price)} per unit",
+                color = Color.Gray, fontSize = 13.sp
+            )
+            if (!hsCodeDescription.isNullOrBlank()) {
+                Row(
+                    verticalAlignment     = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        hsCodeDescription,
+                        fontSize = 12.sp,
+                        color    = Color.Gray
+                    )
+                }
+            }
+
             HorizontalDivider()
-            Text(text = "Duration Type", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Card(modifier = Modifier.weight(1f).clickable { onDurationTypeSelected(false) }, shape = RoundedCornerShape(8.dp), border = if (!isDaily) BorderStroke(2.dp, ZimGreen) else null, colors = CardDefaults.cardColors(containerColor = if (!isDaily) ZimGreen.copy(alpha = 0.05f) else Color.Unspecified)) {
-                    Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(text = "🎫", fontSize = 24.sp)
-                        Text(text = "Once-off", fontWeight = if (!isDaily) FontWeight.Bold else FontWeight.Normal, color = if (!isDaily) ZimGreen else Color.Gray, fontSize = 14.sp)
+
+            // ── Duration Type ─────────────────────────────────────────────────
+            Text("Duration Type", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Card(
+                    modifier = Modifier.weight(1f).clickable { onDurationTypeSelected(false) },
+                    shape    = RoundedCornerShape(8.dp),
+                    border   = if (!isDaily) BorderStroke(2.dp, ZimGreen) else null,
+                    colors   = CardDefaults.cardColors(
+                        containerColor = if (!isDaily) ZimGreen.copy(alpha = 0.05f) else Color.Unspecified
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("🎫", fontSize = 24.sp)
+                        Text(
+                            "Once-off",
+                            fontWeight = if (!isDaily) FontWeight.Bold else FontWeight.Normal,
+                            color      = if (!isDaily) ZimGreen else Color.Gray,
+                            fontSize   = 14.sp
+                        )
                     }
                 }
-                Card(modifier = Modifier.weight(1f).clickable { onDurationTypeSelected(true) }, shape = RoundedCornerShape(8.dp), border = if (isDaily) BorderStroke(2.dp, ZimGreen) else null, colors = CardDefaults.cardColors(containerColor = if (isDaily) ZimGreen.copy(alpha = 0.05f) else Color.Unspecified)) {
-                    Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(text = "📅", fontSize = 24.sp)
-                        Text(text = "Daily", fontWeight = if (isDaily) FontWeight.Bold else FontWeight.Normal, color = if (isDaily) ZimGreen else Color.Gray, fontSize = 14.sp)
+                Card(
+                    modifier = Modifier.weight(1f).clickable { onDurationTypeSelected(true) },
+                    shape    = RoundedCornerShape(8.dp),
+                    border   = if (isDaily) BorderStroke(2.dp, ZimGreen) else null,
+                    colors   = CardDefaults.cardColors(
+                        containerColor = if (isDaily) ZimGreen.copy(alpha = 0.05f) else Color.Unspecified
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("📅", fontSize = 24.sp)
+                        Text(
+                            "Daily",
+                            fontWeight = if (isDaily) FontWeight.Bold else FontWeight.Normal,
+                            color      = if (isDaily) ZimGreen else Color.Gray,
+                            fontSize   = 14.sp
+                        )
                     }
                 }
             }
+
             HorizontalDivider()
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(text = "Number of People", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                CounterRow(count = quantity, onDecrement = { onQuantityChange(quantity - 1) }, onIncrement = { onQuantityChange(quantity + 1) })
+
+            // ── Visitor Country ───────────────────────────────────────────────
+            when (category) {
+                "L" -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ZimGreenLight.copy(alpha = 0.08f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text("\uD83C\uDDFF\uD83C\uDDFC Local visitor — Zimbabwe", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = ZimGreenLight)
+                    }
+                }
+                "R" -> {
+                    val countryList = CountryData.SADC_COUNTRIES
+                    val label       = "Country (SADC) *"
+                    CountryDropdown(label, countryList, visitorCountry, onVisitorCountryChange)
+                }
+                "I" -> {
+                    val countryList = CountryData.INTERNATIONAL_COUNTRIES
+                    val label       = "Country (International) *"
+                    CountryDropdown(label, countryList, visitorCountry, onVisitorCountryChange)
+                }
             }
+
+            HorizontalDivider()
+
+            // ── Quantity ──────────────────────────────────────────────────────
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Number of People", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                CounterRow(
+                    count       = quantity,
+                    onDecrement = { onQuantityChange(quantity - 1) },
+                    onIncrement = { onQuantityChange(quantity + 1) }
+                )
+            }
+
             if (isDaily) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = "Number of Days", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                    CounterRow(count = days, onDecrement = { onDaysChange(days - 1) }, onIncrement = { onDaysChange(days + 1) })
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Number of Days", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    CounterRow(
+                        count       = days,
+                        onDecrement = { onDaysChange(days - 1) },
+                        onIncrement = { onDaysChange(days + 1) }
+                    )
                 }
             }
+
             HorizontalDivider()
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(text = "Total", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(text = "USD ${String.format("%.2f", product.price * quantity * (if (isDaily) days else 1))}", fontWeight = FontWeight.Bold, color = ZimGreen, fontSize = 16.sp)
+
+            // ── Total ─────────────────────────────────────────────────────────
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Total", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(
+                    "USD ${String.format("%.2f", product.price * quantity * (if (isDaily) days else 1))}",
+                    fontWeight = FontWeight.Bold,
+                    color      = ZimGreen,
+                    fontSize   = 16.sp
+                )
             }
-            Button(onClick = onConfirm, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)) {
-                Icon(Icons.Default.AddShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
+
+            Button(
+                onClick  = onConfirm,
+                enabled  = confirmEnabled,
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape    = RoundedCornerShape(8.dp),
+                colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+            ) {
+                Icon(
+                    Icons.Default.AddShoppingCart,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Add to Cart", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Add to Cart", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
+
             Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CountryDropdown(
+    label: String,
+    countries: List<String>,
+    selectedCountry: String,
+    onCountrySelected: (String) -> Unit
+) {
+    var expanded     by remember { mutableStateOf(false) }
+    var searchQuery  by remember { mutableStateOf("") }
+
+    val filtered = remember(searchQuery, countries) {
+        if (searchQuery.isBlank()) countries
+        else countries.filter { it.contains(searchQuery, ignoreCase = true) }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+
+        ExposedDropdownMenuBox(
+            expanded        = expanded,
+            onExpandedChange = { expanded = it }
+        ) {
+            OutlinedTextField(
+                value       = selectedCountry,
+                onValueChange = {},
+                readOnly    = true,
+                placeholder = { Text("Select country...") },
+                leadingIcon = {
+                    Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(18.dp))
+                },
+                trailingIcon = {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                },
+                isError  = selectedCountry.isBlank(),
+                modifier = Modifier.fillMaxWidth().menuAnchor(),
+                shape    = RoundedCornerShape(8.dp)
+            )
+
+            ExposedDropdownMenu(
+                expanded        = expanded,
+                onDismissRequest = { expanded = false; searchQuery = "" }
+            ) {
+                // Search box
+                Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    OutlinedTextField(
+                        value         = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder   = { Text("Search country...") },
+                        leadingIcon   = {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotBlank()) {
+                                IconButton(
+                                    onClick  = { searchQuery = "" },
+                                    modifier = Modifier.size(18.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Clear,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape      = RoundedCornerShape(8.dp),
+                        modifier   = Modifier.fillMaxWidth()
+                    )
+                }
+
+                HorizontalDivider()
+
+                if (filtered.isEmpty()) {
+                    DropdownMenuItem(
+                        text    = { Text("No countries found", color = Color.Gray, fontSize = 13.sp) },
+                        onClick = {},
+                        enabled = false
+                    )
+                } else {
+                    filtered.forEach { country ->
+                        DropdownMenuItem(
+                            text = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (country == selectedCountry) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint     = ZimGreen,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    } else {
+                                        Spacer(modifier = Modifier.size(14.dp))
+                                    }
+                                    Text(
+                                        country,
+                                        fontWeight = if (country == selectedCountry) FontWeight.SemiBold else FontWeight.Normal,
+                                        color      = if (country == selectedCountry) ZimGreen else Color.Unspecified
+                                    )
+                                }
+                            },
+                            onClick = {
+                                onCountrySelected(country)
+                                expanded    = false
+                                searchQuery = ""
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (selectedCountry.isBlank()) {
+            Text(
+                "Country selection is required for this product",
+                fontSize = 11.sp,
+                color    = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = 4.dp)
+            )
         }
     }
 }
@@ -689,7 +968,10 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
                 Text(text = "Items", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ZimGreen)
                 Spacer(modifier = Modifier.height(8.dp))
                 uiState.cartItems.forEach { item ->
-                    CartItemRow(item = item, locked = uiState.isFromQuotation, onRemove = { viewModel.removeFromCart(item.productCode) })
+                    CartItemRow(item = item,
+                        locked = uiState.isFromQuotation,
+                        onRemove = { viewModel.removeFromCart(item.productCode) },
+                    )
                     if (item != uiState.cartItems.last()) HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 }
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
@@ -839,11 +1121,48 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
             }
         }
 
-        Button(onClick = { viewModel.proceedToPayment() }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)) {
+        // ── Proceed button ────────────────────────────────────────────────
+        val canProceed = viewModel.hasConsistentHsCodes
+
+        if (!canProceed) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape    = RoundedCornerShape(8.dp),
+                colors   = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.Warning,
+                        contentDescription = null,
+                        tint     = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        "Mixed tax types detected. Zero-rated / exempt products must be in a separate transaction from standard-rated products. Remove the conflicting item to continue.",
+                        color    = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
+        }
+
+        Button(
+            onClick  = { viewModel.proceedToPayment() },
+            enabled  = canProceed,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape    = RoundedCornerShape(8.dp),
+            colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+        ) {
             Text(text = "Proceed to Payment", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Spacer(modifier = Modifier.width(8.dp))
             Icon(Icons.Default.ArrowForward, contentDescription = null)
         }
+
     }
 }
 
@@ -853,7 +1172,27 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
 fun CartItemRow(item: CartItem, locked: Boolean = false, onRemove: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = item.description, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(text = item.description, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                item.hsCode?.let { code ->
+                    val (badgeColor, badgeLabel) = when (code) {
+                        "99001000" -> ZimGreenLight  to "15.5% VAT"
+                        "99002000" -> ZimBlue to "0% VAT"
+                        "99003000" -> ZimOrangeLight   to "Exempt"
+                        else       -> ZimGreenLight  to code
+                    }
+                    Box(
+                        modifier = Modifier
+                            .background(badgeColor.copy(alpha = 0.08f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(badgeLabel, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = badgeColor)
+                    }
+                }
+            }
             Text(
                 text = if (item.isDaily) "${item.quantity} people × ${item.numberOfDays} days @ USD ${String.format("%.2f", item.unitPrice)}"
                 else "${item.quantity} people @ USD ${String.format("%.2f", item.unitPrice)}",
@@ -1512,7 +1851,7 @@ fun ReceiptCard(
             transaction.receipt?.receiptNumber?.takeIf { it.isNotBlank() }?.let {
                 ReceiptDetailRow("Receipt No :", it)
             }
-            ReceiptDetailRow("Marshal :", marshalDisplayName.ifBlank { transaction.operatorName ?: transaction.operatorUsername ?: "" })
+            ReceiptDetailRow("Marshal :", marshalDisplayName.ifBlank { transaction.marshalName ?: transaction.marshalUsername ?: "" })
             ReceiptDetailRow("Shift :",    transaction.shiftId)
             ReceiptDetailRow("Date :",     transaction.txDate)
             ReceiptDetailRow("Time :",     transaction.txTime)

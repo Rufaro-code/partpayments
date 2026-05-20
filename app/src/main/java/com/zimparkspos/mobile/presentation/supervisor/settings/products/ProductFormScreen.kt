@@ -176,15 +176,19 @@ fun ProductFormScreen(
                         onExpandedChange = { showVisitorCategoryDropdown = it }
                     ) {
                         OutlinedTextField(
-                            value         = uiState.selectedVisitorCategory,
+                            value         = when (uiState.selectedVisitorCategory) {
+                                "L" -> "Local (Zimbabwe)"
+                                "R" -> "Regional (SADC)"
+                                "I" -> "International"
+                                else -> ""
+                            },
                             onValueChange = {},
                             readOnly      = true,
-                            label         = { Text("Visitor Category *", color = Color.Gray) },
-                            placeholder   = { Text("Select visitor category", color = Color.Gray) },
+                            label         = { Text("Select Visitor Category", color = Color.Gray) },
+                            placeholder   = { Text("Select Visitor Category", color = Color.Gray) },
                             trailingIcon  = {
                                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = showVisitorCategoryDropdown)
                             },
-                            isError  = uiState.selectedVisitorCategory.isBlank(),
                             modifier = Modifier.fillMaxWidth().menuAnchor(),
                             shape    = RoundedCornerShape(8.dp)
                         )
@@ -196,24 +200,15 @@ fun ProductFormScreen(
                                 val isSelected = cat == uiState.selectedVisitorCategory
                                 DropdownMenuItem(
                                     text = {
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text(
-                                                cat,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                                color      = if (isSelected) ZimGreen else Color.Unspecified,
-                                                fontSize   = 14.sp
-                                            )
-                                            Text(
-                                                when (cat) {
-                                                    "L" -> "Zimbabwe residents only"
-                                                    "R" -> "SADC countries (excl. Zimbabwe)"
-                                                    "I" -> "All other countries"
-                                                    else -> ""
-                                                },
-                                                fontSize = 11.sp,
-                                                color    = Color.Gray
-                                            )
-                                        }
+                                        Text(
+                                            when (cat) {
+                                                "L" -> "Local (Zimbabwe)"
+                                                "R" -> "Regional (SADC)"
+                                                "I" -> "International"
+                                                else -> ""
+                                            },
+                                            color      = if (isSelected) ZimGreen else Color.Unspecified
+                                        )
                                     },
                                     onClick = {
                                         viewModel.onVisitorCategoryChange(cat)
@@ -222,14 +217,6 @@ fun ProductFormScreen(
                                 )
                             }
                         }
-                    }
-                    if (uiState.selectedVisitorCategory.isBlank()) {
-                        Text(
-                            "Visitor category is required",
-                            fontSize = 11.sp,
-                            color    = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(start = 4.dp)
-                        )
                     }
 
                     OutlinedTextField(
@@ -336,20 +323,8 @@ fun ProductFormScreen(
                                         text = {
                                             Column {
                                                 Text(
-                                                    hs.code,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize   = 13.sp,
+                                                    "${hs.code} - ${hs.description}",
                                                     color      = if (isSelected) ZimGreen else Color.Unspecified
-                                                )
-                                                Text(
-                                                    hs.description,
-                                                    fontSize = 11.sp,
-                                                    color    = Color.Gray
-                                                )
-                                                Text(
-                                                    "${hs.taxType.name.replace("_", " ")} · Tax Code: ${hs.taxCode}",
-                                                    fontSize = 10.sp,
-                                                    color    = Color.Gray
                                                 )
                                             }
                                         },

@@ -474,11 +474,11 @@ fun VoidCard(
                     "${transaction.currency} ${String.format("%.2f", transaction.amount)}",
                     valueColor = ZimGreen
                 )
-                CreditNoteDetailRow("Marshal", transaction.operatorName ?: transaction.operatorUsername ?: "")
+                CreditNoteDetailRow("Marshal", transaction.marshalName ?: transaction.marshalUsername ?: "")
                 CreditNoteDetailRow(
                     "Requested By",
                     transaction.voidRequestedBy?.takeIf { it.isNotBlank() }
-                        ?: transaction.operatorName ?: transaction.operatorUsername ?: ""
+                        ?: transaction.marshalName ?: transaction.marshalUsername ?: ""
                 )
 
 

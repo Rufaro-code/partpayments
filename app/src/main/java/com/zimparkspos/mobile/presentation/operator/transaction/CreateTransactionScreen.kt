@@ -1512,7 +1512,7 @@ fun ReceiptCard(
             transaction.receipt?.receiptNumber?.takeIf { it.isNotBlank() }?.let {
                 ReceiptDetailRow("Receipt No :", it)
             }
-            ReceiptDetailRow("Marshal :", marshalDisplayName.ifBlank { transaction.operatorName ?: transaction.operatorUsername ?: "" })
+            ReceiptDetailRow("Marshal :", marshalDisplayName.ifBlank { transaction.marshalName ?: transaction.marshalUsername ?: "" })
             ReceiptDetailRow("Shift :",    transaction.shiftId)
             ReceiptDetailRow("Date :",     transaction.txDate)
             ReceiptDetailRow("Time :",     transaction.txTime)

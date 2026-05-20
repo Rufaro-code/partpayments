@@ -158,7 +158,7 @@ class TransactionHistoryViewModel @Inject constructor(
         return transactions.filter {
             it.ref.contains(query, ignoreCase = true) ||
                     it.customerName?.contains(query, ignoreCase = true) == true ||
-                    it.operatorName?.contains(query, ignoreCase = true) == true ||
+                    it.marshalName?.contains(query, ignoreCase = true) == true ||
                     it.txDate.contains(query, ignoreCase = true) ||
                     it.status.contains(query, ignoreCase = true)
         }

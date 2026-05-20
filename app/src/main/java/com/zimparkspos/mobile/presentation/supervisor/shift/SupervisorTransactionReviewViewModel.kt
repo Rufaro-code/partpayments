@@ -102,7 +102,7 @@ class SupervisorTransactionReviewViewModel @Inject constructor(
         val filtered = _uiState.value.allTransactions.filter {
             it.ref.contains(query, ignoreCase = true) ||
                     it.customerName?.contains(query, ignoreCase = true) == true ||
-                    it.operatorName?.contains(query, ignoreCase = true) == true
+                    it.marshalName?.contains(query, ignoreCase = true) == true
         }
         _uiState.value = _uiState.value.copy(filteredTransactions = filtered)
     }

@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.device.DevicePreferences
 import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
-import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
+import com.zimparkspos.mobile.data.repository.FiscalizationRepository
 import com.zimparkspos.mobile.data.remote.dto.ExternalFiscalDeviceResponse
 import com.zimparkspos.mobile.data.remote.dto.FiscalDeviceResponse
 import com.zimparkspos.mobile.data.remote.dto.LinkDeviceRequest
@@ -35,7 +35,7 @@ data class LinkDeviceUiState(
 
 @HiltViewModel
 class LinkFiscalDeviceViewModel @Inject constructor(
-    private val api: FiscalizationApiService,
+    private val fiscalizationRepository: FiscalizationRepository,
     private val devicePreferences: DevicePreferences,
     private val localRepo: FiscalDeviceLocalRepository
 ) : ViewModel() {
@@ -51,15 +51,15 @@ class LinkFiscalDeviceViewModel @Inject constructor(
             val phoneSerial = devicePreferences.getPhoneSerial()
 
             val availableDeferred = async {
-                runCatching { api.getAvailableDevices() }.getOrElse { emptyList() }
+                fiscalizationRepository.getAvailableDevices()
             }
             val stationsDeferred = async {
-                runCatching { api.getStations() }.getOrElse { emptyList() }
+                fiscalizationRepository.getStations()
             }
             // getAvailableDevices() only returns UNLINKED devices.
             // If this phone's device is already linked it won't appear — fetch it separately.
             val currentDeferred = async {
-                runCatching { api.getDeviceByPhoneSerial(phoneSerial) }.getOrNull()
+                fiscalizationRepository.getDeviceByPhoneSerial(phoneSerial)
             }
 
             val available = availableDeferred.await()
@@ -113,17 +113,12 @@ class LinkFiscalDeviceViewModel @Inject constructor(
             )
 
             // Attempt 1: fresh link
-            val linkAttempt = runCatching { api.linkDevice(request = linkRequest) }
+            val linkResult = fiscalizationRepository.linkDevice(linkRequest)
 
-            // Attempt 2: 409 already linked → unlink (public, no JWT) then re-link
-            // updateLocalConfig requires JWT and fails pre-login — use unlink+relink instead
-            val result: FiscalDeviceResponse? = linkAttempt.getOrNull() ?: run {
-                val err   = linkAttempt.exceptionOrNull()
-                val is409 = (err is HttpException && err.code() == 409)
-                        || err?.message?.contains("already linked", ignoreCase = true) == true
-                if (!is409) return@run null
-                runCatching { api.unlinkDevice(state.phoneSerial) }
-                runCatching { api.linkDevice(request = linkRequest) }.getOrNull()
+            // Attempt 2: 409 already linked → unlink then re-link
+            val result: FiscalDeviceResponse? = linkResult ?: run {
+                fiscalizationRepository.unlinkDevice(state.phoneSerial)
+                fiscalizationRepository.linkDevice(linkRequest)
             }
 
             if (result != null) {
@@ -155,8 +150,7 @@ class LinkFiscalDeviceViewModel @Inject constructor(
             } else {
                 _uiState.value = _uiState.value.copy(
                     isLinking    = false,
-                    errorMessage = linkAttempt.exceptionOrNull()?.message
-                        ?: "Failed to link device. Please try again."
+                    errorMessage = "Failed to link device. Please try again."
                 )
             }
         }

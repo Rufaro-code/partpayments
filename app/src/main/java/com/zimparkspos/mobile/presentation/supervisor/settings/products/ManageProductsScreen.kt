@@ -137,7 +137,7 @@ fun ManageProductsScreen(
                     Text("Sync Codes", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
 
-                if (!hasAddPermission) {
+                if (hasAddPermission) {
                     Button(
                         onClick  = { navController.navigate(NavRoutes.ADD_PRODUCT) },
                         modifier = Modifier.weight(1f).height(50.dp),

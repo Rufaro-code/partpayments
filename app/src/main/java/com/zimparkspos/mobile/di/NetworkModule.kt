@@ -6,6 +6,7 @@ import com.zimparkspos.mobile.core.network.AuthInterceptor
 import com.zimparkspos.mobile.core.network.DynamicUrlInterceptor
 import com.zimparkspos.mobile.core.network.SessionExpiredInterceptor
 import com.zimparkspos.mobile.data.remote.api.AppSettingsApiService
+import com.zimparkspos.mobile.data.remote.api.BookingApiService
 import com.zimparkspos.mobile.data.remote.api.AuthApiService
 import com.zimparkspos.mobile.data.remote.api.BankApiService
 import com.zimparkspos.mobile.data.remote.api.CashupApiService
@@ -77,6 +78,7 @@ object NetworkModule {
         .build()
 
     @Provides @Singleton fun provideAppSettingsApiService(r: Retrofit): AppSettingsApiService = r.create(AppSettingsApiService::class.java)
+    @Provides @Singleton fun provideBookingApiService(r: Retrofit): BookingApiService = r.create(BookingApiService::class.java)
     @Provides @Singleton fun provideAuthApiService(r: Retrofit): AuthApiService = r.create(AuthApiService::class.java)
     @Provides @Singleton fun provideDashboardApiService(r: Retrofit): DashboardApiService = r.create(DashboardApiService::class.java)
     @Provides @Singleton fun provideShiftApiService(r: Retrofit): ShiftApiService = r.create(ShiftApiService::class.java)

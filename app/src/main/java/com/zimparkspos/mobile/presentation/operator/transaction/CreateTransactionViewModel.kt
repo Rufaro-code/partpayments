@@ -23,6 +23,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
+import com.zimparkspos.mobile.data.repository.OnlinePaymentRepository
+import com.zimparkspos.mobile.data.repository.AppSettingsRepository
+import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
+import com.zimparkspos.mobile.data.remote.dto.TransactionVehicle
+import com.zimparkspos.mobile.data.remote.dto.OnlinePaymentRequest
+import com.zimparkspos.mobile.data.remote.dto.OnlinePaymentBreakdown
+import com.zimparkspos.mobile.data.remote.dto.TransactionItem
+import com.zimparkspos.mobile.core.device.DevicePreferences
 import android.util.Log
 import com.google.gson.Gson
 import com.zimparkspos.mobile.BuildConfig
@@ -106,12 +114,18 @@ data class CreateTransactionUiState(
 
     // Quotations
     val isFromQuotation: Boolean = false,  // locks cart editing when loaded from quotation
+    val isFromBooking  : Boolean = false,  // locks cart editing when loaded from booking
     val quotationRef: String? = null,         // set when loaded from a quotation
     val quotations: List<QuotationDto> = emptyList(),
     val filteredQuotations: List<QuotationDto> = emptyList(),
     val quotationSearch: String = "",
     val isLoadingQuotations: Boolean = false,
-    val productTabIndex: Int = 0,  // 0 = Products, 1 = Quotations
+    val productTabIndex: Int = 0,  // 0 = Products, 1 = Load (Quotations/Bookings)
+    val loadSubTabIndex: Int = 0,  // 0 = Quotations, 1 = Bookings
+    val bookingSearch    : String  = "",
+    val bookingResult    : BookingResponse? = null,
+    val isLoadingBooking : Boolean = false,
+    val bookingError     : String? = null,
 
     // Navigation / async state
     val currentStep: Int = 0,
@@ -146,11 +160,12 @@ class CreateTransactionViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val quotationRepository: QuotationRepository,
     private val printerManager: PrinterManager,
+    private val hsCodeRepository: HsCodeRepository,
     private val onlinePaymentRepository: OnlinePaymentRepository,
-    private val devicePreferences: com.zimparkspos.mobile.core.device.DevicePreferences,
-    private val localRepo: com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository,
+    private val devicePreferences: DevicePreferences,
+    private val localRepo: FiscalDeviceLocalRepository,
     private val appSettingsRepository: AppSettingsRepository,
-    private val hsCodeRepository: HsCodeRepository
+    private val bookingRepository: BookingRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CreateTransactionUiState())
@@ -395,10 +410,79 @@ class CreateTransactionViewModel @Inject constructor(
     fun onProductTabChange(index: Int) {
         _uiState.value = _uiState.value.copy(
             productTabIndex    = index,
-            // Clear search + results when switching tabs
             quotationSearch    = if (index != 1) "" else _uiState.value.quotationSearch,
-            filteredQuotations = if (index != 1) emptyList() else _uiState.value.filteredQuotations
+            filteredQuotations = if (index != 1) emptyList() else _uiState.value.filteredQuotations,
+            loadSubTabIndex    = if (index != 1) 0 else _uiState.value.loadSubTabIndex
         )
+    }
+
+    fun onLoadSubTabChange(index: Int) {
+        _uiState.value = _uiState.value.copy(loadSubTabIndex = index)
+    }
+
+    // ─── Bookings ─────────────────────────────────────────────────────────────
+
+    fun onBookingSearchChange(query: String) {
+        _uiState.value = _uiState.value.copy(bookingSearch = query, bookingError = null)
+        if (query.isBlank()) _uiState.value = _uiState.value.copy(bookingResult = null)
+    }
+
+    fun searchBooking() {
+        val ref = _uiState.value.bookingSearch.trim()
+        if (ref.isBlank()) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoadingBooking = true, bookingError = null, bookingResult = null)
+            when (val result = bookingRepository.getBooking(ref)) {
+                is ApiResult.Success ->
+                    _uiState.value = _uiState.value.copy(isLoadingBooking = false, bookingResult = result.data)
+                is ApiResult.Error ->
+                    _uiState.value = _uiState.value.copy(isLoadingBooking = false, bookingError = result.exception.message ?: "Booking not found")
+                else -> _uiState.value = _uiState.value.copy(isLoadingBooking = false)
+            }
+        }
+    }
+
+    fun clearBooking() {
+        _uiState.value = _uiState.value.copy(bookingSearch = "", bookingResult = null, bookingError = null)
+    }
+
+    /** Load a found booking into the payment flow.
+     *  Creates Accommodation + Conservation Fee cart items and advances to checkout. */
+    fun loadBookingToPayment(booking: BookingResponse) {
+        val subTotal     = booking.subTotal
+        val conservation = booking.conservationFee
+        val cartItems    = buildList {
+            if (subTotal > 0) add(CartItem(
+                productCode  = "BOOKING",
+                description  = "Accommodation",
+                unitPrice    = subTotal,
+                quantity     = 1,
+                numberOfDays = 1,
+                isDaily      = false,
+                isEntry      = false,
+                totalPrice   = subTotal
+            ))
+            if (conservation > 0) add(CartItem(
+                productCode  = "BOOKING",
+                description  = "Conservation Fee",
+                unitPrice    = conservation,
+                quantity     = 1,
+                numberOfDays = 1,
+                isDaily      = false,
+                isEntry      = false,
+                totalPrice   = conservation
+            ))
+        }
+        _uiState.value = _uiState.value.copy(
+            cartItems       = cartItems,
+            isFromQuotation = false,
+            isFromBooking   = true,   // lock cart — booking items are fixed
+            quotationRef    = null,
+            selectedCustomer = _uiState.value.customers.find {
+                it.name.equals(booking.customerFullName, ignoreCase = true)
+            }
+        )
+        goToStep(1)
     }
 
     fun loadQuotationToCart(quotation: QuotationDto) {
@@ -560,12 +644,12 @@ class CreateTransactionViewModel @Inject constructor(
             val deviceIdLong = fiscalDevice?.deviceId ?: devicePreferences.getDeviceId()
             val virtualDeviceId = if ((deviceIdLong ?: 0L) > 0L) deviceIdLong.toString() else ""
             val vehicle = if (state.addVehicle && state.vehiclePlate.isNotBlank())
-                com.zimparkspos.mobile.data.remote.dto.TransactionVehicle(
+                TransactionVehicle(
                     plate  = state.vehiclePlate, make = state.vehicleMake,
                     model  = state.vehicleModel, colour = state.vehicleColour)
             else null
 
-            val request = com.zimparkspos.mobile.data.remote.dto.OnlinePaymentRequest(
+            val request = OnlinePaymentRequest(
                 cell             = state.customerCell,
                 productCode      = state.cartItems.first().productCode,
                 items            = state.cartItems.sumOf { it.quantity * it.numberOfDays },
@@ -577,10 +661,10 @@ class CreateTransactionViewModel @Inject constructor(
                 stationId        = stationId, shiftId = shiftId,
                 virtualDeviceId  = virtualDeviceId, bankCode = state.currentStationBank,
                 quotationRef     = state.quotationRef, paymentMethod = state.currentPaymentMethod,
-                breakdown = listOf(com.zimparkspos.mobile.data.remote.dto.OnlinePaymentBreakdown(
+                breakdown = listOf(OnlinePaymentBreakdown(
                     type = state.currentPaymentMethod, currency = state.currentCurrency, amount = amount)),
                 itemsList = state.cartItems.map {
-                    com.zimparkspos.mobile.data.remote.dto.TransactionItem(
+                    TransactionItem(
                         productCode = it.productCode, descr = it.description,
                         quantity = it.quantity * it.numberOfDays,
                         unitPrice = it.unitPrice, totalPrice = it.totalPrice)
@@ -588,7 +672,7 @@ class CreateTransactionViewModel @Inject constructor(
                 vehicle = vehicle
             )
             when (val result = onlinePaymentRepository.initiate(request)) {
-                is com.zimparkspos.mobile.core.utils.ApiResult.Success -> {
+                is ApiResult.Success -> {
                     val response = result.data
                     if (!response.errorMessage.isNullOrBlank()) {
                         _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = response.errorMessage)
@@ -600,7 +684,7 @@ class CreateTransactionViewModel @Inject constructor(
                         startPollingPaymentStatus(response.paynowRef)
                     }
                 }
-                is com.zimparkspos.mobile.core.utils.ApiResult.Error ->
+                is ApiResult.Error ->
                     _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = result.exception.message)
                 else -> {}
             }
@@ -615,7 +699,7 @@ class CreateTransactionViewModel @Inject constructor(
             delay(2_500)
             while (isActive) {
                 when (val result = onlinePaymentRepository.getStatus(paynowRef)) {
-                    is com.zimparkspos.mobile.core.utils.ApiResult.Success -> {
+                    is ApiResult.Success -> {
                         val status = result.data.status.uppercase()
                         _uiState.value = _uiState.value.copy(onlinePaymentStatus = status)
                         when (status) {
@@ -638,7 +722,7 @@ class CreateTransactionViewModel @Inject constructor(
     private fun onOnlinePaymentConfirmed(txRef: String) {
         viewModelScope.launch {
             when (val result = transactionRepository.getTransaction(txRef)) {
-                is com.zimparkspos.mobile.core.utils.ApiResult.Success -> {
+                is ApiResult.Success -> {
                     _uiState.value = _uiState.value.copy(
                         isPollingPayment = false, showOnlinePaymentDialog = false,
                         successTransaction = result.data,
@@ -646,7 +730,7 @@ class CreateTransactionViewModel @Inject constructor(
                         entryTicketsPrinted = devicePreferences.isEntryTicketsPrinted(result.data.ref))
                     if (_uiState.value.cartItems.any { it.isEntry }) fetchEntryTickets(txRef)
                 }
-                is com.zimparkspos.mobile.core.utils.ApiResult.Error ->
+                is ApiResult.Error ->
                     _uiState.value = _uiState.value.copy(
                         isPollingPayment = false,
                         onlinePaymentError = "Payment received ✓\nRef: $txRef\n\nFailed to load receipt: ${result.exception.message}")
@@ -819,7 +903,7 @@ class CreateTransactionViewModel @Inject constructor(
                 date          = formattedDate,
                 time          = formattedTime,
                 stationName   = txn.station.name,
-                marshalName  = txn.marshalName ?: sessionManager.getFullName() ?: txn.marshalUsername ?: "",
+                marshalName   = txn.marshalName ?: sessionManager.getFullName() ?: txn.marshalUsername ?: "",
                 customerName  = txn.customerName,
                 currency      = displayCurrency,
                 items         = txn.itemsList.map { item ->
@@ -863,8 +947,11 @@ class CreateTransactionViewModel @Inject constructor(
                 vehicleColour = txn.vehicle?.colour ?: "",
                 tin      = _uiState.value.orgTin.ifBlank { BuildConfig.ORG_TIN },
                 vatReg   = _uiState.value.orgVatReg.ifBlank { BuildConfig.ORG_VAT_REG },
-                buyerTin    = _uiState.value.selectedCustomer?.tin,
-                buyerVatReg = _uiState.value.selectedCustomer?.vatNumber
+                buyerTin               = _uiState.value.selectedCustomer?.tin,
+                buyerVatReg            = _uiState.value.selectedCustomer?.vatNumber,
+                bookingNumber          = txn.bookingNumber,
+                bookingSubTotal        = txn.bookingSubTotal,
+                bookingConservationFee = txn.bookingConservationFee
             )
             // Fetch latest setting from backend; falls back to cached value if offline
             appSettingsRepository.syncSettings()
@@ -1093,7 +1180,10 @@ class CreateTransactionViewModel @Inject constructor(
                     shiftId         = shiftId,
                     virtualDeviceId = virtualDeviceId,   // null if not configured — let backend reject cleanly
                     hasEntry        = true,
-                    quotationRef    = state.quotationRef,
+                    quotationRef           = state.quotationRef,
+                    bookingNumber          = state.bookingResult?.bookingNumber,
+                    bookingSubTotal        = state.bookingResult?.subTotal?.takeIf { it > 0 },
+                    bookingConservationFee = state.bookingResult?.conservationFee?.takeIf { it > 0 },
                     itemsList = state.cartItems.map {
                         TransactionItem(
                             productCode = it.productCode,

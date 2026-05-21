@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.zimparkspos.mobile.core.device.DevicePreferences
 import com.zimparkspos.mobile.core.session.SessionManager
 import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
-import com.zimparkspos.mobile.data.remote.api.FiscalizationApiService
+import com.zimparkspos.mobile.data.repository.FiscalizationRepository
 import com.zimparkspos.mobile.data.remote.dto.BankResponse
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,7 +44,7 @@ data class FiscalDetailsUiState(
 
 @HiltViewModel
 class FiscalDetailsViewModel @Inject constructor(
-    private val api: FiscalizationApiService,
+    private val fiscalizationRepository: FiscalizationRepository,
     private val devicePreferences: DevicePreferences,
     private val localRepo: FiscalDeviceLocalRepository,
     private val sessionManager: SessionManager
@@ -112,7 +112,7 @@ class FiscalDetailsViewModel @Inject constructor(
 
             // Step 2: backend API — GET /api/fiscalization (list all) → filter by phoneSerial
             // Always contains station via @ManyToOne join. Works after clear app data.
-            runCatching { api.getAllLocalDevices() }
+            fiscalizationRepository.getAllLocalDevices().let { Result.success(it) }
                 .onSuccess { allDevices ->
                     val device = allDevices.firstOrNull {
                         it.phoneSerialNumber?.equals(phoneSerial, ignoreCase = true) == true

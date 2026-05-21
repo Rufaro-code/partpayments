@@ -41,6 +41,7 @@ import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimRedLight
 import androidx.compose.ui.window.Dialog
+import com.zimparkspos.mobile.domain.model.PrinterData
 import com.zimparkspos.mobile.ui.theme.ZimBackground
 import com.zimparkspos.mobile.ui.theme.ZimBorder
 import com.zimparkspos.mobile.ui.theme.ZimGreenSurface
@@ -323,50 +324,50 @@ private fun ShiftBannerCard(
     canCloseShift: Boolean,
     onCloseShift : () -> Unit
 ) {    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = ZimGreen.copy(alpha = 0.06f)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, ZimGreen.copy(alpha = 0.25f))
+    modifier = Modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(12.dp),
+    colors = CardDefaults.cardColors(containerColor = ZimGreen.copy(alpha = 0.06f)),
+    border = androidx.compose.foundation.BorderStroke(1.dp, ZimGreen.copy(alpha = 0.25f))
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(modifier = Modifier.size(8.dp).clip(CircleShape)
-                        .background(if (shift.status == "Open") ZimGreen else ZimRed))
-                    Text(text = shift.id, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                if (shift.status == "Open") ZimGreen.copy(alpha = 0.12f) else ZimRed.copy(alpha = 0.12f),
-                                RoundedCornerShape(20.dp)
-                            )
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = shift.status.uppercase(),
-                            fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                            color = if (shift.status == "Open") ZimGreen else ZimRed
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(modifier = Modifier.size(8.dp).clip(CircleShape)
+                    .background(if (shift.status == "Open") ZimGreen else ZimRed))
+                Text(text = shift.id, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
+                Box(
+                    modifier = Modifier
+                        .background(
+                            if (shift.status == "Open") ZimGreen.copy(alpha = 0.12f) else ZimRed.copy(alpha = 0.12f),
+                            RoundedCornerShape(20.dp)
                         )
-                    }
-                }
-                Text(text = "${shift.type} · Started: ${formatShiftDate(shift.startFull)}", fontSize = 12.sp, color = Color.Gray)
-            }
-            if (shift.status == "Open" && canCloseShift) {
-                OutlinedButton(
-                    onClick = onCloseShift,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimRed),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, ZimRed)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
-                    Text("Close Shift", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(
+                        text = shift.status.uppercase(),
+                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        color = if (shift.status == "Open") ZimGreen else ZimRed
+                    )
                 }
+            }
+            Text(text = "${shift.type} · Started: ${formatShiftDate(shift.startFull)}", fontSize = 12.sp, color = Color.Gray)
+        }
+        if (shift.status == "Open" && canCloseShift) {
+            OutlinedButton(
+                onClick = onCloseShift,
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimRed),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ZimRed)
+            ) {
+                Text("Close Shift", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
     }
+}
 }
 
 
@@ -490,7 +491,7 @@ private fun StatTile(
 // ─── Printer Tile ─────────────────────────────────────────────────────────────
 
 @Composable
-private fun PrinterTile(printer: com.zimparkspos.mobile.domain.model.PrinterData, onClick: () -> Unit) {
+private fun PrinterTile(printer: PrinterData, onClick: () -> Unit) {
     val isOnline = printer.status in listOf("OK", "ONLINE")
     val statusColor = if (isOnline) ZimGreen else ZimRed
     Card(

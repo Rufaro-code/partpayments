@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.data.remote.dto.QuotationDto
-import com.zimparkspos.mobile.data.remote.dto.QuotationItemDto
 import com.zimparkspos.mobile.ui.theme.*
 import java.math.BigDecimal
 

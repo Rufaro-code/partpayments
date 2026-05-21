@@ -203,7 +203,6 @@ class PrinterManager @Inject constructor(
         lines += L.Row("Shift :",    d.shiftId)
         lines += L.Row("Date :",     d.date)
         lines += L.Row("Time :",     d.time)
-        lines += L.Row("Customer :", d.customerName ?: "Walk-in")
         lines += L.Divider
         lines += L.Bold("BUYER", "")
         lines += L.Row("Name :", d.customerName ?: "Walk-in")
@@ -218,10 +217,37 @@ class PrinterManager @Inject constructor(
             if (d.vehicleColour.isNotBlank()) lines += L.Row("Colour :", d.vehicleColour)
         }
         lines += L.Divider
-        d.items.forEach { lines += L.Item(it.description, it.qty, it.unitPrice, it.total) }
-        lines += L.Divider
-        lines += L.Row("Sub Total",              "${d.currency} ${d.subTotal}")
-        lines += L.Row("VAT (${d.vatRate}% Inc)", "${d.currency} ${d.vatAmount}")
+        if (!d.bookingNumber.isNullOrBlank()) {
+            // ── Booking section ───────────────────────────────────────────────
+            val bookingHeader = if (!d.customerName.isNullOrBlank())
+                "Booking #${d.bookingNumber} \u2014 ${d.customerName}"
+            else "Booking #${d.bookingNumber}"
+            lines += L.Bold(bookingHeader, "")
+            val accom = d.bookingSubTotal ?: 0.0
+            val cons  = d.bookingConservationFee ?: 0.0
+            if (accom > 0) lines += L.Row("Accommodation",    "${d.currency} ${"%.2f".format(accom)}")
+            if (cons  > 0) lines += L.Row("Conservation Fee", "${d.currency} ${"%.2f".format(cons)}")
+            lines += L.Divider
+            // Backward tax calculation matching booking system formula (Image 3)
+            // Accommodation: VAT 15.5% + Levy 2% inclusive → divisor = 1.175
+            // Conservation:  Levy 2% only                  → divisor = 1.02
+            val levyDiv    = 1.0 + d.tourismLevyRate / 100.0
+            val vatDiv     = levyDiv + d.bookingVatRate / 100.0
+            val netAccom   = if (accom > 0) accom / vatDiv  else 0.0
+            val netCons    = if (cons  > 0) cons  / levyDiv else 0.0
+            val netAmount  = netAccom + netCons
+            val levyAmount = netAmount * (d.tourismLevyRate / 100.0)
+            val vatAmount  = netAccom  * (d.bookingVatRate  / 100.0)
+            lines += L.Row("Net Amount",                                  "${d.currency} ${"%.2f".format(netAmount)}")
+            lines += L.Row("Tourism Levy (${d.tourismLevyRate.toInt()}%)", "${d.currency} ${"%.2f".format(levyAmount)}")
+            lines += L.Row("VAT (${d.bookingVatRate}%)",                  "${d.currency} ${"%.2f".format(vatAmount)}")
+        } else {
+            // ── Standard items ────────────────────────────────────────────────
+            d.items.forEach { lines += L.Item(it.description, it.qty, it.unitPrice, it.total) }
+            lines += L.Divider
+            lines += L.Row("Sub Total",              "${d.currency} ${d.subTotal}")
+            lines += L.Row("VAT (${d.vatRate}% Inc)", "${d.currency} ${d.vatAmount}")
+        }
         lines += L.Divider
         lines += L.Bold("TOTAL",                 "${d.currency} ${d.total}")
         d.payments.forEach { pmt -> lines += L.Row(pmt.type.replace("_", " "), "${pmt.currency} ${pmt.amount}") }
@@ -380,7 +406,13 @@ data class TransactionReceiptData(
     val vatReg   : String = "2000101822",
     // Buyer details — populated from selected customer when available
     val buyerTin    : String? = null,
-    val buyerVatReg : String? = null
+    val buyerVatReg : String? = null,
+    // Booking fields — null for regular transactions
+    val bookingNumber          : String? = null,
+    val bookingSubTotal        : Double? = null,
+    val bookingConservationFee : Double? = null,
+    val tourismLevyRate        : Double  = 2.0,    // default from backend config
+    val bookingVatRate         : Double  = 15.5    // default from backend config
 )
 data class ReceiptItem(val description: String, val qty: Int, val unitPrice: String, val total: String)
 data class ReceiptPayment(val type: String, val currency: String, val amount: String)

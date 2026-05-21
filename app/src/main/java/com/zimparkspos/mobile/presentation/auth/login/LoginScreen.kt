@@ -41,6 +41,7 @@ import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.presentation.operator.device.DeviceSettingsDialog
 import com.zimparkspos.mobile.presentation.operator.device.PinEntryDialog
 import com.zimparkspos.mobile.ui.theme.ZimGreen
+import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import kotlinx.coroutines.delay
 
@@ -322,7 +323,7 @@ private fun NoActiveShiftScreen(
                     .height(52.dp),
                 shape  = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = com.zimparkspos.mobile.ui.theme.ZimRed
+                    containerColor = ZimRed
                 )
             ) {
                 Icon(

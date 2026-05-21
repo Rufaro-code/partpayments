@@ -114,6 +114,7 @@ data class CreateTransactionUiState(
 
     // Quotations
     val isFromQuotation: Boolean = false,  // locks cart editing when loaded from quotation
+    val isFromBooking  : Boolean = false,  // locks cart editing when loaded from booking
     val quotationRef: String? = null,         // set when loaded from a quotation
     val quotations: List<QuotationDto> = emptyList(),
     val filteredQuotations: List<QuotationDto> = emptyList(),
@@ -443,6 +444,45 @@ class CreateTransactionViewModel @Inject constructor(
 
     fun clearBooking() {
         _uiState.value = _uiState.value.copy(bookingSearch = "", bookingResult = null, bookingError = null)
+    }
+
+    /** Load a found booking into the payment flow.
+     *  Creates Accommodation + Conservation Fee cart items and advances to checkout. */
+    fun loadBookingToPayment(booking: BookingResponse) {
+        val subTotal     = booking.subTotal
+        val conservation = booking.conservationFee
+        val cartItems    = buildList {
+            if (subTotal > 0) add(CartItem(
+                productCode  = "BOOKING",
+                description  = "Accommodation",
+                unitPrice    = subTotal,
+                quantity     = 1,
+                numberOfDays = 1,
+                isDaily      = false,
+                isEntry      = false,
+                totalPrice   = subTotal
+            ))
+            if (conservation > 0) add(CartItem(
+                productCode  = "BOOKING",
+                description  = "Conservation Fee",
+                unitPrice    = conservation,
+                quantity     = 1,
+                numberOfDays = 1,
+                isDaily      = false,
+                isEntry      = false,
+                totalPrice   = conservation
+            ))
+        }
+        _uiState.value = _uiState.value.copy(
+            cartItems       = cartItems,
+            isFromQuotation = false,
+            isFromBooking   = true,   // lock cart — booking items are fixed
+            quotationRef    = null,
+            selectedCustomer = _uiState.value.customers.find {
+                it.name.equals(booking.customerFullName, ignoreCase = true)
+            }
+        )
+        goToStep(1)
     }
 
     fun loadQuotationToCart(quotation: QuotationDto) {
@@ -907,8 +947,11 @@ class CreateTransactionViewModel @Inject constructor(
                 vehicleColour = txn.vehicle?.colour ?: "",
                 tin      = _uiState.value.orgTin.ifBlank { BuildConfig.ORG_TIN },
                 vatReg   = _uiState.value.orgVatReg.ifBlank { BuildConfig.ORG_VAT_REG },
-                buyerTin    = _uiState.value.selectedCustomer?.tin,
-                buyerVatReg = _uiState.value.selectedCustomer?.vatNumber
+                buyerTin               = _uiState.value.selectedCustomer?.tin,
+                buyerVatReg            = _uiState.value.selectedCustomer?.vatNumber,
+                bookingNumber          = txn.bookingNumber,
+                bookingSubTotal        = txn.bookingSubTotal,
+                bookingConservationFee = txn.bookingConservationFee
             )
             // Fetch latest setting from backend; falls back to cached value if offline
             appSettingsRepository.syncSettings()
@@ -1137,7 +1180,10 @@ class CreateTransactionViewModel @Inject constructor(
                     shiftId         = shiftId,
                     virtualDeviceId = virtualDeviceId,   // null if not configured — let backend reject cleanly
                     hasEntry        = true,
-                    quotationRef    = state.quotationRef,
+                    quotationRef           = state.quotationRef,
+                    bookingNumber          = state.bookingResult?.bookingNumber,
+                    bookingSubTotal        = state.bookingResult?.subTotal?.takeIf { it > 0 },
+                    bookingConservationFee = state.bookingResult?.conservationFee?.takeIf { it > 0 },
                     itemsList = state.cartItems.map {
                         TransactionItem(
                             productCode = it.productCode,

@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -536,75 +539,67 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
                             OutlinedTextField(
                                 value = uiState.bookingSearch,
                                 onValueChange = viewModel::onBookingSearchChange,
-                                label = { Text("Search by booking ref...") },
+                                label = { Text("e.g. 00001029") },
+                                placeholder = { Text("e.g. 00001029", color = Color.LightGray) },
                                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                                 trailingIcon = {
-                                    if (uiState.bookingSearch.isNotBlank()) {
-                                        IconButton(onClick = { viewModel.clearBooking() }) {
-                                            Icon(Icons.Default.Clear, contentDescription = null)
-                                        }
+                                    when {
+                                        uiState.isLoadingBooking ->
+                                            CircularProgressIndicator(
+                                                color = ZimGreen,
+                                                modifier = Modifier.size(18.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                        uiState.bookingSearch.isNotBlank() ->
+                                            IconButton(onClick = { viewModel.clearBooking() }) {
+                                                Icon(Icons.Default.Clear, contentDescription = null)
+                                            }
                                     }
                                 },
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                                    imeAction = androidx.compose.ui.text.input.ImeAction.Search
-                                ),
-                                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                                    onSearch = { viewModel.searchBooking() }
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { viewModel.searchBooking() }),
+                                modifier  = Modifier.fillMaxWidth(),
                                 singleLine = true,
-                                shape = RoundedCornerShape(8.dp)
+                                shape     = RoundedCornerShape(8.dp)
                             )
 
                             Text(
-                                text = "Bookings can only be loaded from the external booking system — no manual entry",
+                                text     = "Bookings can only be loaded from the external booking system — no manual entry.",
                                 fontSize = 11.sp,
-                                color = Color.Gray,
+                                color    = Color.Gray,
                                 modifier = Modifier.padding(horizontal = 4.dp)
                             )
 
-                            if (uiState.bookingSearch.isNotBlank()) {
-                                Button(
-                                    onClick = { viewModel.searchBooking() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(containerColor = ZimGreen),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    if (uiState.isLoadingBooking) {
-                                        CircularProgressIndicator(
-                                            color = Color.White,
-                                            modifier = Modifier.size(18.dp),
-                                            strokeWidth = 2.dp
-                                        )
-                                    } else {
-                                        Text("Search Booking", fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-
                             when {
-                                uiState.isLoadingBooking -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(color = ZimGreen)
-                                }
-                                uiState.bookingError != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                uiState.bookingError != null ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Icon(Icons.Default.ErrorOutline, null,
-                                            tint = Color.Red.copy(alpha = 0.7f), modifier = Modifier.size(36.dp))
+                                            tint = Color.Red.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(20.dp))
                                         Text(uiState.bookingError!!, color = Color.Red.copy(alpha = 0.8f),
-                                            fontSize = 13.sp, textAlign = TextAlign.Center)
+                                            fontSize = 13.sp)
                                     }
-                                }
-                                uiState.bookingResult != null -> BookingResultCard(booking = uiState.bookingResult!!)
-                                uiState.bookingSearch.isBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Icon(Icons.Default.CalendarToday, null,
-                                            tint = Color.LightGray, modifier = Modifier.size(40.dp))
-                                        Text("Enter a booking reference to search",
-                                            color = Color.Gray, fontSize = 13.sp)
+                                uiState.bookingResult != null ->
+                                    BookingResultCard(
+                                        booking = uiState.bookingResult!!,
+                                        onLoad  = { viewModel.loadBookingToPayment(uiState.bookingResult!!) }
+                                    )
+                                uiState.bookingSearch.isBlank() ->
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(Icons.Default.CalendarToday, null,
+                                                tint = Color.LightGray, modifier = Modifier.size(40.dp))
+                                            Text("Search by booking reference",
+                                                color = Color.Gray, fontSize = 13.sp)
+                                        }
                                     }
-                                }
                             }
                         }
                     }
@@ -662,40 +657,42 @@ fun QuotationSelectCard(quotation: QuotationDto, onLoad: () -> Unit) {
 // ─── Booking Result Card ──────────────────────────────────────────────────────
 
 @Composable
-fun BookingResultCard(booking: BookingResponse) {
+fun BookingResultCard(booking: BookingResponse, onLoad: () -> Unit) {
     Card(
         modifier  = Modifier.fillMaxWidth(),
-        shape     = RoundedCornerShape(12.dp),
+        shape     = RoundedCornerShape(10.dp),
         elevation = CardDefaults.cardElevation(2.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(booking.bookingNumber, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = ZimGreen)
-                Text(booking.status, fontSize = 11.sp, color = Color.Gray)
-            }
-            booking.customerName?.let { Text(it, fontSize = 13.sp) }
-            booking.customerPhone?.let { Text(it, fontSize = 12.sp, color = Color.Gray) }
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                booking.checkInDate?.let  { Text("In: $it",  fontSize = 11.sp, color = Color.Gray) }
-                booking.checkOutDate?.let { Text("Out: $it", fontSize = 11.sp, color = Color.Gray) }
-            }
-            if (booking.items.isNotEmpty()) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                booking.items.forEach { item ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${item.quantity}x ${item.description}",
-                            fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Text("${booking.currency} ${"%.2f".format(item.totalPrice)}",
-                            fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("#${booking.bookingNumber}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
+                Text(booking.customerFullName.ifBlank { "Walk-in" }, fontSize = 12.sp, color = Color.Gray)
+                val f = booking.financials
+                if (f != null) {
+                    Text(
+                        "${booking.accommodation.size} accommodation · USD ${f.grandTotal ?: "0.00"}",
+                        fontSize = 11.sp, color = Color.Gray
+                    )
+                    val paid = f.paidAmount?.replace(",", "")?.toDoubleOrNull() ?: 0.0
+                    if (paid > 0) {
+                        Text("Due: USD ${f.dueAmount ?: "0.00"}", fontSize = 11.sp,
+                            color = ZimRed, fontWeight = FontWeight.Medium)
                     }
                 }
+                booking.checkInDate?.let {
+                    Text("Check-in: ${it.take(10)}", fontSize = 11.sp, color = Color.Gray)
+                }
             }
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Total", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text("${booking.currency} ${"%.2f".format(booking.totalAmount)}",
-                    fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
+            Button(
+                onClick = onLoad,
+                shape   = RoundedCornerShape(8.dp),
+                colors  = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+            ) {
+                Text("Load", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
     }
@@ -1096,8 +1093,8 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
             return
         }
 
-        // Locked banner for quotation-loaded cart
-        if (uiState.isFromQuotation) {
+        // Locked banner — quotation or booking
+        if (uiState.isFromQuotation || uiState.isFromBooking) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape    = RoundedCornerShape(8.dp),
@@ -1109,8 +1106,11 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Default.Lock, null, tint = Color(0xFFF57F17), modifier = Modifier.size(16.dp))
-                    Text("Loaded from quotation — items are locked",
-                        fontSize = 12.sp, color = Color(0xFFF57F17), fontWeight = FontWeight.Medium)
+                    Text(
+                        if (uiState.isFromBooking) "Loaded from booking — items are locked"
+                        else "Loaded from quotation — items are locked",
+                        fontSize = 12.sp, color = Color(0xFFF57F17), fontWeight = FontWeight.Medium
+                    )
                 }
             }
         }
@@ -1148,7 +1148,7 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
                 Spacer(modifier = Modifier.height(8.dp))
                 uiState.cartItems.forEach { item ->
                     CartItemRow(item = item,
-                        locked = uiState.isFromQuotation,
+                        locked = uiState.isFromQuotation || uiState.isFromBooking,
                         onRemove = { viewModel.removeFromCart(item.productCode) },
                     )
                     if (item != uiState.cartItems.last()) HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))

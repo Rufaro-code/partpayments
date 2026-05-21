@@ -23,8 +23,10 @@ data class TransactionResponse(
     val shiftId: String,
     val virtualDeviceId: String?,
     val hasEntry: Boolean,
-    val quotationRef: String?,
-    val bookingNumber: String?,
+    val quotationRef              : String?,
+    val bookingNumber             : String?,
+    val bookingSubTotal           : Double? = null,
+    val bookingConservationFee    : Double? = null,
     val itemsList: List<TransactionItem>,
     val breakdown: List<TransactionBreakdown>,
     val vehicle: TransactionVehicle?,
@@ -49,7 +51,10 @@ data class CreateTransactionRequest(
     val itemsList: List<TransactionItem>,
     val breakdown: List<TransactionBreakdown>,
     val vehicle: TransactionVehicle? = null,
-    val quotationRef: String? = null
+    val quotationRef              : String? = null,
+    val bookingNumber             : String? = null,
+    val bookingSubTotal           : Double? = null,
+    val bookingConservationFee    : Double? = null
 )
 
 // cluster is optional — omitted from requests to avoid backend Cluster enum coercion error.

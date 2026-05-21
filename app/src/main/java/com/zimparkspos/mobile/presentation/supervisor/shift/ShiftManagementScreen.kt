@@ -30,6 +30,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import androidx.compose.material.icons.filled.Lock
 import com.zimparkspos.mobile.core.utils.AppPermission
+import com.zimparkspos.mobile.ui.theme.ZimGreenSurface
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -176,7 +177,7 @@ fun ShiftManagementScreen(
                     viewModel.clearMessages()
                 }
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
+                    colors = CardDefaults.cardColors(containerColor = ZimGreenSurface),
                     shape  = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {

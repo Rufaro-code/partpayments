@@ -22,6 +22,7 @@ import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
 import com.zimparkspos.mobile.ui.theme.ZimBackground
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
+import com.zimparkspos.mobile.ui.theme.ZimOrange
 import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
@@ -177,13 +178,13 @@ fun PrinterStatusScreen(
                                 text = "No printer configured",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFE65100)
+                                color = ZimOrange
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "A Bluetooth thermal printer has not been linked to this station.",
                                 fontSize = 13.sp,
-                                color = Color(0xFFBF360C)
+                                color = ZimRed
                             )
                         }
                     }

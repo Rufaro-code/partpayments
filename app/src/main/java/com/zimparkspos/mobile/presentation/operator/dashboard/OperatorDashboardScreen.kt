@@ -1,5 +1,6 @@
 package com.zimparkspos.mobile.presentation.operator.dashboard
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -43,7 +44,9 @@ import com.zimparkspos.mobile.ui.theme.ZimRedLight
 import androidx.compose.ui.window.Dialog
 import com.zimparkspos.mobile.domain.model.PrinterData
 import com.zimparkspos.mobile.ui.theme.ZimBackground
+import com.zimparkspos.mobile.ui.theme.ZimBlue
 import com.zimparkspos.mobile.ui.theme.ZimBorder
+import com.zimparkspos.mobile.ui.theme.ZimBrownish
 import com.zimparkspos.mobile.ui.theme.ZimGreenSurface
 import com.zimparkspos.mobile.ui.theme.ZimOrange
 import com.zimparkspos.mobile.ui.theme.ZimOrangeLight
@@ -199,6 +202,21 @@ fun OperatorDashboardScreen(
                     )
                 }
 
+                // ── Fiscal Day card (shown whenever fiscalization is enabled) ──────
+                if (uiState.isFiscalizationEnabled) {
+                    FiscalDayCard(
+                        status          = uiState.fiscalStatus,
+                        isLoading       = uiState.isFiscalDayLoading,
+                        message         = uiState.fiscalDayMessage,
+                        isFiscalLinked  = uiState.isFiscalLinked,
+                        deviceId        = uiState.deviceId,
+                        onOpenDay       = viewModel::openFiscalDay,
+                        onCloseDay      = viewModel::closeFiscalDay,
+                        onRefreshStatus = viewModel::refreshFiscalDayStatus,
+                        onDismissMsg    = viewModel::dismissFiscalDayMessage
+                    )
+                }
+
                 // ── Revenue + Transactions tiles (2-col) ───────────────────────
                 uiState.dashboardData?.let { data ->
                     Row(
@@ -218,7 +236,7 @@ fun OperatorDashboardScreen(
                             icon = Icons.Default.Receipt,
                             label = "Transactions",
                             value = data.totalTransactions.toString(),
-                            tileColor = Color(0xFF1565C0),
+                            tileColor = ZimBlue,
                             textColor = Color.White,
                             onClick = { navController.navigate(NavRoutes.TRANSACTION_HISTORY) }
                         )
@@ -577,7 +595,7 @@ private fun CashupPendingBanner() {
                     fontSize = 14.sp, color = ZimOrange)
                 Text("Your cashup declaration has been submitted. " +
                         "Awaiting supervisor approval.",
-                    fontSize = 12.sp, color = Color(0xFF5D4037))
+                    fontSize = 12.sp, color = ZimBrownish)
             }
         }
     }
@@ -669,7 +687,7 @@ private fun CashupStatusDialog(
                                 "Your supervisor has waived your cashup submission. " +
                                         "Please resubmit with corrected amounts.",
                             fontSize = 13.sp,
-                            color = if (isPending) Color(0xFF5D4037) else Color(0xFFB71C1C),
+                            color = if (isPending) ZimBrownish else Color(0xFFB71C1C),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         if (isWaived && notes.isNotBlank()) {
@@ -705,6 +723,202 @@ private fun CashupStatusDialog(
                     shape    = RoundedCornerShape(12.dp)
                 ) {
                     Text(if (isPending) "OK, Got It" else "Resubmit Later")
+                }
+            }
+        }
+    }
+}
+// ─── Fiscal Day Card ──────────────────────────────────────────────────────────
+
+@Composable
+private fun FiscalDayCard(
+    status          : String,
+    isLoading       : Boolean,
+    message         : String?,
+    isFiscalLinked  : Boolean = false,
+    deviceId        : Long    = 0L,
+    onOpenDay       : () -> Unit,
+    onCloseDay      : () -> Unit,
+    onRefreshStatus : () -> Unit,
+    onDismissMsg    : () -> Unit
+) {
+    // No device linked — show a simplified card directing marshal to Fiscal Details
+    if (!isFiscalLinked) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape    = RoundedCornerShape(12.dp),
+            colors   = CardDefaults.cardColors(containerColor = ZimOrange.copy(alpha = 0.07f)),
+            border   = BorderStroke(1.dp, ZimOrange.copy(alpha = 0.30f))
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Warning, null,
+                    tint = ZimOrange, modifier = Modifier.size(20.dp))
+                Column {
+                    Text("Fiscal Device Not Linked",
+                        fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Go to Fiscal Details to link a device before managing fiscal days.",
+                        fontSize = 11.sp, color = Color.Gray)
+                }
+            }
+        }
+        return
+    }
+    val isOpen = status.contains("Opened", ignoreCase = true)
+    val isClosed = status.contains("Closed", ignoreCase = true)
+    val statusColor = when {
+        isOpen   -> ZimGreen
+        isClosed -> ZimRed
+        else     -> ZimOrange
+    }
+    val statusLabel = when {
+        isOpen   -> "Open"
+        isClosed -> "Closed"
+        else     -> if (status.isBlank()) "Unknown" else status
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape    = RoundedCornerShape(12.dp),
+        colors   = CardDefaults.cardColors(
+            containerColor = statusColor.copy(alpha = 0.06f)
+        ),
+        border   = BorderStroke(1.dp, statusColor.copy(alpha = 0.30f))
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+
+            // ── Status row ────────────────────────────────────────────────────
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(statusColor)
+                    )
+                    Column {
+                        Text(
+                            text       = "Fiscal Day",
+                            fontWeight = FontWeight.Bold,
+                            fontSize   = 14.sp
+                        )
+                        Text(
+                            text      = statusLabel,
+                            fontSize  = 12.sp,
+                            color     = statusColor,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+
+                // Refresh status icon button
+                IconButton(
+                    onClick  = onRefreshStatus,
+                    enabled  = !isLoading
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier    = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color       = statusColor
+                        )
+                    } else {
+                        Icon(
+                            imageVector        = Icons.Default.Refresh,
+                            contentDescription = "Refresh status",
+                            tint               = statusColor
+                        )
+                    }
+                }
+            }
+
+            // ── Loading bar ───────────────────────────────────────────────────
+            if (isLoading) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .height(2.dp),
+                    color = statusColor
+                )
+            }
+
+            // ── Action buttons ────────────────────────────────────────────────
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Open Day — shown when closed or unknown
+                if (!isOpen) {
+                    Button(
+                        onClick  = onOpenDay,
+                        enabled  = !isLoading,
+                        modifier = Modifier.weight(1f),
+                        shape    = RoundedCornerShape(8.dp),
+                        colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+                    ) {
+                        Icon(
+                            imageVector        = Icons.Default.LockOpen,
+                            contentDescription = null,
+                            modifier           = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Open Day", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+
+                // Close Day — shown when open
+                if (isOpen) {
+                    OutlinedButton(
+                        onClick  = onCloseDay,
+                        enabled  = !isLoading,
+                        modifier = Modifier.weight(1f),
+                        shape    = RoundedCornerShape(8.dp),
+                        border   = BorderStroke(1.dp, ZimRed.copy(alpha = 0.6f))
+                    ) {
+                        Icon(
+                            imageVector        = Icons.Default.Lock,
+                            contentDescription = null,
+                            modifier           = Modifier.size(16.dp),
+                            tint               = ZimRed
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Close Day", fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp, color = ZimRed)
+                    }
+                }
+            }
+
+            // ── Feedback message ──────────────────────────────────────────────
+            if (!message.isNullOrBlank()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(statusColor.copy(alpha = 0.08f))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(message, fontSize = 12.sp, color = statusColor,
+                        modifier = Modifier.weight(1f))
+                    IconButton(onClick = onDismissMsg, modifier = Modifier.size(20.dp)) {
+                        Icon(Icons.Default.Close, null,
+                            tint = statusColor, modifier = Modifier.size(14.dp))
+                    }
                 }
             }
         }

@@ -33,7 +33,6 @@ import com.zimparkspos.mobile.data.remote.dto.TransactionItem
 import com.zimparkspos.mobile.core.device.DevicePreferences
 import android.util.Log
 import com.google.gson.Gson
-import com.zimparkspos.mobile.BuildConfig
 
 // ─── UI-layer model for a single confirmed payment line ───────────────────────
 
@@ -145,7 +144,10 @@ data class CreateTransactionUiState(
     val doubleReceiptPrint: Boolean = false,
     // Non-null when payment is blocked because the fiscal day is closed —
     // the screen shows a dialog then navigates back to the dashboard
-    val fiscalDayBlockedMessage: String? = null
+    val fiscalDayBlockedMessage: String? = null,
+    // Booking payment confirmation — result of POST /api/bookings/{id}/payments
+    val bookingPaymentConfirmed : Boolean = false,
+    val bookingPaymentWarning   : String? = null   // non-null = booking portal not updated
 )
 
 // ─── ViewModel ────────────────────────────────────────────────────────────────
@@ -171,8 +173,13 @@ class CreateTransactionViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(CreateTransactionUiState())
     val uiState: StateFlow<CreateTransactionUiState> = _uiState
 
+    // Organisation fiscal identifiers — same defaults as TransactionReceiptData
+    private val ORG_TIN     = "220094391"
+    private val ORG_VAT_REG = "2000101822"
+
     private val gson = Gson()
     private var pollingJob: Job? = null
+    private var bookingSearchJob: Job? = null
     val hasConsistentHsCodes: Boolean
         get() {
             val codes = _uiState.value.cartItems.mapNotNull { it.hsCode }.distinct()
@@ -184,7 +191,7 @@ class CreateTransactionViewModel @Inject constructor(
             val cartCodes = _uiState.value.cartItems.map { it.productCode }.toSet()
             return _uiState.value.products.any { product ->
                 product.id.code in cartCodes &&
-                        product.visitorCategory?.uppercase() in listOf("R", "I")
+                        product.visitorCategory.uppercase() in listOf("R", "I")
             }
         }
 
@@ -211,9 +218,9 @@ class CreateTransactionViewModel @Inject constructor(
             val device = localRepo.getByPhoneSerial(phoneSerial)
             _uiState.value = _uiState.value.copy(
                 orgTin             = device?.tin?.takeIf { it.isNotBlank() }
-                    ?: BuildConfig.ORG_TIN,
+                    ?: ORG_TIN,
                 orgVatReg          = device?.vatNumber?.takeIf { it.isNotBlank() }
-                    ?: BuildConfig.ORG_VAT_REG,
+                    ?: ORG_VAT_REG,
                 marshalDisplayName  = sessionManager.getFullName() ?: "",
                 doubleReceiptPrint  = appSettingsRepository.isDoubleReceiptPrint()
             )
@@ -294,7 +301,7 @@ class CreateTransactionViewModel @Inject constructor(
         val product = _uiState.value.pendingProduct ?: return
         val qty     = _uiState.value.pendingQuantity
         val days    = if (_uiState.value.pendingIsDaily) _uiState.value.pendingDays else 1
-        val cat     = product.visitorCategory?.uppercase() ?: ""
+        val cat     = product.visitorCategory.uppercase()
 
         val requiresCountry = cat in listOf("I", "R")
         if (requiresCountry && _uiState.value.pendingVisitorCountry.isBlank()) {
@@ -423,11 +430,35 @@ class CreateTransactionViewModel @Inject constructor(
     // ─── Bookings ─────────────────────────────────────────────────────────────
 
     fun onBookingSearchChange(query: String) {
-        _uiState.value = _uiState.value.copy(bookingSearch = query, bookingError = null)
-        if (query.isBlank()) _uiState.value = _uiState.value.copy(bookingResult = null)
+        _uiState.value = _uiState.value.copy(
+            bookingSearch = query,
+            bookingError  = null,
+            bookingResult = if (query.isBlank()) null else _uiState.value.bookingResult
+        )
+        bookingSearchJob?.cancel()
+        if (query.isBlank()) return
+        // Debounce — wait 600 ms after the user stops typing, same feel as quotation search
+        bookingSearchJob = viewModelScope.launch {
+            delay(600)
+            _uiState.value = _uiState.value.copy(isLoadingBooking = true, bookingError = null, bookingResult = null)
+            when (val result = bookingRepository.getBooking(query.trim())) {
+                is ApiResult.Success ->
+                    _uiState.value = _uiState.value.copy(isLoadingBooking = false, bookingResult = result.data)
+                is ApiResult.Error ->
+                    _uiState.value = _uiState.value.copy(isLoadingBooking = false, bookingError = result.exception.message ?: "Booking not found")
+                else -> _uiState.value = _uiState.value.copy(isLoadingBooking = false)
+            }
+        }
     }
 
-    fun searchBooking() {
+    fun clearBooking() {
+        bookingSearchJob?.cancel()
+        _uiState.value = _uiState.value.copy(bookingSearch = "", bookingResult = null, bookingError = null, isLoadingBooking = false)
+    }
+
+    /** Immediate search — called when marshal presses the keyboard Search/Done button. */
+    fun searchBookingNow() {
+        bookingSearchJob?.cancel()
         val ref = _uiState.value.bookingSearch.trim()
         if (ref.isBlank()) return
         viewModelScope.launch {
@@ -442,47 +473,48 @@ class CreateTransactionViewModel @Inject constructor(
         }
     }
 
-    fun clearBooking() {
-        _uiState.value = _uiState.value.copy(bookingSearch = "", bookingResult = null, bookingError = null)
-    }
-
     /** Load a found booking into the payment flow.
      *  Creates Accommodation + Conservation Fee cart items and advances to checkout. */
     fun loadBookingToPayment(booking: BookingResponse) {
         val subTotal     = booking.subTotal
         val conservation = booking.conservationFee
-        val cartItems    = buildList {
-            if (subTotal > 0) add(CartItem(
+        // Per spec: the POS collects due_amount (remaining balance), not grand_total.
+        // We keep two line items for the receipt breakdown, but scale them so the
+        // total equals dueAmount when there's already a partial payment.
+        val dueAmount    = booking.dueAmount
+        val grandTotal   = booking.grandTotal
+        val scaleFactor  = if (grandTotal > 0 && dueAmount < grandTotal)
+            dueAmount / grandTotal else 1.0
+
+        val cartItems = buildList {
+            val accomAmount = (subTotal     * scaleFactor).let { if (it > 0) it else subTotal }
+            val consAmount  = (conservation * scaleFactor).let { if (it > 0) it else conservation }
+            if (accomAmount > 0) add(CartItem(
                 productCode  = "BOOKING",
                 description  = "Accommodation",
-                unitPrice    = subTotal,
-                quantity     = 1,
-                numberOfDays = 1,
-                isDaily      = false,
-                isEntry      = false,
-                totalPrice   = subTotal
+                unitPrice    = accomAmount,
+                quantity     = 1, numberOfDays = 1, isDaily = false, isEntry = false,
+                totalPrice   = accomAmount
             ))
-            if (conservation > 0) add(CartItem(
+            if (consAmount > 0) add(CartItem(
                 productCode  = "BOOKING",
                 description  = "Conservation Fee",
-                unitPrice    = conservation,
-                quantity     = 1,
-                numberOfDays = 1,
-                isDaily      = false,
-                isEntry      = false,
-                totalPrice   = conservation
+                unitPrice    = consAmount,
+                quantity     = 1, numberOfDays = 1, isDaily = false, isEntry = false,
+                totalPrice   = consAmount
             ))
         }
         _uiState.value = _uiState.value.copy(
-            cartItems       = cartItems,
-            isFromQuotation = false,
-            isFromBooking   = true,   // lock cart — booking items are fixed
-            quotationRef    = null,
+            cartItems        = cartItems,
+            isFromQuotation  = false,
+            isFromBooking    = true,
+            quotationRef     = null,
             selectedCustomer = _uiState.value.customers.find {
                 it.name.equals(booking.customerFullName, ignoreCase = true)
             }
         )
-        goToStep(1)
+        // Per spec step 5: checkout is skipped — go directly to payment
+        goToStep(2)
     }
 
     fun loadQuotationToCart(quotation: QuotationDto) {
@@ -945,8 +977,8 @@ class CreateTransactionViewModel @Inject constructor(
                 vehicleMake   = txn.vehicle?.make   ?: "",
                 vehicleModel  = txn.vehicle?.model  ?: "",
                 vehicleColour = txn.vehicle?.colour ?: "",
-                tin      = _uiState.value.orgTin.ifBlank { BuildConfig.ORG_TIN },
-                vatReg   = _uiState.value.orgVatReg.ifBlank { BuildConfig.ORG_VAT_REG },
+                tin      = _uiState.value.orgTin.ifBlank { ORG_TIN },
+                vatReg   = _uiState.value.orgVatReg.ifBlank { ORG_VAT_REG },
                 buyerTin               = _uiState.value.selectedCustomer?.tin,
                 buyerVatReg            = _uiState.value.selectedCustomer?.vatNumber,
                 bookingNumber          = txn.bookingNumber,
@@ -1239,6 +1271,20 @@ class CreateTransactionViewModel @Inject constructor(
                         )
                         if (state.cartItems.any { it.isEntry }) fetchEntryTickets(txnData.ref)
 
+                        // If this was a booking transaction, confirm payment back to the booking portal
+                        state.bookingResult?.let { booking ->
+                            if (!txnData.bookingNumber.isNullOrBlank()) {
+                                viewModelScope.launch {
+                                    confirmBookingPayment(
+                                        booking  = booking,
+                                        txRef    = txnData.ref,
+                                        amount   = txnData.amount,
+                                        currency = txnData.currency
+                                    )
+                                }
+                            }
+                        }
+
                         // Background: poll fiscal data and silently update screen when ready
                         if (needsFiscal) {
                             viewModelScope.launch {
@@ -1292,6 +1338,58 @@ class CreateTransactionViewModel @Inject constructor(
     /** Retry fetching transaction if fiscal fields are null (backend race condition workaround).
      *  Uses exponential backoff: 200ms, 400ms, 800ms, 1600ms, 3200ms (max 10 retries).
      *  Total max wait: ~12+ seconds.  */
+    /** Fire-and-report: confirm POS payment to the external booking portal.
+     *  Never blocks — if it fails the POS transaction is already saved. */
+    private suspend fun confirmBookingPayment(
+        booking  : BookingResponse,
+        txRef    : String,
+        amount   : Double,
+        currency : String
+    ) {
+        val bookingId = booking.bookingId ?: run {
+            _uiState.value = _uiState.value.copy(
+                bookingPaymentWarning = "Booking portal not updated: booking_id missing\nPlease inform the reservations desk (Ref: $txRef)"
+            )
+            return
+        }
+        val paymentDate = java.time.LocalDate.now()
+            .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+        val methodId = paymentMethodId(_uiState.value.paymentLines.firstOrNull()?.paymentType ?: "CASH")
+
+        // Use Map directly — guarantees field names reach the external booking system
+        // regardless of Gson annotation behaviour on data class properties.
+        val payload: Map<String, Any> = mapOf(
+            "booking_id"               to bookingId,
+            "amount"                   to amount,
+            "payment_date"             to paymentDate,
+            "payment_method_id"        to methodId,
+            "ref_number"               to txRef,
+            "currency"                 to currency,
+            "payment_currency_amount"  to amount
+        )
+
+        android.util.Log.d("BookingPayment",
+            "Confirming booking $bookingId payload: $payload")
+
+        when (val result = bookingRepository.confirmPayment(bookingId, payload)) {
+            is ApiResult.Success ->
+                _uiState.value = _uiState.value.copy(bookingPaymentConfirmed = true)
+            is ApiResult.Error ->
+                _uiState.value = _uiState.value.copy(
+                    bookingPaymentWarning = "Booking portal not updated: ${result.exception.message}\nPlease inform the reservations desk (Ref: $txRef)"
+                )
+            else -> {}
+        }
+    }
+
+    private fun paymentMethodId(paymentType: String): Int = when (paymentType.uppercase()) {
+        "CASH"            -> 1
+        "CARD"            -> 2
+        "BANK_TRANSFER"   -> 3
+        "ONLINE_PAYMENT"  -> 4
+        else              -> 1
+    }
+
     private suspend fun retryFiscalDataFetch(txRef: String, initial: TransactionResponse): TransactionResponse {
         if (!devicePreferences.isFiscalizationEnabled()) return initial
         if (hasFiscalData(initial)) return initial

@@ -19,10 +19,10 @@ interface BookingApiService {
     ): Response<BookingApiResponse>
 
     /** POST /api/bookings/{bookingId}/payments
-     *  Confirms a POS payment against the external booking system */
+     *  Uses Map body to guarantee field names reach the external booking system exactly. */
     @POST("bookings/{bookingId}/payments")
     suspend fun confirmPayment(
         @Path("bookingId") bookingId: Long,
-        @Body request: BookingPaymentRequest
+        @Body payload: Map<String, @JvmSuppressWildcards Any>
     ): Response<BookingPaymentResponse>
 }

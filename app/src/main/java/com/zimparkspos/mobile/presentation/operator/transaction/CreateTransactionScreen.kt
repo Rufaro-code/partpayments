@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -151,7 +152,9 @@ fun CreateTransactionScreen(
             marshalDisplayName   = uiState.marshalDisplayName,
             doubleReceiptPrint   = uiState.doubleReceiptPrint,
             buyerTin             = uiState.selectedCustomer?.tin,
-            buyerVatReg          = uiState.selectedCustomer?.vatNumber
+            buyerVatReg          = uiState.selectedCustomer?.vatNumber,
+            bookingPaymentConfirmed = uiState.bookingPaymentConfirmed,
+            bookingPaymentWarning   = uiState.bookingPaymentWarning
         )
         return
     }
@@ -418,7 +421,11 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
             when (uiState.productTabIndex) {
                 // ── Products tab ──────────────────────────────────────────────
                 0 -> Column(
-                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .imePadding()
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     OutlinedTextField(
@@ -441,11 +448,11 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
                         uiState.isLoadingProducts -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = ZimGreen)
                         }
-                        uiState.filteredProducts.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        uiState.filteredProducts.isEmpty() -> Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
                             Text("No products found", color = Color.Gray)
                         }
-                        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(uiState.filteredProducts) { product ->
+                        else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            uiState.filteredProducts.forEach { product ->
                                 val cartItem = uiState.cartItems.find { it.productCode == product.id.code }
                                 ProductCard(
                                     product = product,
@@ -485,7 +492,11 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
 
                         // ── Quotations sub-tab ────────────────────────────────
                         0 -> Column(
-                            modifier = Modifier.fillMaxSize().padding(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .imePadding()
+                                .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             OutlinedTextField(
@@ -517,11 +528,11 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
                                             color = Color.Gray, fontSize = 13.sp)
                                     }
                                 }
-                                uiState.filteredQuotations.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                uiState.filteredQuotations.isEmpty() -> Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
                                     Text("No quotations found", color = Color.Gray)
                                 }
-                                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items(items = uiState.filteredQuotations, key = { it.ref }) { quotation ->
+                                else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    uiState.filteredQuotations.forEach { quotation ->
                                         QuotationSelectCard(
                                             quotation = quotation,
                                             onLoad    = { viewModel.loadQuotationToCart(quotation) }
@@ -533,13 +544,17 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
 
                         // ── Bookings sub-tab ──────────────────────────────────
                         1 -> Column(
-                            modifier = Modifier.fillMaxSize().padding(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .imePadding()
+                                .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             OutlinedTextField(
                                 value = uiState.bookingSearch,
                                 onValueChange = viewModel::onBookingSearchChange,
-                                label = { Text("e.g. 00001029") },
+                                label = { Text("Search by booking ref...") },
                                 placeholder = { Text("e.g. 00001029", color = Color.LightGray) },
                                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                                 trailingIcon = {
@@ -557,7 +572,12 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
                                     }
                                 },
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(onSearch = { viewModel.searchBooking() }),
+                                keyboardActions = KeyboardActions(
+                                    onSearch = {
+                                        val q = uiState.bookingSearch.trim()
+                                        if (q.isNotBlank()) viewModel.searchBookingNow()
+                                    }
+                                ),
                                 modifier  = Modifier.fillMaxWidth(),
                                 singleLine = true,
                                 shape     = RoundedCornerShape(8.dp)
@@ -692,7 +712,7 @@ fun BookingResultCard(booking: BookingResponse, onLoad: () -> Unit) {
                 shape   = RoundedCornerShape(8.dp),
                 colors  = ButtonDefaults.buttonColors(containerColor = ZimGreen)
             ) {
-                Text("Load", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Pay →", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
     }
@@ -1857,6 +1877,8 @@ fun TransactionSuccessScreen(
     doubleReceiptPrint: Boolean = false,
     buyerTin    : String? = null,
     buyerVatReg : String? = null,
+    bookingPaymentConfirmed : Boolean = false,
+    bookingPaymentWarning   : String? = null,
 ) {
     Column(
         modifier = Modifier
@@ -1870,6 +1892,60 @@ fun TransactionSuccessScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = "Payment Successful!", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = ZimGreen)
             Text(text = transaction.ref, fontSize = 12.sp, color = ZimGreenLight, textAlign = TextAlign.Center)
+        }
+
+        // ── Booking confirmation banner ────────────────────────────────────────
+        if (!transaction.bookingNumber.isNullOrBlank()) {
+            when {
+                bookingPaymentConfirmed ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(ZimGreen.copy(alpha = 0.10f))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.CheckCircle, null,
+                            tint = ZimGreen, modifier = Modifier.size(18.dp))
+                        Text("Booking #${transaction.bookingNumber} updated ✓",
+                            fontSize = 13.sp, color = ZimGreen, fontWeight = FontWeight.Medium)
+                    }
+                bookingPaymentWarning != null ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(ZimRed.copy(alpha = 0.08f))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(Icons.Default.Warning, null,
+                            tint = ZimRed, modifier = Modifier.size(18.dp))
+                        Text(bookingPaymentWarning,
+                            fontSize = 12.sp, color = ZimRed)
+                    }
+                else ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.Gray.copy(alpha = 0.08f))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = ZimGreen
+                        )
+                        Text("Updating booking portal...",
+                            fontSize = 12.sp, color = Color.Gray)
+                    }
+            }
         }
 
         ReceiptCard(

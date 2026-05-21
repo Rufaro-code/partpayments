@@ -38,7 +38,7 @@ class BookingRepository @Inject constructor(
     /** Confirm a POS payment against the external booking system. */
     suspend fun confirmPayment(
         bookingId : Long,
-        request   : BookingPaymentRequest
+        payload   : Map<String, Any>
     ): ApiResult<BookingPaymentResponse> =
-        errorHandler.safeApiCall { api.confirmPayment(bookingId, request) }
+        errorHandler.safeApiCall { api.confirmPayment(bookingId, payload) }
 }

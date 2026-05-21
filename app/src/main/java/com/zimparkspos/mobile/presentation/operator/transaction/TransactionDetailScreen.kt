@@ -27,8 +27,12 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
+import com.zimparkspos.mobile.ui.theme.ZimBrownish
 import com.zimparkspos.mobile.ui.theme.ZimGreen
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
+import com.zimparkspos.mobile.ui.theme.ZimGreenSurface
+import com.zimparkspos.mobile.ui.theme.ZimOrange
+import com.zimparkspos.mobile.ui.theme.ZimOrangeLight
 import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 
@@ -307,7 +311,7 @@ fun TransactionDetailContent(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape    = RoundedCornerShape(8.dp),
-                        colors   = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9))
+                        colors   = CardDefaults.cardColors(containerColor = ZimGreenSurface)
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp).fillMaxWidth(),
@@ -338,14 +342,12 @@ fun TransactionDetailContent(
                                 fontWeight = FontWeight.SemiBold)
                         }
                     } else {
-                        // Successfully printed — confirmation only, no reprint allowed
-                        // Successfully printed → show confirmation + separate Reprint button
-                        // so accidental taps don't duplicate tickets
+                        // Successfully printed — confirmation card only, no reprint
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape    = RoundedCornerShape(8.dp),
                             colors   = CardDefaults.cardColors(
-                                containerColor = Color(0xFFE8F5E9)
+                                containerColor = ZimGreenSurface
                             )
                         ) {
                             Row(modifier = Modifier.padding(12.dp).fillMaxWidth(),
@@ -356,18 +358,6 @@ fun TransactionDetailContent(
                                 Spacer(Modifier.width(6.dp))
                                 Text("Entry tickets printed", fontSize = 13.sp, color = ZimGreen)
                             }
-                        }
-                        OutlinedButton(
-                            onClick  = onForceReprintEntry,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape    = RoundedCornerShape(8.dp),
-                            colors   = ButtonDefaults.outlinedButtonColors(
-                                contentColor = ZimGreen.copy(alpha = 0.7f))
-                        ) {
-                            Icon(Icons.Default.Print, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Reprint Entry Ticket${if (entryTicketCount > 1) "s" else ""}",
-                                fontSize = 13.sp)
                         }
                     }
                 }
@@ -416,7 +406,7 @@ onDismiss: () -> Unit
 ) {
 AlertDialog(
     onDismissRequest = onDismiss,
-    icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFE53935)) },
+    icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = ZimRed) },
     title = { Text("Void Transaction", fontWeight = FontWeight.Bold) },
     text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -435,7 +425,7 @@ AlertDialog(
         Button(
             onClick = onConfirm,
             enabled = reason.isNotBlank(),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935))
+            colors = ButtonDefaults.buttonColors(containerColor = ZimRed)
         ) {
             Text("Void Transaction", color = Color.White)
         }
@@ -578,7 +568,7 @@ fun CreditNoteBottomSheet(
                     Icon(
                         imageVector = Icons.Default.Warning,
                         contentDescription = null,
-                        tint = Color(0xFFFF9800),
+                        tint = ZimOrangeLight,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
@@ -588,7 +578,7 @@ fun CreditNoteBottomSheet(
                             append(" before booking date.")
                         },
                         fontSize = 12.sp,
-                        color = Color(0xFFFF9800)
+                        color = ZimOrangeLight
                     )
                 }
             }
@@ -605,12 +595,12 @@ fun CreditNoteBottomSheet(
                             text = "Partial Credit (15% deduction)",
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
-                            color = Color(0xFFE65100)
+                            color = ZimOrange
                         )
                         Text(
                             text = "Credit: USD ${String.format("%.2f", amount * 0.85)}",
                             fontSize = 13.sp,
-                            color = Color(0xFF5D4037)
+                            color = ZimBrownish
                         )
                     }
                 }

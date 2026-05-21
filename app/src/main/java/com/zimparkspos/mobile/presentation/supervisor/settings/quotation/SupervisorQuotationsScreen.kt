@@ -99,7 +99,7 @@ fun SupervisorQuotationsScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(
-                        Brush.linearGradient(listOf(Color(0xFF1565C0), Color(0xFF0D47A1)))
+                        Brush.linearGradient(listOf(ZimBlue, Color(0xFF0D47A1)))
                     )
                     .padding(18.dp)
             ) {
@@ -131,7 +131,7 @@ fun SupervisorQuotationsScreen(
                     value       = "$totalCount",
                     modifier    = Modifier.weight(1f),
                     highlighted = uiState.statusFilter == null,
-                    color       = Color(0xFF1565C0),
+                    color       = ZimBlue,
                     onClick     = { viewModel.filterByStatus(null) }
                 )
                 StatTile(

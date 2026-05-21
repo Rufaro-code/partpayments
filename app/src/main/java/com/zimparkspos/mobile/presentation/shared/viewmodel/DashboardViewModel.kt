@@ -61,6 +61,9 @@ data class DashboardUiState(
     val deviceSerial: String            = "",
     val isFiscalLinked: Boolean         = false,
     val isFiscalizationEnabled: Boolean = true,
+    // Fiscal day actions
+    val isFiscalDayLoading  : Boolean = false,
+    val fiscalDayMessage    : String? = null,   // success/error feedback
     val isInitialized: Boolean          = false,
     val isDashboardLoaded: Boolean      = false,
     val cashupStatus: String?           = null,
@@ -219,7 +222,7 @@ class DashboardViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(
                     deviceId       = cached.deviceId,
                     deviceSerial   = cached.deviceSerialNo,
-                    isFiscalLinked = cached.linked,
+                    isFiscalLinked = cached.deviceSerialNo.isNotBlank(),
                     fiscalStatus   = cached.fiscalDayStatus ?: ""
                 )
                 android.util.Log.d("FiscalResolve", "Loaded from local DB: ${cached.deviceSerialNo}")
@@ -258,7 +261,7 @@ class DashboardViewModel @Inject constructor(
                     _uiState.value = _uiState.value.copy(
                         deviceId       = device.deviceId,
                         deviceSerial   = device.deviceSerialNo,
-                        isFiscalLinked = device.linked,
+                        isFiscalLinked = device.deviceSerialNo.isNotBlank(),
                         fiscalStatus   = liveStatus
                     )
                 }
@@ -306,15 +309,10 @@ class DashboardViewModel @Inject constructor(
 
                 // Shift is closed. Two sub-cases:
                 //
-                // A) Fresh login to an already-closed shift (e.g. next morning, previous shift
-                //    was closed by supervisor). Cashup may or may not exist. Either way the
-                //    operator has no active shift — show "No Active Shift", not a cashup screen.
-                //    Logout is NOT automatic here; the operator may need to wait for a supervisor
-                //    to open a new shift.
+                // A) Closed by Operator on submission of cashup
                 //
-                // B) Cashup was just submitted in this session (PENDING/APPROVED/WAIVED) and
-                //    the operator was redirected here. Show the cashup confirmation briefly,
-                //    then auto-logout.
+                // B) Closed by supervisor hence theres no need of cashup submission - supervisor
+                //just sees cashup review
                 //
                 // We distinguish A from B by checking whether the cashup was submitted in
                 // THIS session — the CashupScreen already logged the operator out immediately
@@ -519,6 +517,99 @@ class DashboardViewModel @Inject constructor(
     }
     fun stopPolling() { pollingJob?.cancel() }
 
+    // ─── Fiscal Day Actions ───────────────────────────────────────────────────
+
+    fun dismissFiscalDayMessage() {
+        _uiState.value = _uiState.value.copy(fiscalDayMessage = null)
+    }
+
+    fun refreshFiscalDayStatus() {
+        val deviceId = _uiState.value.deviceId
+        if (deviceId <= 0L) {
+            _uiState.value = _uiState.value.copy(fiscalDayMessage = "No fiscal device linked")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isFiscalDayLoading = true, fiscalDayMessage = null)
+            when (val result = fiscalizationRepository.getFiscalDayStatus(deviceId)) {
+                is ApiResult.Success -> {
+                    val status = result.data.fiscalDayStatus ?: ""
+                    if (status.isNotBlank()) devicePreferences.saveFiscalDayStatus(status)
+                    _uiState.value = _uiState.value.copy(
+                        fiscalStatus       = status.ifBlank { _uiState.value.fiscalStatus },
+                        isFiscalDayLoading = false,
+                        fiscalDayMessage   = "Status: ${friendlyFiscalStatus(status)}"
+                    )
+                }
+                is ApiResult.Error -> _uiState.value = _uiState.value.copy(
+                    isFiscalDayLoading = false,
+                    fiscalDayMessage   = result.exception.message ?: "Could not retrieve status"
+                )
+                else -> _uiState.value = _uiState.value.copy(isFiscalDayLoading = false)
+            }
+        }
+    }
+
+    fun openFiscalDay() {
+        val deviceId = _uiState.value.deviceId
+        if (deviceId <= 0L) {
+            _uiState.value = _uiState.value.copy(fiscalDayMessage = "No fiscal device linked")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isFiscalDayLoading = true, fiscalDayMessage = null)
+            when (val result = fiscalizationRepository.openFiscalDay(deviceId)) {
+                is ApiResult.Success -> {
+                    val status = result.data.fiscalDayStatus ?: ""
+                    if (status.isNotBlank()) devicePreferences.saveFiscalDayStatus(status)
+                    _uiState.value = _uiState.value.copy(
+                        fiscalStatus       = status.ifBlank { _uiState.value.fiscalStatus },
+                        isFiscalDayLoading = false,
+                        fiscalDayMessage   = "Fiscal day opened ✓"
+                    )
+                }
+                is ApiResult.Error -> _uiState.value = _uiState.value.copy(
+                    isFiscalDayLoading = false,
+                    fiscalDayMessage   = result.exception.message ?: "Failed to open fiscal day"
+                )
+                else -> _uiState.value = _uiState.value.copy(isFiscalDayLoading = false)
+            }
+        }
+    }
+
+    fun closeFiscalDay() {
+        val deviceId = _uiState.value.deviceId
+        if (deviceId <= 0L) {
+            _uiState.value = _uiState.value.copy(fiscalDayMessage = "No fiscal device linked")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isFiscalDayLoading = true, fiscalDayMessage = null)
+            when (val result = fiscalizationRepository.closeFiscalDay(deviceId)) {
+                is ApiResult.Success -> {
+                    val status = result.data.fiscalDayStatus ?: ""
+                    if (status.isNotBlank()) devicePreferences.saveFiscalDayStatus(status)
+                    _uiState.value = _uiState.value.copy(
+                        fiscalStatus       = status.ifBlank { _uiState.value.fiscalStatus },
+                        isFiscalDayLoading = false,
+                        fiscalDayMessage   = "Fiscal day closed"
+                    )
+                }
+                is ApiResult.Error -> _uiState.value = _uiState.value.copy(
+                    isFiscalDayLoading = false,
+                    fiscalDayMessage   = result.exception.message ?: "Failed to close fiscal day"
+                )
+                else -> _uiState.value = _uiState.value.copy(isFiscalDayLoading = false)
+            }
+        }
+    }
+
+    private fun friendlyFiscalStatus(raw: String): String = when {
+        raw.contains("Opened", ignoreCase = true) -> "Open"
+        raw.contains("Closed", ignoreCase = true) -> "Closed"
+        else -> raw
+    }
+
     fun logout() {
         viewModelScope.launch {
             deviceMonitor.stop()
@@ -575,6 +666,7 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    @Suppress("unused")
     fun clearPrintMessage() {
         _uiState.value = _uiState.value.copy(printMessage = null)
     }
@@ -614,7 +706,7 @@ class DashboardViewModel @Inject constructor(
                         lastPrintTime = lastPrint
                     )
                 )
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 _uiState.value = _uiState.value.copy(
                     printerData = PrinterData(
                         status        = "OFFLINE",

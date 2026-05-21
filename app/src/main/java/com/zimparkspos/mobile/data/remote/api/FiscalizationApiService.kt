@@ -2,9 +2,12 @@ package com.zimparkspos.mobile.data.remote.api
 
 import com.zimparkspos.mobile.data.remote.dto.ExternalFiscalDeviceResponse
 import com.zimparkspos.mobile.data.remote.dto.FiscalDeviceResponse
+import com.zimparkspos.mobile.data.remote.dto.FiscalDayStatusRequest
+import com.zimparkspos.mobile.data.remote.dto.FiscalDayStatusResponse
 import com.zimparkspos.mobile.data.remote.dto.LinkDeviceRequest
 import com.zimparkspos.mobile.data.remote.dto.UpdateFiscalConfigRequest
 import com.zimparkspos.mobile.data.remote.dto.StationSimpleResponse
+import retrofit2.Response
 import retrofit2.http.*
 
 interface FiscalizationApiService {
@@ -85,4 +88,22 @@ interface FiscalizationApiService {
         @Path("fiscalSerial") fiscalSerial: String,
         @Body request: UpdateFiscalConfigRequest
     ): FiscalDeviceResponse
+
+    /** POST /api/fiscalization/status — live fiscal day status from FDMS */
+    @POST("fiscalization/status")
+    suspend fun getFiscalDayStatus(
+        @Body request: FiscalDayStatusRequest
+    ): Response<FiscalDayStatusResponse>
+
+    /** POST /api/fiscalization/open-day — open the fiscal day on FDMS */
+    @POST("fiscalization/open-day")
+    suspend fun openFiscalDay(
+        @Body request: FiscalDayStatusRequest
+    ): Response<FiscalDayStatusResponse>
+
+    /** POST /api/fiscalization/close-day — close the fiscal day on FDMS */
+    @POST("fiscalization/close-day")
+    suspend fun closeFiscalDay(
+        @Body request: FiscalDayStatusRequest
+    ): Response<FiscalDayStatusResponse>
 }

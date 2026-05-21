@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import com.zimparkspos.mobile.BuildConfig
 import com.zimparkspos.mobile.domain.model.ShiftData
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -69,11 +70,6 @@ fun OperatorDashboardScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    // Stop background polling whenever the operator leaves this screen (e.g. opens
-    // CreateTransactionScreen). The 15-second poll makes network calls — if the token
-    // expires mid-call while the operator is on a different screen, SessionExpiredInterceptor
-    // fires and navigates to Login immediately. Restarting on re-entry keeps the dashboard
-    // data fresh while never polling mid-transaction.
     DisposableEffect(Unit) {
         viewModel.startPolling()
         onDispose { viewModel.stopPolling() }
@@ -88,7 +84,6 @@ fun OperatorDashboardScreen(
         }
     }
 
-    // ── Block ALL rendering until first load completes ────────────────────────
     if (!uiState.isInitialized) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = ZimGreen)
@@ -96,10 +91,6 @@ fun OperatorDashboardScreen(
         return@OperatorDashboardScreen
     }
 
-    // ── Shift closed — show "No Active Shift" with Sign Out button ────────────
-    // DO NOT use LaunchedEffect(Unit) auto-logout here. OperatorDashboardScreen
-    // stays composed in the back stack while CreateTransactionScreen is on top.
-    // A timed auto-logout would fire mid-transaction and kick the operator out.
     if (!uiState.isShiftOpen) {
         Box(
             modifier = Modifier
@@ -157,7 +148,6 @@ fun OperatorDashboardScreen(
         return@OperatorDashboardScreen
     }
 
-    // ── Active shift — full dashboard ──────────────────────────────────────────
     MainScaffold(
         navController          = navController,
         title                  = "Marshal Portal",
@@ -185,7 +175,6 @@ fun OperatorDashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
 
-                // ── Header greeting ────────────────────────────────────────────
                 DashboardHeader(
                     fullName = uiState.fullName,
                     stationId = uiState.stationId,
@@ -193,7 +182,6 @@ fun OperatorDashboardScreen(
                     isRefreshing = uiState.isLoading
                 )
 
-                // ── Shift summary banner ───────────────────────────────────────
                 uiState.shiftData?.let { shift ->
                     ShiftBannerCard(
                         shift         = shift,
@@ -202,7 +190,7 @@ fun OperatorDashboardScreen(
                     )
                 }
 
-                // ── Fiscal Day card (shown whenever fiscalization is enabled) ──────
+                // ── Fiscal Day card ───────────────────────────────────────────
                 if (uiState.isFiscalizationEnabled) {
                     FiscalDayCard(
                         status          = uiState.fiscalStatus,
@@ -210,6 +198,7 @@ fun OperatorDashboardScreen(
                         message         = uiState.fiscalDayMessage,
                         isFiscalLinked  = uiState.isFiscalLinked,
                         deviceId        = uiState.deviceId,
+                        closeDayEnabled = BuildConfig.FISCAL_CLOSE_DAY_ENABLED,
                         onOpenDay       = viewModel::openFiscalDay,
                         onCloseDay      = viewModel::closeFiscalDay,
                         onRefreshStatus = viewModel::refreshFiscalDayStatus,
@@ -217,7 +206,6 @@ fun OperatorDashboardScreen(
                     )
                 }
 
-                // ── Revenue + Transactions tiles (2-col) ───────────────────────
                 uiState.dashboardData?.let { data ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -228,36 +216,35 @@ fun OperatorDashboardScreen(
                             byeCurrency   = data.revenueByCurrency,
                             zwgToUsdRate  = uiState.zwgToUsdRate,
                             zarToUsdRate  = uiState.zarToUsdRate,
-                            isBlind = isBlind,
+                            isBlind       = isBlind,
                             onClick       = { navController.navigate(NavRoutes.REVENUE_DETAIL) }
                         )
                     }
 
-                    // ── Credit Notes tile ────────────────────────────────────
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         StatTile(
-                            modifier = Modifier.weight(1f),
-                            icon = Icons.Default.Receipt,
-                            label = "Transactions",
-                            value = data.totalTransactions.toString(),
+                            modifier  = Modifier.weight(1f),
+                            icon      = Icons.Default.Receipt,
+                            label     = "Transactions",
+                            value     = data.totalTransactions.toString(),
                             tileColor = ZimBlue,
                             textColor = Color.White,
-                            onClick = { navController.navigate(NavRoutes.TRANSACTION_HISTORY) }
+                            onClick   = { navController.navigate(NavRoutes.TRANSACTION_HISTORY) }
                         )
                         StatTile(
-                            modifier = Modifier.weight(1f),
-                            icon = Icons.Default.ConfirmationNumber,
-                            label = "Credit Notes",
-                            value = data.totalCreditNotes.toString(),
+                            modifier  = Modifier.weight(1f),
+                            icon      = Icons.Default.ConfirmationNumber,
+                            label     = "Credit Notes",
+                            value     = data.totalCreditNotes.toString(),
                             tileColor = ZimRedLight,
                             textColor = Color.White,
-                            onClick = {
+                            onClick   = {
                                 navController.navigate(NavRoutes.transactionHistory("credits")) {
                                     launchSingleTop = true
-                                    restoreState = true
+                                    restoreState    = true
                                 }
                             }
                         )
@@ -271,7 +258,6 @@ fun OperatorDashboardScreen(
                     }
                 }
 
-                // ── Printer tile ──────────────────────────────────────────────
                 uiState.printerData?.let { printer ->
                     PrinterTile(
                         printer = printer,
@@ -279,7 +265,6 @@ fun OperatorDashboardScreen(
                     )
                 }
 
-                // ── Error banner ───────────────────────────────────────────────
                 uiState.errorMessage?.let { error ->
                     if (uiState.dashboardData != null) {
                         TilesErrorCard(message = error, onRetry = viewModel::refreshDashboard)
@@ -294,41 +279,41 @@ fun OperatorDashboardScreen(
 
 @Composable
 private fun DashboardHeader(
-    fullName: String,
-    stationId: String,
-    onRefresh: () -> Unit,
+    fullName    : String,
+    stationId   : String,
+    onRefresh   : () -> Unit,
     isRefreshing: Boolean
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier              = Modifier.fillMaxWidth(),
+        verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(ZimGreen),
+                modifier         = Modifier.size(46.dp).clip(CircleShape).background(ZimGreen),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = fullName.firstOrNull()?.uppercase() ?: "O",
-                    color = Color.White,
+                    text       = fullName.firstOrNull()?.uppercase() ?: "O",
+                    color      = Color.White,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp
+                    fontSize   = 20.sp
                 )
             }
             Column {
-                Text(text = "Hello, ${fullName.substringBefore(" ")}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(text = "Station: $stationId", fontSize = 12.sp, color = Color.Gray)
+                Text("Hello, ${fullName.substringBefore(" ")}",
+                    fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Station: $stationId", fontSize = 12.sp, color = Color.Gray)
             }
         }
         IconButton(onClick = onRefresh, enabled = !isRefreshing) {
             if (isRefreshing) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = ZimGreen)
+                CircularProgressIndicator(modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp, color = ZimGreen)
             } else {
-                Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = ZimGreen)
+                Icon(Icons.Default.Refresh, "Refresh", tint = ZimGreen)
             }
         }
     }
@@ -341,77 +326,73 @@ private fun ShiftBannerCard(
     shift        : ShiftData,
     canCloseShift: Boolean,
     onCloseShift : () -> Unit
-) {    Card(
-    modifier = Modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(12.dp),
-    colors = CardDefaults.cardColors(containerColor = ZimGreen.copy(alpha = 0.06f)),
-    border = androidx.compose.foundation.BorderStroke(1.dp, ZimGreen.copy(alpha = 0.25f))
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape    = RoundedCornerShape(12.dp),
+        colors   = CardDefaults.cardColors(containerColor = ZimGreen.copy(alpha = 0.06f)),
+        border   = BorderStroke(1.dp, ZimGreen.copy(alpha = 0.25f))
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(modifier = Modifier.size(8.dp).clip(CircleShape)
-                    .background(if (shift.status == "Open") ZimGreen else ZimRed))
-                Text(text = shift.id, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
-                Box(
-                    modifier = Modifier
-                        .background(
-                            if (shift.status == "Open") ZimGreen.copy(alpha = 0.12f) else ZimRed.copy(alpha = 0.12f),
-                            RoundedCornerShape(20.dp)
-                        )
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = shift.status.uppercase(),
-                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                        color = if (shift.status == "Open") ZimGreen else ZimRed
-                    )
+        Row(
+            modifier              = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment     = Alignment.CenterVertically
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(modifier = Modifier.size(8.dp).clip(CircleShape)
+                        .background(if (shift.status == "Open") ZimGreen else ZimRed))
+                    Text(shift.id, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimGreen)
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                if (shift.status == "Open") ZimGreen.copy(alpha = 0.12f)
+                                else ZimRed.copy(alpha = 0.12f),
+                                RoundedCornerShape(20.dp)
+                            )
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(shift.status.uppercase(), fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (shift.status == "Open") ZimGreen else ZimRed)
+                    }
                 }
+                Text("${shift.type} · Started: ${formatShiftDate(shift.startFull)}",
+                    fontSize = 12.sp, color = Color.Gray)
             }
-            Text(text = "${shift.type} · Started: ${formatShiftDate(shift.startFull)}", fontSize = 12.sp, color = Color.Gray)
-        }
-        if (shift.status == "Open" && canCloseShift) {
-            OutlinedButton(
-                onClick = onCloseShift,
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = ZimRed),
-                border = androidx.compose.foundation.BorderStroke(1.dp, ZimRed)
-            ) {
-                Text("Close Shift", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            if (shift.status == "Open" && canCloseShift) {
+                OutlinedButton(
+                    onClick = onCloseShift,
+                    shape   = RoundedCornerShape(8.dp),
+                    colors  = ButtonDefaults.outlinedButtonColors(contentColor = ZimRed),
+                    border  = BorderStroke(1.dp, ZimRed)
+                ) {
+                    Text("Close Shift", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
             }
         }
     }
 }
-}
-
 
 // ─── Revenue Tile ─────────────────────────────────────────────────────────────
 
 @Composable
 private fun RevenueTile(
-    modifier     : Modifier           = Modifier,
-    byeCurrency  : Map<String, Double>,
-    zwgToUsdRate : Double             = 0.0,   // ZWG per 1 USD
-    zarToUsdRate : Double             = 0.0,   // ZAR per 1 USD
-    isBlind      : Boolean            = false,
-    onClick      : () -> Unit
+    modifier    : Modifier           = Modifier,
+    byeCurrency : Map<String, Double>,
+    zwgToUsdRate: Double             = 0.0,
+    zarToUsdRate: Double             = 0.0,
+    isBlind     : Boolean            = false,
+    onClick     : () -> Unit
 ) {
-    // Consolidate all currencies to USD:
-    //   USD  → as-is
-    //   ZWG  → divide by rate (rate = ZWG per 1 USD)
-    //   ZAR  → divide by rate (rate = ZAR per 1 USD)
-    //   Other → excluded
     val consolidatedUsd = byeCurrency.entries
         .filter { it.value > 0 }
         .sumOf { (ccy, amt) ->
             when {
-                ccy.equals("USD", ignoreCase = true) -> amt
-                ccy.equals("ZWG", ignoreCase = true) && zwgToUsdRate > 0 -> amt / zwgToUsdRate
-                ccy.equals("ZAR", ignoreCase = true) && zarToUsdRate > 0 -> amt / zarToUsdRate
+                ccy.equals("USD", ignoreCase = true)                       -> amt
+                ccy.equals("ZWG", ignoreCase = true) && zwgToUsdRate > 0   -> amt / zwgToUsdRate
+                ccy.equals("ZAR", ignoreCase = true) && zarToUsdRate > 0   -> amt / zarToUsdRate
                 else -> 0.0
             }
         }
@@ -422,10 +403,8 @@ private fun RevenueTile(
         colors    = CardDefaults.cardColors(containerColor = ZimGreen),
         elevation = CardDefaults.cardElevation(4.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
@@ -438,21 +417,18 @@ private fun RevenueTile(
                 Icon(Icons.Default.ChevronRight, null,
                     tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
             }
-
-            // Total USD only — no per-currency breakdown
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.Bottom) {
                 Text("USD", fontSize = 11.sp, fontWeight = FontWeight.Bold,
                     color = ZimYellow.copy(alpha = 0.8f),
                     modifier = Modifier.padding(bottom = 3.dp))
                 Text(
-                    text = if (isBlind) "*****" else String.format("%.2f", consolidatedUsd),
-                    fontSize = 26.sp,
+                    text       = if (isBlind) "*****" else String.format("%.2f", consolidatedUsd),
+                    fontSize   = 26.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = ZimYellow
+                    color      = ZimYellow
                 )
             }
-
             Text("Shift Revenue", fontSize = 11.sp, fontWeight = FontWeight.Bold,
                 color = Color.White.copy(alpha = 0.75f))
         }
@@ -463,45 +439,38 @@ private fun RevenueTile(
 
 @Composable
 private fun StatTile(
-    modifier: Modifier = Modifier,
-    icon: ImageVector,
-    label: String,
-    value: String,
+    modifier : Modifier = Modifier,
+    icon     : ImageVector,
+    label    : String,
+    value    : String,
     tileColor: Color,
     textColor: Color,
-    onClick: () -> Unit
+    onClick  : () -> Unit
 ) {
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .semantics {
-                contentDescription = "$label, $value"
-                role = Role.Button
-            }
+        modifier = modifier.fillMaxWidth()
+            .semantics { contentDescription = "$label, $value"; role = Role.Button }
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = tileColor),
+        shape     = RoundedCornerShape(16.dp),
+        colors    = CardDefaults.cardColors(containerColor = tileColor),
         elevation = CardDefaults.cardElevation(4.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
-                        .background(Color.White.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Box(modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
+                    .background(Color.White.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center) {
+                    Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
                 }
-                Icon(Icons.Default.ChevronRight, contentDescription = null,
+                Icon(Icons.Default.ChevronRight, null,
                     tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
             }
-            Text(text = value, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = textColor)
-            Text(text = label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.75f))
+            Text(value, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = textColor)
+            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                color = Color.White.copy(alpha = 0.75f))
         }
     }
 }
@@ -510,38 +479,42 @@ private fun StatTile(
 
 @Composable
 private fun PrinterTile(printer: PrinterData, onClick: () -> Unit) {
-    val isOnline = printer.status in listOf("OK", "ONLINE")
+    val isOnline    = printer.status in listOf("OK", "ONLINE")
     val statusColor = if (isOnline) ZimGreen else ZimRed
     Card(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+        modifier  = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+        shape     = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(4.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+        Row(modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(modifier = Modifier.size(42.dp).clip(RoundedCornerShape(10.dp))
-                    .background(statusColor.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Print, contentDescription = null, tint = statusColor, modifier = Modifier.size(22.dp))
+                    .background(statusColor.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Print, null, tint = statusColor, modifier = Modifier.size(22.dp))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(text = "Printer", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text(text = if (isOnline) printer.address else "Not connected", fontSize = 12.sp, color = Color.Gray)
+                    Text("Printer", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(if (isOnline) printer.address else "Not connected",
+                        fontSize = 12.sp, color = Color.Gray)
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(modifier = Modifier.background(statusColor.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(modifier = Modifier.background(statusColor.copy(alpha = 0.12f),
+                    RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(statusColor))
-                        Text(text = if (isOnline) "ONLINE" else "OFFLINE",
+                        Text(if (isOnline) "ONLINE" else "OFFLINE",
                             fontSize = 11.sp, fontWeight = FontWeight.Bold, color = statusColor)
                     }
                 }
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.ChevronRight, null,
+                    tint = Color.Gray, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -553,20 +526,19 @@ private fun PrinterTile(printer: PrinterData, onClick: () -> Unit) {
 fun TilesErrorCard(message: String, onRetry: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = ZimRed.copy(alpha = 0.08f))
+        shape    = RoundedCornerShape(12.dp),
+        colors   = CardDefaults.cardColors(containerColor = ZimRed.copy(alpha = 0.08f))
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp).fillMaxWidth(),
+        Row(modifier = Modifier.padding(16.dp).fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+            verticalAlignment = Alignment.CenterVertically) {
             Row(modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Warning, contentDescription = null, tint = ZimRed, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Warning, null, tint = ZimRed, modifier = Modifier.size(18.dp))
                 Column {
-                    Text("Dashboard unavailable", fontWeight = FontWeight.SemiBold, color = ZimRed, fontSize = 13.sp)
+                    Text("Dashboard unavailable",
+                        fontWeight = FontWeight.SemiBold, color = ZimRed, fontSize = 13.sp)
                     Text(message, color = ZimRed.copy(alpha = 0.75f), fontSize = 12.sp)
                 }
             }
@@ -581,20 +553,16 @@ fun TilesErrorCard(message: String, onRetry: () -> Unit) {
 
 @Composable
 private fun CashupPendingBanner() {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape    = RoundedCornerShape(12.dp),
-        colors   = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E1))
-    ) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E1))) {
         Row(modifier = Modifier.padding(14.dp),
-            verticalAlignment   = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("⏳", fontSize = 20.sp)
             Column(modifier = Modifier.weight(1f)) {
-                Text("Cashup Pending Review", fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp, color = ZimOrange)
-                Text("Your cashup declaration has been submitted. " +
-                        "Awaiting supervisor approval.",
+                Text("Cashup Pending Review",
+                    fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimOrange)
+                Text("Your cashup declaration has been submitted. Awaiting supervisor approval.",
                     fontSize = 12.sp, color = ZimBrownish)
             }
         }
@@ -604,36 +572,22 @@ private fun CashupPendingBanner() {
 // ─── Cashup Waived Banner ─────────────────────────────────────────────────────
 
 @Composable
-private fun CashupWaivedBanner(
-    notes        : String,
-    shiftId      : String,
-    navController: NavController
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape    = RoundedCornerShape(12.dp),
-        colors   = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))
-    ) {
-        Column(modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun CashupWaivedBanner(notes: String, shiftId: String, navController: NavController) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.Warning, null,
-                    tint = ZimRed, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Warning, null, tint = ZimRed, modifier = Modifier.size(18.dp))
                 Text("Cashup Waived — Resubmission Required",
                     fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ZimRed)
             }
-            if (notes.isNotBlank()) {
-                Text("Supervisor notes: $notes",
-                    fontSize = 12.sp, color = Color(0xFFB71C1C))
-            }
+            if (notes.isNotBlank())
+                Text("Supervisor notes: $notes", fontSize = 12.sp, color = Color(0xFFB71C1C))
             Button(
-                onClick = {
-                    navController.navigate(
-                        NavRoutes.cashupDeclaration(shiftId, "—", "—", 0, 0.0))
-                },
-                shape  = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ZimRed),
+                onClick  = { navController.navigate(NavRoutes.cashupDeclaration(shiftId, "—", "—", 0, 0.0)) },
+                shape    = RoundedCornerShape(8.dp),
+                colors   = ButtonDefaults.buttonColors(containerColor = ZimRed),
                 modifier = Modifier.fillMaxWidth().height(44.dp)
             ) {
                 Icon(Icons.Default.Refresh, null, modifier = Modifier.size(16.dp))
@@ -664,28 +618,21 @@ private fun CashupStatusDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
 
                 Text(if (isPending) "⏳" else "⚠️", fontSize = 40.sp)
-
-                Text(
-                    if (isPending) "Cashup Awaiting Review"
-                    else "Cashup Waived",
+                Text(if (isPending) "Cashup Awaiting Review" else "Cashup Waived",
                     fontSize = 18.sp, fontWeight = FontWeight.Bold,
                     color = if (isPending) ZimOrange else ZimRed,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
 
                 Card(shape = RoundedCornerShape(10.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isPending) Color(0xFFFFF8E1)
-                        else Color(0xFFFFEBEE))) {
+                        containerColor = if (isPending) Color(0xFFFFF8E1) else Color(0xFFFFEBEE))) {
                     Column(modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             if (isPending)
-                                "Your cashup declaration is pending supervisor review. " +
-                                        "You will be notified once it has been reviewed."
+                                "Your cashup declaration is pending supervisor review. You will be notified once it has been reviewed."
                             else
-                                "Your supervisor has waived your cashup submission. " +
-                                        "Please resubmit with corrected amounts.",
+                                "Your supervisor has waived your cashup submission. Please resubmit with corrected amounts.",
                             fontSize = 13.sp,
                             color = if (isPending) ZimBrownish else Color(0xFFB71C1C),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -693,8 +640,7 @@ private fun CashupStatusDialog(
                         if (isWaived && notes.isNotBlank()) {
                             HorizontalDivider(color = ZimRed.copy(alpha = 0.2f))
                             Text("Supervisor notes:", fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFB71C1C))
+                                fontWeight = FontWeight.Bold, color = Color(0xFFB71C1C))
                             Text(notes, fontSize = 13.sp, color = Color(0xFFB71C1C))
                         }
                     }
@@ -702,10 +648,9 @@ private fun CashupStatusDialog(
 
                 if (isWaived) {
                     Button(
-                        onClick = {
+                        onClick  = {
                             onDismiss()
-                            navController.navigate(
-                                NavRoutes.cashupDeclaration(shiftId, "—", "—", 0, 0.0))
+                            navController.navigate(NavRoutes.cashupDeclaration(shiftId, "—", "—", 0, 0.0))
                         },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape    = RoundedCornerShape(12.dp),
@@ -717,17 +662,16 @@ private fun CashupStatusDialog(
                     }
                 }
 
-                OutlinedButton(
-                    onClick  = onDismiss,
+                OutlinedButton(onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape    = RoundedCornerShape(12.dp)
-                ) {
+                    shape    = RoundedCornerShape(12.dp)) {
                     Text(if (isPending) "OK, Got It" else "Resubmit Later")
                 }
             }
         }
     }
 }
+
 // ─── Fiscal Day Card ──────────────────────────────────────────────────────────
 
 @Composable
@@ -737,29 +681,22 @@ private fun FiscalDayCard(
     message         : String?,
     isFiscalLinked  : Boolean = false,
     deviceId        : Long    = 0L,
+    closeDayEnabled : Boolean = true,
     onOpenDay       : () -> Unit,
     onCloseDay      : () -> Unit,
     onRefreshStatus : () -> Unit,
     onDismissMsg    : () -> Unit
 ) {
-    // No device linked — show a simplified card directing marshal to Fiscal Details
     if (!isFiscalLinked) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape    = RoundedCornerShape(12.dp),
-            colors   = CardDefaults.cardColors(containerColor = ZimOrange.copy(alpha = 0.07f)),
-            border   = BorderStroke(1.dp, ZimOrange.copy(alpha = 0.30f))
-        ) {
-            Row(
-                modifier = Modifier.padding(14.dp),
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = ZimOrange.copy(alpha = 0.07f)),
+            border = BorderStroke(1.dp, ZimOrange.copy(alpha = 0.30f))) {
+            Row(modifier = Modifier.padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.Warning, null,
-                    tint = ZimOrange, modifier = Modifier.size(20.dp))
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Warning, null, tint = ZimOrange, modifier = Modifier.size(20.dp))
                 Column {
-                    Text("Fiscal Device Not Linked",
-                        fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Fiscal Device Not Linked", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text("Go to Fiscal Details to link a device before managing fiscal days.",
                         fontSize = 11.sp, color = Color.Gray)
                 }
@@ -767,8 +704,9 @@ private fun FiscalDayCard(
         }
         return
     }
-    val isOpen = status.contains("Opened", ignoreCase = true)
-    val isClosed = status.contains("Closed", ignoreCase = true)
+
+    val isOpen      = status.contains("Opened", ignoreCase = true)
+    val isClosed    = status.contains("Closed", ignoreCase = true)
     val statusColor = when {
         isOpen   -> ZimGreen
         isClosed -> ZimRed
@@ -780,139 +718,86 @@ private fun FiscalDayCard(
         else     -> if (status.isBlank()) "Unknown" else status
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape    = RoundedCornerShape(12.dp),
-        colors   = CardDefaults.cardColors(
-            containerColor = statusColor.copy(alpha = 0.06f)
-        ),
-        border   = BorderStroke(1.dp, statusColor.copy(alpha = 0.30f))
-    ) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = statusColor.copy(alpha = 0.06f)),
+        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.30f))) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
 
-            // ── Status row ────────────────────────────────────────────────────
-            Row(
-                modifier = Modifier.fillMaxWidth(),
+            Row(modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(statusColor)
-                    )
+                verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(statusColor))
                     Column {
-                        Text(
-                            text       = "Fiscal Day",
-                            fontWeight = FontWeight.Bold,
-                            fontSize   = 14.sp
-                        )
-                        Text(
-                            text      = statusLabel,
-                            fontSize  = 12.sp,
-                            color     = statusColor,
-                            fontWeight = FontWeight.Medium
-                        )
+                        Text("Fiscal Day", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(statusLabel, fontSize = 12.sp, color = statusColor,
+                            fontWeight = FontWeight.Medium)
                     }
                 }
-
-                // Refresh status icon button
-                IconButton(
-                    onClick  = onRefreshStatus,
-                    enabled  = !isLoading
-                ) {
+                IconButton(onClick = onRefreshStatus, enabled = !isLoading) {
                     if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier    = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color       = statusColor
-                        )
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp, color = statusColor)
                     } else {
-                        Icon(
-                            imageVector        = Icons.Default.Refresh,
-                            contentDescription = "Refresh status",
-                            tint               = statusColor
-                        )
+                        Icon(Icons.Default.Refresh, "Refresh status", tint = statusColor)
                     }
                 }
             }
 
-            // ── Loading bar ───────────────────────────────────────────────────
             if (isLoading) {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .height(2.dp),
-                    color = statusColor
-                )
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth()
+                    .padding(vertical = 4.dp).height(2.dp), color = statusColor)
             }
 
-            // ── Action buttons ────────────────────────────────────────────────
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // Open Day — shown when closed or unknown
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
                 if (!isOpen) {
-                    Button(
-                        onClick  = onOpenDay,
-                        enabled  = !isLoading,
-                        modifier = Modifier.weight(1f),
-                        shape    = RoundedCornerShape(8.dp),
-                        colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
-                    ) {
-                        Icon(
-                            imageVector        = Icons.Default.LockOpen,
-                            contentDescription = null,
-                            modifier           = Modifier.size(16.dp)
-                        )
+                    Button(onClick = onOpenDay, enabled = !isLoading,
+                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)) {
+                        Icon(Icons.Default.LockOpen, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Open Day", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
 
-                // Close Day — shown when open
                 if (isOpen) {
                     OutlinedButton(
-                        onClick  = onCloseDay,
-                        enabled  = !isLoading,
+                        onClick  = { if (closeDayEnabled) onCloseDay() },
+                        enabled  = !isLoading && closeDayEnabled,
                         modifier = Modifier.weight(1f),
                         shape    = RoundedCornerShape(8.dp),
-                        border   = BorderStroke(1.dp, ZimRed.copy(alpha = 0.6f))
+                        border   = BorderStroke(1.dp,
+                            if (closeDayEnabled) ZimRed.copy(alpha = 0.6f)
+                            else Color.Gray.copy(alpha = 0.3f))
                     ) {
                         Icon(
-                            imageVector        = Icons.Default.Lock,
+                            imageVector = if (closeDayEnabled) Icons.Default.Lock
+                            else Icons.Default.LockPerson,
                             contentDescription = null,
-                            modifier           = Modifier.size(16.dp),
-                            tint               = ZimRed
+                            modifier = Modifier.size(16.dp),
+                            tint     = if (closeDayEnabled) ZimRed else Color.Gray
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text("Close Day", fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp, color = ZimRed)
+                        Text(
+                            text       = if (closeDayEnabled) "Close Day" else "Close Day (Locked)",
+                            fontWeight = FontWeight.Bold,
+                            fontSize   = 13.sp,
+                            color      = if (closeDayEnabled) ZimRed else Color.Gray
+                        )
                     }
                 }
             }
 
-            // ── Feedback message ──────────────────────────────────────────────
             if (!message.isNullOrBlank()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(statusColor.copy(alpha = 0.08f))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(statusColor.copy(alpha = 0.08f))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                    verticalAlignment = Alignment.CenterVertically) {
                     Text(message, fontSize = 12.sp, color = statusColor,
                         modifier = Modifier.weight(1f))
                     IconButton(onClick = onDismissMsg, modifier = Modifier.size(20.dp)) {

@@ -34,6 +34,7 @@ android {
         buildConfigField("String", "CASHUP_HISTORY_ENABLED", "\"${localProperties.getProperty("CASHUP_HISTORY_ENABLED", "true")}\"")
         buildConfigField("String", "ORG_TIN",     "\"${localProperties.getProperty("org.tin",     "220094391")}\"")
         buildConfigField("String", "ORG_VAT_REG", "\"${localProperties.getProperty("org.vat_reg", "2000101822")}\"")
+        buildConfigField("boolean", "FISCAL_CLOSE_DAY_ENABLED", localProperties.getProperty("FISCAL_CLOSE_DAY_ENABLED", "true"))
     }
 
     buildTypes {

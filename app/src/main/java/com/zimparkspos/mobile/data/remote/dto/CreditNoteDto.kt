@@ -21,7 +21,7 @@ data class CreateCreditNoteRequest(
     val txRef: String,
     val client: String,
     val reason: String,
-    val noticeDate: String,
+    val noticeDate: String?,
     val raisedBy: String,
     val shiftId: String
 )

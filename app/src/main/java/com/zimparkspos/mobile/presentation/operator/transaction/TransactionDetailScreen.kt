@@ -74,6 +74,7 @@ fun TransactionDetailScreen(
             currency = uiState.transaction!!.currency,
             paymentType = uiState.transaction!!.breakdown
                 .firstOrNull()?.type ?: "N/A",
+            bookingDate = uiState.transaction?.txDate ?: "",
             reason = uiState.creditNoteReason,
             noticeDate = uiState.creditNoteNoticeDate,
             isLoading = uiState.isIssuingCreditNote,
@@ -448,6 +449,7 @@ fun CreditNoteBottomSheet(
     paymentType: String,
     reason: String,
     noticeDate: String,
+    bookingDate: String,
     isLoading: Boolean,
     onReasonChange: (String) -> Unit,
     onNoticeDateChange: (String) -> Unit,
@@ -456,34 +458,44 @@ fun CreditNoteBottomSheet(
 ) {
     val reasons = listOf("Personal Illness", "National Disaster")
     var showReasonDropdown by remember { mutableStateOf(false) }
+    var showDatePicker     by remember { mutableStateOf(false) }
+    val datePickerState    = rememberDatePickerState()
 
-    var showDatePicker by remember { mutableStateOf(false) }
-    val datePickerState = rememberDatePickerState()
+    // ── Notice date validation ─────────────────────────────────────────────────
+    val noticeDateValid = remember(noticeDate, bookingDate) {
+        if (noticeDate.isBlank()) return@remember false
+        try {
+            val noticeFmt  = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")
+            val bookingFmt = java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy")
+            val notice  = java.time.LocalDate.parse(noticeDate, noticeFmt)
+            val booking = if (bookingDate.isNotBlank())
+                java.time.LocalDate.parse(bookingDate, bookingFmt)
+            else
+                java.time.LocalDate.now()
+            java.time.temporal.ChronoUnit.DAYS.between(notice, booking) >= 30
+        } catch (_: Exception) { false }
+    }
 
-    // Date Picker Dialog
+    val canConfirm = !isLoading && reason.isNotBlank() &&
+            (reason != "Personal Illness" || noticeDateValid)
+
     if (showDatePicker) {
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let { millis ->
-                        val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
-                            .format(java.util.Date(millis))
-                        onNoticeDateChange(date)
+                        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+                        sdf.timeZone = java.util.TimeZone.getTimeZone("UTC")   // ← fix
+                        onNoticeDateChange(sdf.format(java.util.Date(millis)))
                     }
                     showDatePicker = false
-                }) {
-                    Text("OK", color = ZimGreen)
-                }
+                }) { Text("OK", color = ZimGreen) }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel")
-                }
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
             }
-        ) {
-            DatePicker(state = datePickerState)
-        }
+        ) { DatePicker(state = datePickerState) }
     }
 
     ModalBottomSheet(
@@ -493,156 +505,160 @@ fun CreditNoteBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(text = "Issue Credit Note", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-
+            Text("Issue Credit Note", fontWeight = FontWeight.Bold, fontSize = 18.sp)
             HorizontalDivider()
 
-            // Pre-filled info
             TxDetailRow("Transaction", txRef)
-            TxDetailRow("Client", client)
-            TxDetailRow("Amount", "$currency ${String.format("%.2f", amount)}")
+            TxDetailRow("Client",      client)
+            TxDetailRow("Amount",      "$currency ${String.format("%.2f", amount)}")
             TxDetailRow("Payment Type", paymentType)
 
             HorizontalDivider()
 
-            // Reason Dropdown
+            // ── Reason ────────────────────────────────────────────────────────
             ExposedDropdownMenuBox(
-                expanded = showReasonDropdown,
+                expanded         = showReasonDropdown,
                 onExpandedChange = { showReasonDropdown = it }
             ) {
                 OutlinedTextField(
-                    value = reason,
+                    value         = reason,
                     onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Reason") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showReasonDropdown) },
-                    modifier = Modifier.fillMaxWidth().menuAnchor(),
-                    shape = RoundedCornerShape(8.dp)
+                    readOnly      = true,
+                    label         = { Text("Reason") },
+                    trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showReasonDropdown) },
+                    modifier      = Modifier.fillMaxWidth().menuAnchor(),
+                    shape         = RoundedCornerShape(8.dp)
                 )
                 ExposedDropdownMenu(
-                    expanded = showReasonDropdown,
+                    expanded         = showReasonDropdown,
                     onDismissRequest = { showReasonDropdown = false }
                 ) {
                     reasons.forEach { r ->
                         DropdownMenuItem(
-                            text = { Text(r) },
+                            text    = { Text(r) },
                             onClick = { onReasonChange(r); showReasonDropdown = false }
                         )
                     }
                 }
             }
 
-            // Notice Date - only for Personal Illness
+            // ── Personal Illness fields ───────────────────────────────────────
             if (reason == "Personal Illness") {
+
+                // Notice Date picker
                 OutlinedTextField(
-                    value = noticeDate,
+                    value         = noticeDate,
                     onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Notice Date") },
-                    placeholder = { Text("Select date") },
-                    leadingIcon = {
-                        Icon(Icons.Default.DateRange, contentDescription = null)
-                    },
-                    trailingIcon = {
+                    readOnly      = true,
+                    label         = { Text("Notice Date") },
+                    placeholder   = { Text("Select date") },
+                    leadingIcon   = { Icon(Icons.Default.DateRange, null) },
+                    trailingIcon  = {
                         IconButton(onClick = { showDatePicker = true }) {
-                            Icon(Icons.Default.CalendarMonth, contentDescription = "Pick date", tint = ZimGreen)
+                            Icon(Icons.Default.CalendarMonth, "Pick date", tint = ZimGreen)
                         }
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showDatePicker = true },
+                    // Error state when date is chosen but fails the 30-day rule
+                    isError  = noticeDate.isNotBlank() && !noticeDateValid,
+                    modifier = Modifier.fillMaxWidth().clickable { showDatePicker = true },
                     singleLine = true,
-                    shape = RoundedCornerShape(8.dp)
+                    shape    = RoundedCornerShape(8.dp)
                 )
-            }
 
-            if (reason == "Personal Illness") {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = ZimOrangeLight,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        buildAnnotatedString {
-                            append("Notice must be at least ")
-                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("30 days") }
-                            append(" before booking date.")
-                        },
-                        fontSize = 12.sp,
-                        color = ZimOrangeLight
-                    )
+                // Dynamic hint / error below the date field
+                when {
+                    noticeDate.isBlank() -> {
+                        // Plain reminder before user picks anything
+                        Row(
+                            verticalAlignment     = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Warning, null,
+                                tint = Color(0xFFFF9800), modifier = Modifier.size(14.dp))
+                            Text(
+                                buildAnnotatedString {
+                                    append("Notice must be at least ")
+                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("30 days") }
+                                    append(" before booking date.")
+                                },
+                                fontSize = 12.sp, color = Color(0xFFFF9800)
+                            )
+                        }
+                    }
+                    !noticeDateValid -> {
+                        // User picked a date that fails the rule — show error
+                        Row(
+                            verticalAlignment     = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Error, null,
+                                tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(14.dp))
+                            Text(
+                                "Notice date must be at least 30 days before the booking date ($bookingDate).",
+                                fontSize = 12.sp,
+                                color    = MaterialTheme.colorScheme.error,
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
+                    else -> {
+                        // Valid
+                    }
                 }
-            }
 
-            if (reason == "Personal Illness") {
+                // Partial credit info card
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFDE7)),
-                    border = BorderStroke(1.dp, Color(0xFFFFE082))
+                    shape    = RoundedCornerShape(8.dp),
+                    colors   = CardDefaults.cardColors(containerColor = Color(0xFFFFFDE7)),
+                    border   = BorderStroke(1.dp, Color(0xFFFFE082))
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                        Text(
-                            text = "Partial Credit (15% deduction)",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = ZimOrange
-                        )
-                        Text(
-                            text = "Credit: USD ${String.format("%.2f", amount * 0.85)}",
-                            fontSize = 13.sp,
-                            color = ZimBrownish
-                        )
+                        Text("Partial Credit (15% deduction)",
+                            fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFE65100))
+                        Text("Credit: USD ${String.format("%.2f", amount * 0.85)}",
+                            fontSize = 13.sp, color = Color(0xFF5D4037))
                     }
                 }
             }
 
+            // ── National Disaster info card ───────────────────────────────────
             if (reason == "National Disaster") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = CardDefaults.cardColors(containerColor = ZimGreen.copy(alpha = 0.08f)),
-                    border = BorderStroke(1.dp, ZimGreen.copy(alpha = 0.4f))
+                    shape    = RoundedCornerShape(8.dp),
+                    colors   = CardDefaults.cardColors(containerColor = ZimGreen.copy(alpha = 0.08f)),
+                    border   = BorderStroke(1.dp, ZimGreen.copy(alpha = 0.4f))
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                        Text(
-                            text = "Full Credit (0%)",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = ZimGreen
-                        )
-                        Text(
-                            text = "Credit: $currency ${String.format("%.2f", amount)}",
-                            fontSize = 13.sp,
-                            color = ZimGreen
-                        )
+                        Text("Full Credit (0%)",
+                            fontWeight = FontWeight.Bold, fontSize = 13.sp, color = ZimGreen)
+                        Text("Credit: $currency ${String.format("%.2f", amount)}",
+                            fontSize = 13.sp, color = ZimGreen)
                     }
                 }
             }
 
-            // Submit
+            // ── Submit ────────────────────────────────────────────────────────
             Button(
-                onClick = onConfirm,
+                onClick  = onConfirm,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
-                enabled = !isLoading && reason.isNotBlank() && noticeDate.isNotBlank(),
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+                enabled  = canConfirm,
+                shape    = RoundedCornerShape(8.dp),
+                colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 } else {
-                    Icon(Icons.Default.NoteAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.NoteAlt, null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "Issue Credit Note", fontWeight = FontWeight.Bold)
+                    Text("Issue Credit Note", fontWeight = FontWeight.Bold)
                 }
             }
 

@@ -162,8 +162,7 @@ fun SupervisorDashboardScreen(
                 uiState.supervisorData?.let { data ->
                     PendingActionsCard(
                         navController      = navController,
-                        data               = data,
-                        pendingCashupCount = uiState.pendingCashupCount
+                        data               = data
                     )
                     ActiveOperatorsCard(data.activeOperators)
                     RevenueBreakdownCard(data)
@@ -176,59 +175,67 @@ fun SupervisorDashboardScreen(
 
 // ─── Station Overview Card ────────────────────────────────────────────────────
 
-@Composable
-fun StationOverviewCard(data: SupervisorDashboardData) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(4.dp)
-    ) {
-        Column(modifier = Modifier.background(ZimGreen).padding(20.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
-                        .background(Color.White.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.AttachMoney, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Text(text = "USD ${String.format("%.2f", data.totalRevenue)}",
-                        color = ZimYellow, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Text(text = "Active Revenue", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(text = data.totalTransactions.toString(),
-                        color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Text(text = "Transactions", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
-                }
-            }
-        }
-    }
-}
+//@Composable
+//fun StationOverviewCard(data: SupervisorDashboardData) {
+//    Card(
+//        modifier = Modifier.fillMaxWidth(),
+//        shape = RoundedCornerShape(12.dp),
+//        elevation = CardDefaults.cardElevation(4.dp)
+//    ) {
+//        Column(modifier = Modifier.background(ZimGreen).padding(20.dp)) {
+//            Row(modifier = Modifier.fillMaxWidth(),
+//                horizontalArrangement = Arrangement.SpaceBetween,
+//                verticalAlignment = Alignment.CenterVertically) {
+//                Box(
+//                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
+//                        .background(Color.White.copy(alpha = 0.15f)),
+//                    contentAlignment = Alignment.Center
+//                ) {
+//                    Icon(Icons.Default.AttachMoney, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+//                }
+//            }
+//            Spacer(modifier = Modifier.height(12.dp))
+//            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+//                Column {
+//                    Text(text = "USD ${String.format("%.2f", data.totalRevenue)}",
+//                        color = ZimYellow, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+//                    Text(text = "Active Revenue", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+//                }
+//                Column(horizontalAlignment = Alignment.End) {
+//                    Text(text = data.totalTransactions.toString(),
+//                        color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+//                    Text(text = "Transactions", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+//                }
+//            }
+//        }
+//    }
+//}
 
 // ─── Pending Actions Card ─────────────────────────────────────────────────────
 
 @Composable
-fun PendingActionsCard(navController: NavController, data: SupervisorDashboardData, pendingCashupCount: Int = 0) {
+fun PendingActionsCard(navController: NavController, data: SupervisorDashboardData) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        StatTile(
-            modifier = Modifier.weight(1f),
-            icon = Icons.Default.AttachMoney,
-            label = "Active Revenue",
-            value = "USD ${String.format("%.2f", data.totalRevenue)}",
-            tileColor = ZimGreen,
-            textColor = ZimYellow,
-            onClick = {  }
-        )
+        Box(modifier = Modifier.weight(1f)) {
+            StatTile(
+                modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Default.AttachMoney,
+                label = "Active Revenue",
+                value = "USD ${String.format("%.2f", data.totalRevenue)}",
+                tileColor = ZimGreen,
+                textColor = ZimYellow,
+                onClick = {  }
+            )
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         StatTile(
             modifier = Modifier.weight(1f),
             icon = Icons.Default.Receipt,
@@ -238,23 +245,15 @@ fun PendingActionsCard(navController: NavController, data: SupervisorDashboardDa
             textColor = Color.White,
             onClick = {  }
         )
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(modifier = Modifier.weight(1f)) {
-            StatTile(
-                modifier  = Modifier.fillMaxWidth(),
-                icon      = Icons.Default.ConfirmationNumber,
-                label     = "Pending Credit Notes",
-                value     = data.pendingCreditNotes.toString(),
-                tileColor = ZimRedLight,
-                textColor = Color.White,
-                onClick   = { navController.navigate(NavRoutes.CREDIT_NOTES) { launchSingleTop = true } }
-            )
-        }
+        StatTile(
+            modifier  = Modifier.weight(1f),
+            icon      = Icons.Default.ConfirmationNumber,
+            label     = "Pending Credit Notes",
+            value     = data.pendingCreditNotes.toString(),
+            tileColor = ZimRedLight,
+            textColor = Color.White,
+            onClick   = { navController.navigate(NavRoutes.CREDIT_NOTES) { launchSingleTop = true } }
+        )
     }
 }
 

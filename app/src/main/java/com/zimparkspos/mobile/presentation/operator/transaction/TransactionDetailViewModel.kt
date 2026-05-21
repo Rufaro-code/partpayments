@@ -140,8 +140,8 @@ class TransactionDetailViewModel @Inject constructor(
         val tx = _uiState.value.transaction ?: return
         val reason = _uiState.value.creditNoteReason
         val noticeDate = _uiState.value.creditNoteNoticeDate
-        if (reason.isBlank())     { _uiState.value = _uiState.value.copy(errorMessage = "Please select a reason."); return }
-        if (noticeDate.isBlank()) { _uiState.value = _uiState.value.copy(errorMessage = "Please select a notice date."); return }
+        if (reason.isBlank()) { _uiState.value = _uiState.value.copy(errorMessage = "Please select a reason."); return }
+        if (reason == "Personal Illness" && noticeDate.isBlank()) { _uiState.value = _uiState.value.copy(errorMessage = "Please select a notice date."); return }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isIssuingCreditNote = true)
             val username = sessionManager.getUsername() ?: ""
@@ -151,7 +151,7 @@ class TransactionDetailViewModel @Inject constructor(
                     txRef      = tx.ref,
                     client     = tx.customerName ?: "Walk-in",
                     reason     = reason,
-                    noticeDate = noticeDate,
+                    noticeDate = noticeDate.ifBlank { null },
                     raisedBy   = username,
                     shiftId    = shiftId
                 )

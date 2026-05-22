@@ -513,8 +513,9 @@ class CreateTransactionViewModel @Inject constructor(
                 it.name.equals(booking.customerFullName, ignoreCase = true)
             }
         )
-        // Per spec step 5: checkout is skipped — go directly to payment
-        goToStep(2)
+        // Show checkout screen with locked booking items (like quotation flow)
+        // so marshal can review before proceeding to payment
+        goToStep(1)
     }
 
     fun loadQuotationToCart(quotation: QuotationDto) {
@@ -1061,6 +1062,9 @@ class CreateTransactionViewModel @Inject constructor(
                         qrContent   = qrContent
                     )
                     lastResult = printerManager.printEntryTicket(ticket)
+                    // Pause between tickets so printer doesn't buffer-overflow on
+                    // multi-ticket jobs (double-print / multiple tickets)
+                    if (lastResult is PrintResult.Success) delay(800)
                 }
             }
 

@@ -58,7 +58,7 @@ fun RevenueDetailScreen(
 
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),

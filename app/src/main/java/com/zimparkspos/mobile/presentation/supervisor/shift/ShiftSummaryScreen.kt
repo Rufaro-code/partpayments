@@ -180,7 +180,7 @@ fun ShiftSummaryScreen(
 @Composable
 fun ShiftSummaryContent(summary: CloseShiftData, transactions: List<TransactionResponse> = emptyList(), isBlind: Boolean = false, modifier: Modifier = Modifier) {    Column(
         modifier = modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)

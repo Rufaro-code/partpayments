@@ -85,7 +85,7 @@ fun LinkFiscalDeviceScreen(
             else -> {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .background(ZimBackground)
                         .padding(padding)
                         .verticalScroll(rememberScrollState())

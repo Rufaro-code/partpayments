@@ -59,7 +59,7 @@ fun CloseShiftScreen(
     ) { padding ->
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .padding(padding)
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState()),

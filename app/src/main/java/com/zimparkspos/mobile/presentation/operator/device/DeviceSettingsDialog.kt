@@ -84,7 +84,7 @@ fun DeviceSettingsDialog(
             elevation = CardDefaults.cardElevation(8.dp)
         ) {
             // Scrollable content takes remaining space; action buttons are pinned at bottom
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .weight(1f)

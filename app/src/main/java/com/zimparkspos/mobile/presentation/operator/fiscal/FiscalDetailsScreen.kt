@@ -93,7 +93,7 @@ fun FiscalDetailsScreen(
             else -> {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .background(ZimBackground)
                         .padding(padding)
                         .verticalScroll(rememberScrollState())

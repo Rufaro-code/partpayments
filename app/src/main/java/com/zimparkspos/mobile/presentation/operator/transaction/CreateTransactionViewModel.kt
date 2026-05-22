@@ -1064,7 +1064,7 @@ class CreateTransactionViewModel @Inject constructor(
                     lastResult = printerManager.printEntryTicket(ticket)
                     // Pause between tickets so printer doesn't buffer-overflow on
                     // multi-ticket jobs (double-print / multiple tickets)
-                    if (lastResult is PrintResult.Success) delay(800)
+                    if (lastResult is PrintResult.Success) delay(2000)
                 }
             }
 

@@ -231,6 +231,13 @@ fun OperatorDashboardScreen(
                             isBlind = isBlind,
                             onClick       = { navController.navigate(NavRoutes.REVENUE_DETAIL) }
                         )
+                    }
+
+                    // ── Credit Notes tile ────────────────────────────────────
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         StatTile(
                             modifier = Modifier.weight(1f),
                             icon = Icons.Default.Receipt,
@@ -240,13 +247,6 @@ fun OperatorDashboardScreen(
                             textColor = Color.White,
                             onClick = { navController.navigate(NavRoutes.TRANSACTION_HISTORY) }
                         )
-                    }
-
-                    // ── Credit Notes tile ────────────────────────────────────
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
                         StatTile(
                             modifier = Modifier.weight(1f),
                             icon = Icons.Default.ConfirmationNumber,

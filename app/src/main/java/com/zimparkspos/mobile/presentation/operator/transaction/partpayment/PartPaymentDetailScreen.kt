@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import com.zimparkspos.mobile.data.remote.dto.PartPaymentInstalment
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.ui.theme.ZimGreen
@@ -29,9 +30,16 @@ import com.zimparkspos.mobile.ui.theme.ZimYellow
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PartPaymentDetailScreen(
-    navController : NavController,
-    viewModel     : PartPaymentViewModel = hiltViewModel()
+    navController : NavController
 ) {
+    // Share the ViewModel with LookupScreen so account data is preserved
+    val parentEntry = remember(navController.currentBackStackEntry) {
+        try { navController.getBackStackEntry(com.zimparkspos.mobile.navigation.NavRoutes.PART_PAYMENT_LOOKUP) }
+        catch (_: Exception) { null }
+    }
+    val viewModel: PartPaymentViewModel = if (parentEntry != null)
+        hiltViewModel(parentEntry) else hiltViewModel()
+
     val uiState by viewModel.uiState.collectAsState()
     val account = uiState.account ?: run {
         LaunchedEffect(Unit) { navController.popBackStack() }
@@ -70,7 +78,7 @@ fun PartPaymentDetailScreen(
                 shape    = RoundedCornerShape(12.dp),
                 colors   = CardDefaults.cardColors(
                     containerColor = if (account.isClosed) ZimGreen.copy(alpha = 0.07f)
-                                     else ZimOrange.copy(alpha = 0.07f)
+                    else ZimOrange.copy(alpha = 0.07f)
                 )
             ) {
                 Column(modifier = Modifier.padding(16.dp),
@@ -186,7 +194,7 @@ private fun InstalmentRow(instalment: PartPaymentInstalment) {
         shape    = RoundedCornerShape(8.dp),
         colors   = CardDefaults.cardColors(
             containerColor = if (instalment.isFinal) ZimGreen.copy(alpha = 0.06f)
-                             else MaterialTheme.colorScheme.surfaceVariant
+            else MaterialTheme.colorScheme.surfaceVariant
         )
     ) {
         Row(

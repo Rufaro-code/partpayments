@@ -26,9 +26,16 @@ import com.zimparkspos.mobile.ui.theme.ZimRed
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PartPaymentSettleScreen(
-    navController : NavController,
-    viewModel     : PartPaymentViewModel = hiltViewModel()
+    navController : NavController
 ) {
+    // Share the ViewModel with LookupScreen so account data is preserved
+    val parentEntry = remember(navController.currentBackStackEntry) {
+        try { navController.getBackStackEntry(com.zimparkspos.mobile.navigation.NavRoutes.PART_PAYMENT_LOOKUP) }
+        catch (_: Exception) { null }
+    }
+    val viewModel: PartPaymentViewModel = if (parentEntry != null)
+        hiltViewModel(parentEntry) else hiltViewModel()
+
     val uiState by viewModel.uiState.collectAsState()
     val account = uiState.account ?: run {
         LaunchedEffect(Unit) { navController.popBackStack() }
@@ -86,6 +93,41 @@ fun PartPaymentSettleScreen(
                         fontSize   = 18.sp,
                         color      = ZimRed
                     )
+                }
+            }
+
+            // ── Bank picker ───────────────────────────────────────────────────
+            if (uiState.stationBanks.size > 1) {
+                var bankExpanded by remember { mutableStateOf(false) }
+                val selectedBank = uiState.stationBanks.find { it.code == uiState.selectedBankCode }
+                ExposedDropdownMenuBox(
+                    expanded         = bankExpanded,
+                    onExpandedChange = { bankExpanded = it }
+                ) {
+                    OutlinedTextField(
+                        value         = selectedBank?.name ?: "",
+                        onValueChange = {},
+                        readOnly      = true,
+                        label         = { Text("Select Bank") },
+                        isError       = uiState.selectedBankCode.isBlank(),
+                        trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(bankExpanded) },
+                        modifier      = Modifier.fillMaxWidth().menuAnchor(),
+                        shape         = RoundedCornerShape(8.dp)
+                    )
+                    ExposedDropdownMenu(
+                        expanded         = bankExpanded,
+                        onDismissRequest = { bankExpanded = false }
+                    ) {
+                        uiState.stationBanks.forEach { bank ->
+                            DropdownMenuItem(
+                                text    = { Text(bank.name) },
+                                onClick = {
+                                    viewModel.onBankCodeChange(bank.code)
+                                    bankExpanded = false
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -205,7 +247,9 @@ fun PartPaymentSettleScreen(
             }
 
             // ── Confirm button ────────────────────────────────────────────────
-            val canSubmit = uiState.usdEquivalent > 0 && !uiState.isSubmitting
+            val bankRequired = uiState.stationBanks.size > 1
+            val canSubmit = uiState.usdEquivalent > 0 && !uiState.isSubmitting &&
+                    (!bankRequired || uiState.selectedBankCode.isNotBlank())
             Spacer(Modifier.height(4.dp))
             Button(
                 onClick  = viewModel::settlePayment,

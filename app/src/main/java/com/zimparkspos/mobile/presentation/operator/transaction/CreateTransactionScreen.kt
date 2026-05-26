@@ -1324,7 +1324,7 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
             }
         }
 
-        // ── Part Payment toggle (hidden for bookings / quotations) ──────────
+        // ── Part Payment toggle (hidden for bookings and quotations only) ────
         if (!uiState.isFromBooking && !uiState.isFromQuotation) {
             Row(
                 modifier = Modifier
@@ -1342,8 +1342,11 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
                 Column {
                     Text("Part Payment",
                         fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Text("Customer pays in instalments",
-                        fontSize = 12.sp, color = Color.Gray)
+                    Text(
+                        if (viewModel.isUsdOnly) "Customer pays in instalments · USD only"
+                        else "Customer pays in instalments",
+                        fontSize = 12.sp, color = Color.Gray
+                    )
                 }
             }
         }

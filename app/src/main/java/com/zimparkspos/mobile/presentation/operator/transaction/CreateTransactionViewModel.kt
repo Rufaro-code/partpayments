@@ -1164,7 +1164,37 @@ class CreateTransactionViewModel @Inject constructor(
             _uiState.value = state.copy(errorMessage = "Please add a payment amount first."); return
         }
 
+        // ── USD-only guard for Regional / International products ──────────────
+        if (isUsdOnly && firstLine.currency != "USD") {
+            _uiState.value = state.copy(
+                errorMessage = "Regional and International products require USD payment only."
+            )
+            return
+        }
+
         viewModelScope.launch {
+            // ── Fiscal day check (same as proceedToPayment) ───────────────────
+            val fiscEnabled = devicePreferences.isFiscalizationEnabled()
+            if (fiscEnabled) {
+                val status   = devicePreferences.getFiscalDayStatus()
+                val isClosed = status.isNotBlank() && (
+                        status.equals("FiscalDayClosed",      ignoreCase = true) ||
+                                status.equals("FiscalDayCloseFailed", ignoreCase = true) ||
+                                status.uppercase().let { it.contains("CLOSED") && !it.contains("OPENED") }
+                        )
+                if (isClosed) {
+                    val deviceId    = devicePreferences.getDeviceId()
+                    val deviceLabel = if ((deviceId ?: 0L) > 0L) " (Device ID: $deviceId)" else ""
+                    _uiState.value = state.copy(
+                        fiscalDayBlockedMessage =
+                        "Fiscal day is closed$deviceLabel.\n\n" +
+                                "Open the fiscal day on the FDMS portal before processing transactions.\n\n" +
+                                "If you have already opened it, go to Fiscal Details and tap Refresh."
+                    )
+                    return@launch
+                }
+            }
+
             _uiState.value = state.copy(isLoading = true, errorMessage = null)
 
             val marshalName     = sessionManager.getFullName()  ?: ""

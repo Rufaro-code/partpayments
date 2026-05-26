@@ -36,10 +36,17 @@ fun PartPaymentLookupScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    // Clear stale account from previous search when entering lookup
+    LaunchedEffect(Unit) {
+        viewModel.clearAccount()
+    }
+
     // Auto-navigate to detail once account is loaded
     LaunchedEffect(uiState.account) {
         if (uiState.account != null) {
-            navController.navigate(NavRoutes.PART_PAYMENT_DETAIL)
+            navController.navigate(NavRoutes.PART_PAYMENT_DETAIL) {
+                launchSingleTop = true
+            }
         }
     }
 

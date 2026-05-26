@@ -8,6 +8,7 @@ import com.zimparkspos.mobile.data.remote.dto.CurrencyResponse
 import com.zimparkspos.mobile.data.remote.dto.PartPaymentAccount
 import com.zimparkspos.mobile.data.remote.dto.PartPaymentDto
 import com.zimparkspos.mobile.data.remote.dto.PartPaymentInstalment
+import com.zimparkspos.mobile.data.remote.dto.StationBank
 import com.zimparkspos.mobile.data.repository.CurrencyRepository
 import com.zimparkspos.mobile.data.repository.PartPaymentRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -52,6 +53,9 @@ data class PartPaymentUiState(
     // Currencies for picker
     val currencies        : List<CurrencyResponse> = emptyList(),
 
+    // Banks for picker
+    val stationBanks      : List<StationBank> = emptyList(),
+
     // Loading / feedback
     val isSubmitting      : Boolean  = false,
     val submitError       : String?  = null,
@@ -71,7 +75,19 @@ class PartPaymentViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(PartPaymentUiState())
     val uiState: StateFlow<PartPaymentUiState> = _uiState.asStateFlow()
 
-    init { loadCurrencies() }
+    init { loadCurrencies(); loadBanks() }
+
+    private fun loadBanks() {
+        viewModelScope.launch {
+            val banks = sessionManager.getStationBanks()
+            _uiState.value = _uiState.value.copy(
+                stationBanks    = banks,
+                // Auto-select when there's only one bank
+                selectedBankCode = if (banks.size == 1) banks.first().code
+                else _uiState.value.selectedBankCode
+            )
+        }
+    }
 
     // ── Lookup ─────────────────────────────────────────────────────────────────
 
@@ -138,12 +154,12 @@ class PartPaymentViewModel @Inject constructor(
         val rate        = _uiState.value.exchangeRate.let { if (it <= 0) 1.0 else it }
         val outstanding = _uiState.value.outstanding
         val usdEquiv    = if (_uiState.value.selectedCurrency == "USD") tender
-                          else tender / rate
+        else tender / rate
         // Cap USD equivalent at outstanding so we never overpay
         val capped      = min(usdEquiv, outstanding)
         // Change is the tendered-currency surplus
         val exactTender = if (_uiState.value.selectedCurrency == "USD") outstanding
-                          else outstanding * rate
+        else outstanding * rate
         val change      = if (tender > exactTender) tender - exactTender else 0.0
 
         _uiState.value = _uiState.value.copy(

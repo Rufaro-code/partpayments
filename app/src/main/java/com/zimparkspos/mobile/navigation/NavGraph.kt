@@ -8,6 +8,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavHostController
+import com.zimparkspos.mobile.presentation.operator.partpayment.PartPaymentLookupScreen
+import com.zimparkspos.mobile.presentation.operator.partpayment.PartPaymentDetailScreen
+import com.zimparkspos.mobile.presentation.operator.partpayment.PartPaymentSettleScreen
+import com.zimparkspos.mobile.presentation.operator.partpayment.PartPaymentOpenedScreen
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.zimparkspos.mobile.presentation.auth.forgot.ForgotPasswordScreen
@@ -193,6 +197,27 @@ fun NavGraph(
             val productCode = backStackEntry.arguments?.getString("productCode")
             ProductFormScreen(navController, productCode = productCode)
         }
+
+        // ── Part Payments ──────────────────────────────────────────────────────
+        composable(NavRoutes.PART_PAYMENT_LOOKUP) {
+            PartPaymentLookupScreen(navController = navController)
+        }
+        composable(NavRoutes.PART_PAYMENT_DETAIL) {
+            PartPaymentDetailScreen(navController = navController)
+        }
+        composable(NavRoutes.PART_PAYMENT_SETTLE) {
+            PartPaymentSettleScreen(navController = navController)
+        }
+        composable(NavRoutes.PART_PAYMENT_OPENED) { backStackEntry ->
+            val ref         = backStackEntry.arguments?.getString("ppaRef") ?: ""
+            val outstanding = backStackEntry.arguments?.getString("outstanding")?.toDoubleOrNull() ?: 0.0
+            PartPaymentOpenedScreen(
+                ppaRef        = ref,
+                outstanding   = outstanding,
+                navController = navController
+            )
+        }
+
         composable(NavRoutes.QUOTATIONS) {
             QuotationsScreen(navController = navController)
         }

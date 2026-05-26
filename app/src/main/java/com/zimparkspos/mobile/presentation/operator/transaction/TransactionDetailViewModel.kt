@@ -25,6 +25,8 @@ import com.zimparkspos.mobile.core.device.DevicePreferences
 import com.zimparkspos.mobile.core.printer.EntryTicketData
 import com.zimparkspos.mobile.data.local.FiscalDeviceLocalRepository
 import com.zimparkspos.mobile.data.repository.AppSettingsRepository
+import com.zimparkspos.mobile.data.repository.PartPaymentRepository
+import com.zimparkspos.mobile.data.remote.dto.PartPaymentDto
 import kotlinx.coroutines.delay
 
 data class TransactionDetailUiState(
@@ -49,7 +51,10 @@ data class TransactionDetailUiState(
     val creditNoteNoticeDate: String = "",
     val isIssuingCreditNote: Boolean = false,
     val orgTin    : String = "",
-    val orgVatReg : String = ""
+    val orgVatReg : String = "",
+    // Part Payment data — populated when transaction is a PPA instalment
+    val ppaDto       : PartPaymentDto? = null,
+    val isLoadingPpa : Boolean = false
 )
 
 @HiltViewModel
@@ -60,7 +65,8 @@ class TransactionDetailViewModel @Inject constructor(
     private val devicePreferences: DevicePreferences,
     private val printerManager: PrinterManager,
     private val localRepo: FiscalDeviceLocalRepository,
-    private val appSettingsRepository: AppSettingsRepository
+    private val appSettingsRepository: AppSettingsRepository,
+    private val partPaymentRepository: PartPaymentRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TransactionDetailUiState())
@@ -93,11 +99,32 @@ class TransactionDetailViewModel @Inject constructor(
                         isTicketsPrinted = devicePreferences.isEntryTicketsPrinted(ref)
                     )
                     if (result.data.hasEntry) loadEntryTickets(ref)
+                    // If this is a Part Payment instalment, load the PPA details
+                    val ppaRef = extractPpaRef(result.data)
+                    if (ppaRef != null) loadPpaDetails(ppaRef)
                 }
                 is ApiResult.Error -> _uiState.value = _uiState.value.copy(
                     isLoading = false, errorMessage = result.exception.message
                 )
                 else -> {}
+            }
+        }
+    }
+
+    /** Extract PPA ref from item descriptions e.g. "Part Payment – PPA-3456789 · ..." */
+    private fun extractPpaRef(tx: com.zimparkspos.mobile.data.remote.dto.TransactionResponse): String? {
+        val pattern = Regex("PPA-\\d+")
+        return tx.itemsList.firstNotNullOfOrNull { pattern.find(it.descr)?.value }
+    }
+
+    private fun loadPpaDetails(ppaRef: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoadingPpa = true)
+            when (val result = partPaymentRepository.get(ppaRef)) {
+                is ApiResult.Success -> _uiState.value = _uiState.value.copy(
+                    ppaDto = result.data, isLoadingPpa = false
+                )
+                else -> _uiState.value = _uiState.value.copy(isLoadingPpa = false)
             }
         }
     }

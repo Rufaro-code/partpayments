@@ -56,6 +56,16 @@ object NavRoutes {
     const val TRANSACTION_HISTORY_FILTERED = "transaction_history_filtered/{filter}"
     const val TRANSACTION_DETAIL  = "transaction_detail/{ref}"
 
+
+    // Part Payments
+    const val PART_PAYMENT_LOOKUP  = "part_payment_lookup"
+    const val PART_PAYMENT_DETAIL  = "part_payment_detail"
+    const val PART_PAYMENT_SETTLE  = "part_payment_settle"
+    const val PART_PAYMENT_OPENED  = "part_payment_opened/{ppaRef}/{outstanding}"
+
+    fun partPaymentOpened(ref: String, outstanding: Double) =
+        "part_payment_opened/$ref/$outstanding"
+
     // Quotations
     const val QUOTATIONS            = "quotations"
     const val SUPERVISOR_QUOTATIONS = "supervisor_quotations"

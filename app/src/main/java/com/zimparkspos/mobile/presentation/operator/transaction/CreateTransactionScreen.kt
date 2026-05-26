@@ -8,8 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,7 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,9 +49,9 @@ import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimTextSecondary
 import com.zimparkspos.mobile.ui.theme.ZimYellow
 import kotlinx.coroutines.delay
+import androidx.compose.material.icons.filled.CreditCard
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.ui.theme.ZimBlue
-import com.zimparkspos.mobile.ui.theme.ZimOrange
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -154,7 +151,14 @@ fun CreateTransactionScreen(
             buyerTin             = uiState.selectedCustomer?.tin,
             buyerVatReg          = uiState.selectedCustomer?.vatNumber,
             bookingPaymentConfirmed = uiState.bookingPaymentConfirmed,
-            bookingPaymentWarning   = uiState.bookingPaymentWarning
+            bookingPaymentWarning   = uiState.bookingPaymentWarning,
+            ppaRef                  = uiState.ppaRef,
+            ppaInstalmentNo         = uiState.ppaInstalmentNo,
+            ppaTotalPaid            = uiState.ppaTotalPaid,
+            ppaOutstanding          = uiState.ppaOutstanding,
+            ppaFullyPaid            = uiState.ppaFullyPaid,
+            ppaTenderAmount         = uiState.ppaTenderAmount,
+            ppaTenderCurrency       = uiState.ppaTenderCurrency
         )
         return
     }
@@ -223,7 +227,7 @@ fun CreateTransactionScreen(
             when (uiState.currentStep) {
                 0 -> ProductSelectionStep(uiState, viewModel)
                 1 -> CartStep(uiState, viewModel, navController)
-                2 -> PaymentStep(uiState, viewModel)
+                2 -> PaymentStep(uiState, viewModel, navController)
             }
         }
     }
@@ -1320,7 +1324,31 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
             }
         }
 
-        // ── Proceed button ────────────────────────────────────────────────
+        // ── Part Payment toggle (hidden for bookings / quotations) ──────────
+        if (!uiState.isFromBooking && !uiState.isFromQuotation) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { viewModel.togglePartPayment(!uiState.isPartPayment) }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Checkbox(
+                    checked         = uiState.isPartPayment,
+                    onCheckedChange = { viewModel.togglePartPayment(it) },
+                    colors          = CheckboxDefaults.colors(checkedColor = ZimGreen)
+                )
+                Column {
+                    Text("Part Payment",
+                        fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Customer pays in instalments",
+                        fontSize = 12.sp, color = Color.Gray)
+                }
+            }
+        }
+
+        // ── Proceed / Pay in Full button ──────────────────────────────────
         Button(
             onClick  = { viewModel.proceedToPayment() },
             enabled  = canProceed,
@@ -1328,9 +1356,12 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
             shape    = RoundedCornerShape(8.dp),
             colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
         ) {
-            Text(text = "Proceed to Payment", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(Icons.Default.ArrowForward, contentDescription = null)
+            Text(
+                text       = if (uiState.isPartPayment) "Set up Part Payment →"
+                else "Pay in Full →",
+                fontWeight = FontWeight.Bold,
+                fontSize   = 16.sp
+            )
         }
 
     }
@@ -1379,7 +1410,11 @@ fun CartItemRow(item: CartItem, locked: Boolean = false, onRemove: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PaymentStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionViewModel) {
+fun PaymentStep(
+    uiState      : CreateTransactionUiState,
+    viewModel    : CreateTransactionViewModel,
+    navController: NavController
+) {
     val paymentTypes = listOf("CASH", "CARD", "MOBILE_WALLET", "COUPON", "BANK_TRANSFER", "ONLINE_PAYMENT", "OTHER")
     val onlinePaymentMethods = listOf("EcoCash", "OneMoney", "TeleCash", "Paynow")
     val onlineCurrencies = uiState.currencies.filter { it.code in listOf("USD", "ZWG") }
@@ -1830,19 +1865,44 @@ fun PaymentStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionV
         Spacer(Modifier.height(4.dp))
 
         if (!isOnlinePayment) {
-            Button(
-                onClick  = viewModel::submitTransaction,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                enabled  = !uiState.isLoading && viewModel.isFullyPaid,
-                shape    = RoundedCornerShape(8.dp),
-                colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
-            ) {
-                if (uiState.isLoading) {
-                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                } else {
-                    Icon(Icons.Default.Payment, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Complete & Print Receipt", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            // Normal full payment
+            if (!uiState.isPartPayment) {
+                Button(
+                    onClick  = viewModel::submitTransaction,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    enabled  = !uiState.isLoading && viewModel.isFullyPaid,
+                    shape    = RoundedCornerShape(8.dp),
+                    colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+                ) {
+                    if (uiState.isLoading) {
+                        CircularProgressIndicator(color = Color.White,
+                            modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Default.Payment, null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Complete & Print Receipt",
+                            fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    }
+                }
+            } else {
+                // Part Payment — enabled as soon as any payment line is added
+                // (amount can be less than cart total)
+                Button(
+                    onClick  = viewModel::submitPartPayment,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    enabled  = !uiState.isLoading && uiState.paymentLines.isNotEmpty(),
+                    shape    = RoundedCornerShape(8.dp),
+                    colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+                ) {
+                    if (uiState.isLoading) {
+                        CircularProgressIndicator(color = Color.White,
+                            modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Default.CreditCard, null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Part Payment & Print Receipt",
+                            fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    }
                 }
             }
         }
@@ -1879,7 +1939,88 @@ fun TransactionSuccessScreen(
     buyerVatReg : String? = null,
     bookingPaymentConfirmed : Boolean = false,
     bookingPaymentWarning   : String? = null,
+    // Part Payment
+    ppaRef           : String? = null,
+    ppaInstalmentNo  : Int?    = null,
+    ppaTotalPaid     : Double? = null,
+    ppaOutstanding   : Double? = null,
+    ppaFullyPaid     : Boolean = false,
+    ppaTenderAmount  : Double? = null,
+    ppaTenderCurrency: String? = null
 ) {
+    // ── PPA ref popup — shown on top of receipt after Part Payment ────────────
+    var showPpaPopup by remember(ppaRef) { mutableStateOf(ppaRef != null) }
+    if (showPpaPopup && ppaRef != null) {
+        Dialog(onDismissRequest = { showPpaPopup = false }) {
+            Card(
+                shape     = RoundedCornerShape(20.dp),
+                modifier  = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.cardElevation(8.dp)
+            ) {
+                Column(
+                    modifier            = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Default.CheckCircle, null,
+                        tint = ZimGreen, modifier = Modifier.size(52.dp))
+                    Text("Part Payment Opened",
+                        fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    // PPA ref — prominent
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape    = RoundedCornerShape(10.dp),
+                        colors   = CardDefaults.cardColors(
+                            containerColor = ZimGreen.copy(alpha = 0.08f)
+                        )
+                    ) {
+                        Column(
+                            modifier            = Modifier.fillMaxWidth().padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("Account Reference",
+                                fontSize = 11.sp, color = Color.Gray)
+                            Text(ppaRef,
+                                fontSize   = 22.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color      = ZimGreen,
+                                textAlign  = TextAlign.Center
+                            )
+                        }
+                    }
+                    // Outstanding
+                    ppaOutstanding?.let { outstanding ->
+                        Row(modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Outstanding Balance", fontSize = 13.sp, color = Color.Gray)
+                            Text(
+                                if (ppaFullyPaid) "Fully Settled"
+                                else "USD ${String.format("%.2f", outstanding)}",
+                                fontWeight = FontWeight.Bold,
+                                color      = if (ppaFullyPaid) ZimGreen else ZimRed,
+                                fontSize   = 14.sp
+                            )
+                        }
+                    }
+                    Text(
+                        "Give this reference to the customer for future payments.",
+                        fontSize  = 12.sp, color = Color.Gray,
+                        textAlign = TextAlign.Center
+                    )
+                    Button(
+                        onClick  = { showPpaPopup = false },
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape    = RoundedCornerShape(10.dp),
+                        colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
+                    ) {
+                        Text("OK — View Receipt", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    }
+                }
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1949,19 +2090,26 @@ fun TransactionSuccessScreen(
         }
 
         ReceiptCard(
-            transaction             = transaction,
-            paymentLines            = paymentLines,
-            vatRate                 = vatRate,
-            onPrint                 = onPrint,
-            receiptPrinted          = receiptPrinted,
+            transaction              = transaction,
+            paymentLines             = paymentLines,
+            vatRate                  = vatRate,
+            onPrint                  = onPrint,
+            receiptPrinted           = receiptPrinted,
             receiptPrintedWithFiscal = receiptPrintedWithFiscal,
-            isFetchingFiscal        = isFetchingFiscal,
-            orgTin                  = orgTin,
-            orgVatReg               = orgVatReg,
-            marshalDisplayName      = marshalDisplayName,
-            doubleReceiptPrint      = doubleReceiptPrint,
-            buyerTin                = buyerTin,
-            buyerVatReg             = buyerVatReg
+            isFetchingFiscal         = isFetchingFiscal,
+            orgTin                   = orgTin,
+            orgVatReg                = orgVatReg,
+            marshalDisplayName       = marshalDisplayName,
+            doubleReceiptPrint       = doubleReceiptPrint,
+            buyerTin                 = buyerTin,
+            buyerVatReg              = buyerVatReg,
+            ppaRef                   = ppaRef,
+            ppaInstalmentNo          = ppaInstalmentNo,
+            ppaTotalPaid             = ppaTotalPaid,
+            ppaOutstanding           = ppaOutstanding,
+            ppaFullyPaid             = ppaFullyPaid,
+            ppaTenderAmount          = ppaTenderAmount,
+            ppaTenderCurrency        = ppaTenderCurrency
         )
 
         if (isLoadingEntryTickets) {
@@ -2063,7 +2211,15 @@ fun ReceiptCard(
     marshalDisplayName      : String  = "",
     doubleReceiptPrint      : Boolean = false,
     buyerTin                : String? = null,
-    buyerVatReg             : String? = null
+    buyerVatReg             : String? = null,
+    // Part Payment preview fields
+    ppaRef          : String? = null,
+    ppaInstalmentNo : Int?    = null,
+    ppaTotalPaid    : Double? = null,
+    ppaOutstanding  : Double? = null,
+    ppaFullyPaid    : Boolean = false,
+    ppaTenderAmount : Double? = null,
+    ppaTenderCurrency: String? = null
 ) {
     // ── Derive display currency & exchange rate from payment lines ─────────────
     val currency = paymentLines.firstOrNull()?.currency ?: "USD"
@@ -2208,9 +2364,47 @@ fun ReceiptCard(
             if (changeDisplay > 0.001)
                 ReceiptDetailRow("CHANGE", "$currency ${String.format("%.2f", changeDisplay)}")
 
-            Spacer(Modifier.height(4.dp))
-            DashedDivider()
-            Spacer(Modifier.height(8.dp))
+            // ── Part Payment section ───────────────────────────────────────────
+            if (!ppaRef.isNullOrBlank()) {
+                Spacer(Modifier.height(4.dp))
+                DashedDivider()
+                Spacer(Modifier.height(6.dp))
+                val ppaColor = if (ppaFullyPaid) ZimGreen else ZimOrangeLight
+                Text(
+                    text = if (ppaFullyPaid) "PART PAYMENT — FULLY SETTLED" else "PART PAYMENT",
+                    fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                    color = ppaColor,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Spacer(Modifier.height(4.dp))
+                ReceiptDetailRow("Account:",     ppaRef)
+                ppaInstalmentNo?.let { ReceiptDetailRow("Instalment:", "#$it") }
+                val isNonUsd = ppaTenderCurrency != null && ppaTenderCurrency != "USD" && ppaTenderAmount != null
+                if (isNonUsd) {
+                    ReceiptDetailRow("This Payment:", "$ppaTenderCurrency ${String.format("%.2f", ppaTenderAmount)}")
+                    ReceiptDetailRow("  USD Equiv:",   "$currency ${String.format("%.2f", totalUSD)}")
+                } else {
+                    ReceiptDetailRow("This Payment:", "$currency ${String.format("%.2f", totalUSD)}")
+                }
+                ppaTotalPaid?.let   { ReceiptDetailRow("Paid to Date:", "$currency ${String.format("%.2f", it)}") }
+                ppaOutstanding?.let {
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Outstanding", color = Color.Gray, fontSize = 12.sp)
+                        Text(
+                            text = if (ppaFullyPaid) "Fully Settled"
+                            else "$currency ${String.format("%.2f", it)}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize   = 12.sp,
+                            color      = ppaColor
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                DashedDivider()
+                Spacer(Modifier.height(8.dp))
+            }
 
             // ── QR & footer ────────────────────────────────────────────────────
             if (qrBitmap != null) {

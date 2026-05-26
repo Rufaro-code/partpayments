@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NoteAlt
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.ui.graphics.vector.ImageVector
 
 data class DrawerNavItem(
@@ -21,6 +22,7 @@ data class DrawerNavItem(
 val operatorDrawerItems = listOf(
     DrawerNavItem(NavRoutes.OPERATOR_DASHBOARD, "Dashboard", Icons.Default.Home),
     DrawerNavItem(NavRoutes.ACCOUNTS,           "Accounts",  Icons.Default.Group),
+    DrawerNavItem(NavRoutes.PART_PAYMENT_LOOKUP, "Part Payments", Icons.Default.CreditCard),
     DrawerNavItem("logout",                     "Logout",    Icons.Default.ExitToApp, isLogout = true)
 )
 

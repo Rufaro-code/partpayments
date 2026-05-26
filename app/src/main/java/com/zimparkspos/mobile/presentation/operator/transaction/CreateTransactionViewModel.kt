@@ -147,7 +147,18 @@ data class CreateTransactionUiState(
     val fiscalDayBlockedMessage: String? = null,
     // Booking payment confirmation — result of POST /api/bookings/{id}/payments
     val bookingPaymentConfirmed : Boolean = false,
-    val bookingPaymentWarning   : String? = null   // non-null = booking portal not updated
+    val bookingPaymentWarning   : String? = null,  // non-null = booking portal not updated
+    // Part Payment mode — toggled from CartStep checkbox
+    val isPartPayment : Boolean = false,
+    // Part Payment receipt data — set after PPA instalment is created successfully
+    val ppaRef            : String? = null,
+    val ppaInstalmentNo   : Int?    = null,
+    val ppaTotalPaid      : Double? = null,
+    val ppaOutstanding    : Double? = null,
+    val ppaFullyPaid      : Boolean = false,
+    val ppaTenderAmount   : Double? = null,
+    val ppaTenderCurrency : String? = null,
+    val ppaExchangeRate   : Double? = null
 )
 
 // ─── ViewModel ────────────────────────────────────────────────────────────────
@@ -167,7 +178,8 @@ class CreateTransactionViewModel @Inject constructor(
     private val devicePreferences: DevicePreferences,
     private val localRepo: FiscalDeviceLocalRepository,
     private val appSettingsRepository: AppSettingsRepository,
-    private val bookingRepository: BookingRepository
+    private val bookingRepository: BookingRepository,
+    private val partPaymentRepository: PartPaymentRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CreateTransactionUiState())
@@ -893,6 +905,35 @@ class CreateTransactionViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(fiscalDayBlockedMessage = null)
     }
 
+    /** Toggle part payment mode on/off from the CartStep checkbox. */
+    fun togglePartPayment(enabled: Boolean) {
+        _uiState.value = _uiState.value.copy(isPartPayment = enabled)
+    }
+
+    /** Called from the screen after OpenPartPaymentSheet succeeds.
+     *  Stores PPA metadata so printReceipt() can include the Part Payment section. */
+    fun setPpaReceiptData(
+        ref           : String,
+        instalmentNo  : Int,
+        totalPaid     : Double,
+        outstanding   : Double,
+        fullyPaid     : Boolean,
+        tenderAmount  : Double?,
+        tenderCurrency: String?,
+        exchangeRate  : Double?
+    ) {
+        _uiState.value = _uiState.value.copy(
+            ppaRef            = ref,
+            ppaInstalmentNo   = instalmentNo,
+            ppaTotalPaid      = totalPaid,
+            ppaOutstanding    = outstanding,
+            ppaFullyPaid      = fullyPaid,
+            ppaTenderAmount   = tenderAmount,
+            ppaTenderCurrency = tenderCurrency,
+            ppaExchangeRate   = exchangeRate
+        )
+    }
+
     // ─── Print ───────────────────────────────────────────────────────────────
 
     fun printReceipt() {
@@ -984,7 +1025,16 @@ class CreateTransactionViewModel @Inject constructor(
                 buyerVatReg            = _uiState.value.selectedCustomer?.vatNumber,
                 bookingNumber          = txn.bookingNumber,
                 bookingSubTotal        = txn.bookingSubTotal,
-                bookingConservationFee = txn.bookingConservationFee
+                bookingConservationFee = txn.bookingConservationFee,
+                // Part Payment fields — populated when this transaction is a PPA instalment
+                ppaRef          = _uiState.value.ppaRef,
+                ppaInstalmentNo = _uiState.value.ppaInstalmentNo,
+                ppaTotalPaid    = _uiState.value.ppaTotalPaid,
+                ppaOutstanding  = _uiState.value.ppaOutstanding,
+                ppaFullyPaid    = _uiState.value.ppaFullyPaid,
+                ppaTenderAmount = _uiState.value.ppaTenderAmount,
+                ppaTenderCurrency = _uiState.value.ppaTenderCurrency,
+                ppaExchangeRate = _uiState.value.ppaExchangeRate
             )
             // Fetch latest setting from backend; falls back to cached value if offline
             appSettingsRepository.syncSettings()
@@ -1093,6 +1143,136 @@ class CreateTransactionViewModel @Inject constructor(
 
     fun clearPrintMessage() {
         _uiState.value = _uiState.value.copy(printMessage = null)
+    }
+
+    // ─── Submit Part Payment ──────────────────────────────────────────────────
+
+    /**
+     * Opens a Part Payment Account and records the first instalment.
+     * Uses the same payment data the marshal entered on the PaymentStep.
+     * On success sets [successTransaction] so [TransactionSuccessScreen] shows
+     * with the receipt preview — identical UX to a normal transaction.
+     */
+    fun submitPartPayment() {
+        val state = _uiState.value
+        if (state.isLoading) return
+        if (state.cartItems.isEmpty()) {
+            _uiState.value = state.copy(errorMessage = "Cart is empty."); return
+        }
+        val firstLine = state.paymentLines.firstOrNull()
+        if (firstLine == null) {
+            _uiState.value = state.copy(errorMessage = "Please add a payment amount first."); return
+        }
+
+        viewModelScope.launch {
+            _uiState.value = state.copy(isLoading = true, errorMessage = null)
+
+            val marshalName     = sessionManager.getFullName()  ?: ""
+            val marshalUsername = sessionManager.getUsername()   ?: ""
+            val stationId       = sessionManager.getStationId() ?: ""
+
+            // Mirror the same device ID resolution chain as submitTransaction()
+            val deviceIdFromPrefs           = devicePreferences.getDeviceId()
+            val phoneSerial                 = devicePreferences.getPhoneSerial()
+            val deviceSerial                = devicePreferences.getDeviceSerial()
+            val virtualDeviceIdFromSession  = sessionManager.getVirtualDeviceId()
+            val fallbackDeviceByPhone       = localRepo.getByPhoneSerial(phoneSerial)
+            val fallbackDeviceBySerial      = deviceSerial?.let { localRepo.getBySerialNo(it) }
+            val virtualDeviceId: String?    = when {
+                (deviceIdFromPrefs ?: 0L) > 0L                      -> deviceIdFromPrefs.toString()
+                !virtualDeviceIdFromSession.isNullOrBlank()          -> virtualDeviceIdFromSession
+                (fallbackDeviceByPhone?.deviceId ?: 0L) > 0L        -> fallbackDeviceByPhone!!.deviceId.toString()
+                (fallbackDeviceBySerial?.deviceId ?: 0L) > 0L       -> fallbackDeviceBySerial!!.deviceId.toString()
+                else                                                 -> null
+            }
+
+            val isUsd        = firstLine.currency == "USD"
+            val tenderAmount = if (isUsd) null else firstLine.amountInCurrency
+
+            val payload = buildMap<String, Any?> {
+                put("totalAmount",           cartTotal)
+                put("firstInstalmentAmount", firstLine.amountUSD)
+                put("currency",              firstLine.currency)
+                put("paymentType",           firstLine.paymentType)
+                put("customerName",          state.selectedCustomer?.name ?: "Walk-in")
+                put("description",           state.cartItems.joinToString(", ") { it.description })
+                put("stationId",             stationId)
+                put("marshalName",           marshalName)
+                put("marshalUsername",       marshalUsername)
+                put("virtualDeviceId",       virtualDeviceId)
+                put("bankCode",              firstLine.bankCode.ifBlank {
+                    state.paymentLines.firstOrNull { it.bankCode.isNotBlank() }?.bankCode ?: ""
+                })
+                put("items",                 state.cartItems.map { item ->
+                    mapOf("productCode" to item.productCode, "descr" to item.description,
+                        "quantity" to item.quantity, "unitPrice" to item.unitPrice,
+                        "totalPrice" to item.totalPrice)
+                })
+                if (state.selectedCustomer?.id != null) put("customerId", state.selectedCustomer.id)
+                if (tenderAmount != null)               put("tenderAmount", tenderAmount)
+                if (state.bookingResult?.subTotal != null)
+                    put("bookingSubTotal", state.bookingResult.subTotal)
+                if (state.bookingResult?.conservationFee != null)
+                    put("bookingConservationFee", state.bookingResult.conservationFee)
+            }
+
+            when (val result = partPaymentRepository.open(payload)) {
+                is ApiResult.Success -> {
+                    val dto = result.data
+                    val txn = dto.finalTransaction
+
+                    if (txn == null) {
+                        _uiState.value = _uiState.value.copy(
+                            isLoading    = false,
+                            errorMessage = "Part payment opened but transaction data unavailable. Ref: ${dto.account.ref}"
+                        )
+                        return@launch
+                    }
+
+                    // Enrich with local fiscal device id if backend didn't return it
+                    val localId  = devicePreferences.getDeviceId()
+                    val enriched = if (txn.virtualDeviceId.isNullOrBlank() && (localId ?: 0L) > 0L)
+                        txn.copy(virtualDeviceId = localId.toString()) else txn
+
+                    val instalment = dto.instalments.lastOrNull()
+                    val rate = if (!isUsd && firstLine.amountUSD > 0)
+                        firstLine.amountInCurrency / firstLine.amountUSD else null
+
+                    _uiState.value = _uiState.value.copy(
+                        isLoading          = false,
+                        successTransaction = enriched,
+                        isFetchingFiscal   = enriched.receipt?.fiscalStatus == null,
+                        receiptPrinted     = devicePreferences.isReceiptPrinted(enriched.ref),
+                        entryTicketsPrinted = devicePreferences.isEntryTicketsPrinted(enriched.ref),
+                        // PPA receipt data — used by printReceipt()
+                        ppaRef            = dto.account.ref,
+                        ppaInstalmentNo   = instalment?.instalmentNo ?: 1,
+                        ppaTotalPaid      = dto.totalPaid,
+                        ppaOutstanding    = dto.outstanding,
+                        ppaFullyPaid      = dto.fullyPaid,
+                        ppaTenderAmount   = tenderAmount,
+                        ppaTenderCurrency = if (isUsd) null else firstLine.currency,
+                        ppaExchangeRate   = rate
+                    )
+
+                    // Poll for fiscal data same as normal transaction
+                    if (enriched.receipt?.fiscalStatus == null) {
+                        viewModelScope.launch {
+                            val withFiscal = retryFiscalDataFetch(enriched.ref, enriched)
+                            _uiState.value = _uiState.value.copy(
+                                isFetchingFiscal   = false,
+                                successTransaction = withFiscal
+                            )
+                        }
+                    }
+                }
+                is ApiResult.Error -> _uiState.value = _uiState.value.copy(
+                    isLoading    = false,
+                    errorMessage = result.exception.message
+                )
+                else -> _uiState.value = _uiState.value.copy(isLoading = false)
+            }
+        }
     }
 
     fun resetTransaction() {

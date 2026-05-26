@@ -254,6 +254,30 @@ class PrinterManager @Inject constructor(
         lines += L.Row("PAID", "${d.currency} ${d.total}")
         if (d.changeAmount.isNotBlank()) lines += L.Row("CHANGE", "${d.currency} ${d.changeAmount}")
         lines += L.Divider
+
+        // ── Part Payment section ──────────────────────────────────────────────
+        if (!d.ppaRef.isNullOrBlank()) {
+            val ppaHeader = if (d.ppaFullyPaid) "PART PAYMENT - FULLY SETTLED" else "PART PAYMENT"
+            lines += L.MedCenter(ppaHeader)
+            lines += L.Divider
+            lines += L.Row("Account:",      d.ppaRef)
+            d.ppaInstalmentNo?.let { lines += L.Row("Instalment:", "#$it") }
+            // Show tendered currency if non-USD
+            val isNonUsd = d.ppaTenderCurrency != null && d.ppaTenderCurrency != "USD" && d.ppaTenderAmount != null
+            if (isNonUsd) {
+                lines += L.Row("This Payment:", "${d.ppaTenderCurrency} ${String.format("%.2f", d.ppaTenderAmount)}")
+                lines += L.Row("  (Rate ${String.format("%.4f", d.ppaExchangeRate ?: 1.0)}):", "USD ${d.total}")
+            } else {
+                lines += L.Row("This Payment:",  "${d.currency} ${d.total}")
+            }
+            d.ppaTotalPaid?.let    { lines += L.Row("Paid to Date:",  "${d.currency} ${String.format("%.2f", it)}") }
+            d.ppaOutstanding?.let  {
+                val outLabel = if (d.ppaFullyPaid) "FULLY SETTLED" else "${d.currency} ${String.format("%.2f", it)}"
+                lines += L.Bold("Outstanding:", outLabel)
+            }
+            lines += L.Divider
+        }
+
         if (d.qrContent.isNotBlank()) {
             lines += L.QR(d.qrContent)
             lines += L.SmallCenter("Verify receipt manually at")
@@ -412,7 +436,16 @@ data class TransactionReceiptData(
     val bookingSubTotal        : Double? = null,
     val bookingConservationFee : Double? = null,
     val tourismLevyRate        : Double  = 2.0,    // default from backend config
-    val bookingVatRate         : Double  = 15.5    // default from backend config
+    val bookingVatRate         : Double  = 15.5,   // default from backend config
+    // Part Payment fields — null for regular transactions
+    val ppaRef             : String? = null,
+    val ppaInstalmentNo    : Int?    = null,
+    val ppaTotalPaid       : Double? = null,
+    val ppaOutstanding     : Double? = null,
+    val ppaFullyPaid       : Boolean = false,
+    val ppaTenderAmount    : Double? = null,  // raw tendered (non-USD)
+    val ppaTenderCurrency  : String? = null,  // tendered currency
+    val ppaExchangeRate    : Double? = null,  // rate at time of payment
 )
 data class ReceiptItem(val description: String, val qty: Int, val unitPrice: String, val total: String)
 data class ReceiptPayment(val type: String, val currency: String, val amount: String)

@@ -7,6 +7,7 @@ import com.zimparkspos.mobile.core.network.DynamicUrlInterceptor
 import com.zimparkspos.mobile.core.network.SessionExpiredInterceptor
 import com.zimparkspos.mobile.data.remote.api.AppSettingsApiService
 import com.zimparkspos.mobile.data.remote.api.BookingApiService
+import com.zimparkspos.mobile.data.remote.api.PartPaymentApiService
 import com.zimparkspos.mobile.data.remote.api.AuthApiService
 import com.zimparkspos.mobile.data.remote.api.BankApiService
 import com.zimparkspos.mobile.data.remote.api.CashupApiService
@@ -96,4 +97,5 @@ object NetworkModule {
     @Provides @Singleton fun provideOnlinePaymentApiService(r: Retrofit): OnlinePaymentApiService = r.create(OnlinePaymentApiService::class.java)
     @Provides @Singleton fun provideUserApiService(r: Retrofit): UserApiService = r.create(UserApiService::class.java)
     @Provides @Singleton fun provideHsCodeApiService(r: Retrofit): HsCodeApiService = r.create(HsCodeApiService::class.java)
+    @Provides @Singleton fun providePartPaymentApiService(r: Retrofit): PartPaymentApiService = r.create(PartPaymentApiService::class.java)
 }

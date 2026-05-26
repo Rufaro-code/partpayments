@@ -271,6 +271,23 @@ fun OperatorDashboardScreen(
                     }
                 }
 
+                // ── Part Payment quick-search ─────────────────────────────────
+                OutlinedButton(
+                    onClick  = {
+                        navController.navigate(NavRoutes.PART_PAYMENT_LOOKUP) {
+                            launchSingleTop = true
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape    = RoundedCornerShape(8.dp),
+                    colors   = ButtonDefaults.outlinedButtonColors(contentColor = ZimGreen),
+                    border   = androidx.compose.foundation.BorderStroke(1.dp, ZimGreen.copy(alpha = 0.5f))
+                ) {
+                    Icon(Icons.Default.CreditCard, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Settle Part Payment", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                }
+
                 // ── Printer tile ──────────────────────────────────────────────
                 uiState.printerData?.let { printer ->
                     PrinterTile(

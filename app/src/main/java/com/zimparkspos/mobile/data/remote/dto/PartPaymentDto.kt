@@ -12,6 +12,7 @@ data class PartPaymentAccount(
     @SerializedName("customerId")             val customerId          : String? = null,
     @SerializedName("description")            val description         : String  = "",
     @SerializedName("status")                 val status              : String  = "OPEN",
+    @SerializedName("usdOnly")                val usdOnly             : Boolean = false,
     @SerializedName("createdAt")              val createdAt           : String? = null,
     @SerializedName("stationId")              val stationId           : String? = null,
     @SerializedName("shiftId")                val shiftId             : String? = null,

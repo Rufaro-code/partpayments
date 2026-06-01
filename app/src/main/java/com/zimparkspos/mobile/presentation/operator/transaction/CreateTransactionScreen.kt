@@ -29,6 +29,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zimparkspos.mobile.core.utils.adaptivePadding
+import com.zimparkspos.mobile.core.utils.adaptiveCardPadding
+import com.zimparkspos.mobile.core.utils.adaptiveSpacing
+import com.zimparkspos.mobile.core.utils.adaptiveBody
+import com.zimparkspos.mobile.core.utils.adaptiveBodySm
+import com.zimparkspos.mobile.core.utils.adaptiveBodyLg
+import com.zimparkspos.mobile.core.utils.adaptiveTitle
+import com.zimparkspos.mobile.core.utils.adaptiveButtonHeight
+import com.zimparkspos.mobile.core.utils.adaptiveIconSize
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
@@ -274,7 +283,7 @@ fun OnlinePaymentDialog(
             elevation = CardDefaults.cardElevation(8.dp)) {
             Column(modifier = Modifier.padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                verticalArrangement = Arrangement.spacedBy(adaptiveSpacing())) {
 
                 if (isExpired) {
                     Icon(Icons.Default.TimerOff, null, tint = ZimRed, modifier = Modifier.size(56.dp))
@@ -313,7 +322,7 @@ fun OnlinePaymentDialog(
                         fontSize = 20.sp, color = ZimGreen)
                     Card(shape = RoundedCornerShape(10.dp),
                         colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5))) {
-                        Column(modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                        Column(modifier = Modifier.padding(adaptivePadding()).fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("USSD prompt sent to $cell.", fontSize = 13.sp,
@@ -340,7 +349,7 @@ fun OnlinePaymentDialog(
                             Text(timerLabel, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = timerColor)
                         }
                     }
-                    Button(onClick = onCancel, modifier = Modifier.fillMaxWidth().height(50.dp),
+                    Button(onClick = onCancel, modifier = Modifier.fillMaxWidth().height(adaptiveButtonHeight()),
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = ZimRed)) {
                         Text("Cancel", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -429,8 +438,8 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .imePadding()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(adaptivePadding()),
+                    verticalArrangement = Arrangement.spacedBy(adaptiveSpacing())
                 ) {
                     OutlinedTextField(
                         value = uiState.productSearch,
@@ -500,8 +509,8 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
                                 .fillMaxWidth()
                                 .verticalScroll(rememberScrollState())
                                 .imePadding()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                .padding(adaptivePadding()),
+                            verticalArrangement = Arrangement.spacedBy(adaptiveSpacing())
                         ) {
                             OutlinedTextField(
                                 value = uiState.quotationSearch,
@@ -553,7 +562,7 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
                                 .verticalScroll(rememberScrollState())
                                 .imePadding()
                                 .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(adaptiveSpacing())
                         ) {
                             OutlinedTextField(
                                 value = uiState.bookingSearch,
@@ -634,7 +643,7 @@ fun ProductSelectionStep(uiState: CreateTransactionUiState, viewModel: CreateTra
         if (uiState.cartItems.isNotEmpty()) {
             Button(
                 onClick = { viewModel.goToStep(1) },
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp).height(50.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp).height(adaptiveButtonHeight()),
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)
             ) {
@@ -781,7 +790,7 @@ fun DurationBottomSheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(adaptiveSpacing())
         ) {
             Text(product.descr, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text(
@@ -930,7 +939,7 @@ fun DurationBottomSheet(
             Button(
                 onClick  = onConfirm,
                 enabled  = confirmEnabled,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
+                modifier = Modifier.fillMaxWidth().height(adaptiveButtonHeight()),
                 shape    = RoundedCornerShape(8.dp),
                 colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
             ) {
@@ -1355,7 +1364,7 @@ fun CartStep(uiState: CreateTransactionUiState, viewModel: CreateTransactionView
         Button(
             onClick  = { viewModel.proceedToPayment() },
             enabled  = canProceed,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
+            modifier = Modifier.fillMaxWidth().height(adaptiveButtonHeight()),
             shape    = RoundedCornerShape(8.dp),
             colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
         ) {
@@ -1749,7 +1758,7 @@ fun PaymentStep(
                         // Send USSD Prompt button
                         Button(
                             onClick  = { viewModel.initiateOnlinePayment() },
-                            modifier = Modifier.fillMaxWidth().height(54.dp),
+                            modifier = Modifier.fillMaxWidth().height(adaptiveButtonHeight()),
                             enabled  = !uiState.isLoading &&
                                     uiState.currentPaymentMethod.isNotBlank() &&
                                     uiState.customerCell.isNotBlank() &&
@@ -1872,7 +1881,7 @@ fun PaymentStep(
             if (!uiState.isPartPayment) {
                 Button(
                     onClick  = viewModel::submitTransaction,
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    modifier = Modifier.fillMaxWidth().height(adaptiveButtonHeight()),
                     enabled  = !uiState.isLoading && viewModel.isFullyPaid,
                     shape    = RoundedCornerShape(8.dp),
                     colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
@@ -1892,7 +1901,7 @@ fun PaymentStep(
                 // (amount can be less than cart total)
                 Button(
                     onClick  = viewModel::submitPartPayment,
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    modifier = Modifier.fillMaxWidth().height(adaptiveButtonHeight()),
                     enabled  = !uiState.isLoading && uiState.paymentLines.isNotEmpty(),
                     shape    = RoundedCornerShape(8.dp),
                     colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
@@ -2029,7 +2038,7 @@ fun TransactionSuccessScreen(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(adaptiveSpacing())
     ) {
         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(text = "✅", fontSize = 56.sp)
@@ -2127,7 +2136,7 @@ fun TransactionSuccessScreen(
                 // Not yet printed — show print button
                 Button(
                     onClick  = onPrintEntryTickets,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    modifier = Modifier.fillMaxWidth().height(adaptiveButtonHeight()),
                     shape    = RoundedCornerShape(8.dp),
                     colors   = ButtonDefaults.buttonColors(containerColor = ZimGreenLight)
                 ) {
@@ -2190,8 +2199,8 @@ fun TransactionSuccessScreen(
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onDone, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(8.dp)) { Text("Done") }
-            Button(onClick = onNewTransaction, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)) { Text("New Transaction") }
+            OutlinedButton(onClick = onDone, modifier = Modifier.weight(1f).height(adaptiveButtonHeight()), shape = RoundedCornerShape(8.dp)) { Text("Done") }
+            Button(onClick = onNewTransaction, modifier = Modifier.weight(1f).height(adaptiveButtonHeight()), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)) { Text("New Transaction") }
         }
 
         Spacer(modifier = Modifier.height(16.dp))

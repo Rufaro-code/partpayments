@@ -37,7 +37,17 @@ import java.time.format.DateTimeFormatter
 import com.zimparkspos.mobile.navigation.MainScaffold
 import com.zimparkspos.mobile.navigation.NavRoutes
 import com.zimparkspos.mobile.presentation.shared.viewmodel.DashboardViewModel
+import com.zimparkspos.mobile.core.utils.adaptivePadding
+import com.zimparkspos.mobile.core.utils.adaptiveSpacing
+import com.zimparkspos.mobile.core.utils.adaptiveBody
+import com.zimparkspos.mobile.core.utils.adaptiveBodySm
+import com.zimparkspos.mobile.core.utils.adaptiveButtonHeight
 import com.zimparkspos.mobile.ui.theme.ZimGreen
+import com.zimparkspos.mobile.core.utils.adaptivePadding
+import com.zimparkspos.mobile.core.utils.adaptiveSpacing
+import com.zimparkspos.mobile.core.utils.adaptiveBody
+import com.zimparkspos.mobile.core.utils.adaptiveBodySm
+import com.zimparkspos.mobile.core.utils.adaptiveButtonHeight
 import com.zimparkspos.mobile.ui.theme.ZimGreenLight
 import com.zimparkspos.mobile.ui.theme.ZimRed
 import com.zimparkspos.mobile.ui.theme.ZimRedLight
@@ -46,6 +56,11 @@ import com.zimparkspos.mobile.BuildConfig.FISCAL_CLOSE_DAY_ENABLED
 import com.zimparkspos.mobile.domain.model.PrinterData
 import com.zimparkspos.mobile.ui.theme.ZimBackground
 import com.zimparkspos.mobile.ui.theme.ZimBorder
+import com.zimparkspos.mobile.core.utils.adaptivePadding
+import com.zimparkspos.mobile.core.utils.adaptiveSpacing
+import com.zimparkspos.mobile.core.utils.adaptiveBody
+import com.zimparkspos.mobile.core.utils.adaptiveBodySm
+import com.zimparkspos.mobile.core.utils.adaptiveButtonHeight
 import com.zimparkspos.mobile.ui.theme.ZimGreenSurface
 import com.zimparkspos.mobile.ui.theme.ZimOrange
 import com.zimparkspos.mobile.ui.theme.ZimOrangeLight
@@ -278,7 +293,7 @@ fun OperatorDashboardScreen(
                             launchSingleTop = true
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    modifier = Modifier.fillMaxWidth().height(adaptiveButtonHeight()),
                     shape    = RoundedCornerShape(8.dp),
                     colors   = ButtonDefaults.outlinedButtonColors(contentColor = ZimGreen),
                     border   = androidx.compose.foundation.BorderStroke(1.dp, ZimGreen.copy(alpha = 0.5f))
@@ -736,7 +751,7 @@ private fun CashupStatusDialog(
 
                 OutlinedButton(
                     onClick  = onDismiss,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    modifier = Modifier.fillMaxWidth().height(adaptiveButtonHeight()),
                     shape    = RoundedCornerShape(12.dp)
                 ) {
                     Text(if (isPending) "OK, Got It" else "Resubmit Later")

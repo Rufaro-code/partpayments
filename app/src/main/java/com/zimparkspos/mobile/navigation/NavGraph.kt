@@ -8,10 +8,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavHostController
-import com.zimparkspos.mobile.presentation.operator.partpayment.PartPaymentLookupScreen
-import com.zimparkspos.mobile.presentation.operator.partpayment.PartPaymentDetailScreen
-import com.zimparkspos.mobile.presentation.operator.partpayment.PartPaymentSettleScreen
-import com.zimparkspos.mobile.presentation.operator.partpayment.PartPaymentOpenedScreen
+import com.zimparkspos.mobile.presentation.operator.transaction.partpayment.PartPaymentLookupScreen
+import com.zimparkspos.mobile.presentation.operator.transaction.partpayment.PartPaymentDetailScreen
+import com.zimparkspos.mobile.presentation.operator.transaction.partpayment.PartPaymentSettleScreen
+import com.zimparkspos.mobile.presentation.operator.transaction.partpayment.PartPaymentOpenedScreen
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.zimparkspos.mobile.presentation.auth.forgot.ForgotPasswordScreen

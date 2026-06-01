@@ -24,6 +24,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zimparkspos.mobile.core.utils.adaptivePadding
+import com.zimparkspos.mobile.core.utils.adaptiveCardPadding
+import com.zimparkspos.mobile.core.utils.adaptiveSpacing
+import com.zimparkspos.mobile.core.utils.adaptiveBody
+import com.zimparkspos.mobile.core.utils.adaptiveBodySm
+import com.zimparkspos.mobile.core.utils.adaptiveBodyLg
+import com.zimparkspos.mobile.core.utils.adaptiveTitle
+import com.zimparkspos.mobile.core.utils.adaptiveButtonHeight
+import com.zimparkspos.mobile.core.utils.adaptiveIconSize
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.data.remote.dto.PartPaymentDto
@@ -142,8 +151,8 @@ fun TransactionDetailContent(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(adaptivePadding()),
+        verticalArrangement = Arrangement.spacedBy(adaptiveSpacing())
     ) {
 
         // ── Status Header ─────────────────────────────────────────────────────
@@ -153,7 +162,7 @@ fun TransactionDetailContent(
             colors    = CardDefaults.cardColors(containerColor = ZimGreen),
             elevation = CardDefaults.cardElevation(4.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(adaptivePadding())) {
                 Row(
                     modifier              = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -185,7 +194,7 @@ fun TransactionDetailContent(
         // ── Transaction Details ───────────────────────────────────────────────
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(4.dp)) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(adaptivePadding())) {
                 Text("Transaction Details", fontWeight = FontWeight.Bold,
                     fontSize = 16.sp, color = ZimGreen)
                 Spacer(Modifier.height(12.dp))
@@ -467,7 +476,7 @@ fun CreditNoteBottomSheet(
     ModalBottomSheet(onDismissRequest = onDismiss,
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)) {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            verticalArrangement = Arrangement.spacedBy(adaptiveSpacing())) {
             Text("Issue Credit Note", fontWeight = FontWeight.Bold, fontSize = 18.sp)
             HorizontalDivider()
             TxDetailRow("Transaction",  txRef)
@@ -552,7 +561,7 @@ fun CreditNoteBottomSheet(
                 }
             }
 
-            Button(onClick = onConfirm, modifier = Modifier.fillMaxWidth().height(50.dp),
+            Button(onClick = onConfirm, modifier = Modifier.fillMaxWidth().height(adaptiveButtonHeight()),
                 enabled = canConfirm, shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ZimGreen)) {
                 if (isLoading) {

@@ -29,6 +29,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zimparkspos.mobile.core.utils.adaptivePadding
+import com.zimparkspos.mobile.core.utils.adaptiveCardPadding
+import com.zimparkspos.mobile.core.utils.adaptiveSpacing
+import com.zimparkspos.mobile.core.utils.adaptiveBody
+import com.zimparkspos.mobile.core.utils.adaptiveBodySm
+import com.zimparkspos.mobile.core.utils.adaptiveBodyLg
+import com.zimparkspos.mobile.core.utils.adaptiveTitle
+import com.zimparkspos.mobile.core.utils.adaptiveButtonHeight
+import com.zimparkspos.mobile.core.utils.adaptiveIconSize
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.domain.model.ActiveOperatorData
@@ -96,8 +105,8 @@ fun SupervisorDashboardScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(adaptivePadding()),
+                verticalArrangement = Arrangement.spacedBy(adaptiveSpacing())
             ) {
                 // Header
                 Row(
@@ -125,7 +134,7 @@ fun SupervisorDashboardScreen(
                         elevation = CardDefaults.cardElevation(2.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                            modifier = Modifier.padding(adaptivePadding()).fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -263,7 +272,7 @@ fun PendingActionsCard(navController: NavController, data: SupervisorDashboardDa
 fun ActiveOperatorsCard(operators: List<ActiveOperatorData>) {
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(4.dp)) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(adaptivePadding())) {
             Row(modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(text = "Active Marshals", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ZimGreen)

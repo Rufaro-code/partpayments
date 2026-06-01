@@ -19,7 +19,9 @@ data class OnlinePaymentRequest(
     val paymentMethod: String,
     val breakdown: List<OnlinePaymentBreakdown>,
     val itemsList: List<TransactionItem>,
-    val vehicle: TransactionVehicle? = null
+    val vehicle: TransactionVehicle? = null,
+    val ppaRef: String? = null,           // set when settling a PPA via online payment
+    val ppaInstalmentAmount: Double? = null
 )
 
 data class OnlinePaymentBreakdown(

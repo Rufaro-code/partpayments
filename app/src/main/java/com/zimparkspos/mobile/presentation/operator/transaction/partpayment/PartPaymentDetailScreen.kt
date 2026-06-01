@@ -1,4 +1,4 @@
-package com.zimparkspos.mobile.presentation.operator.partpayment
+package com.zimparkspos.mobile.presentation.operator.transaction.partpayment
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*

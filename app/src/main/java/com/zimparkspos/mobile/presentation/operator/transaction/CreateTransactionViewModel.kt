@@ -1233,6 +1233,7 @@ class CreateTransactionViewModel @Inject constructor(
                 put("bankCode",              firstLine.bankCode.ifBlank {
                     state.paymentLines.firstOrNull { it.bankCode.isNotBlank() }?.bankCode ?: ""
                 })
+                put("usdOnly",               isUsdOnly)
                 put("items",                 state.cartItems.map { item ->
                     mapOf("productCode" to item.productCode, "descr" to item.description,
                         "quantity" to item.quantity, "unitPrice" to item.unitPrice,

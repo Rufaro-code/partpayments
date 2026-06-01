@@ -30,6 +30,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zimparkspos.mobile.core.utils.adaptivePadding
+import com.zimparkspos.mobile.core.utils.adaptiveCardPadding
+import com.zimparkspos.mobile.core.utils.adaptiveSpacing
+import com.zimparkspos.mobile.core.utils.adaptiveBody
+import com.zimparkspos.mobile.core.utils.adaptiveBodySm
+import com.zimparkspos.mobile.core.utils.adaptiveBodyLg
+import com.zimparkspos.mobile.core.utils.adaptiveTitle
+import com.zimparkspos.mobile.core.utils.adaptiveButtonHeight
+import com.zimparkspos.mobile.core.utils.adaptiveIconSize
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
@@ -158,7 +167,7 @@ fun LoginScreen(
             ) {
                 Column(
                     modifier            = Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(adaptiveSpacing())
                 ) {
                     Text("Sign In", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = ZimGreen)
 
@@ -208,7 +217,7 @@ fun LoginScreen(
 
                     Button(
                         onClick  = viewModel::login,
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        modifier = Modifier.fillMaxWidth().height(adaptiveButtonHeight()),
                         enabled  = !uiState.isLoading,
                         shape    = RoundedCornerShape(8.dp),
                         colors   = ButtonDefaults.buttonColors(containerColor = ZimGreen)
@@ -320,7 +329,7 @@ private fun NoActiveShiftScreen(
                 onClick  = onAutoRedirect,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .height(adaptiveButtonHeight()),
                 shape  = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ZimRed

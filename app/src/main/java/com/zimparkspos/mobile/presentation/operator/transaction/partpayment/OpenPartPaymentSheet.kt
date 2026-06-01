@@ -1,4 +1,4 @@
-package com.zimparkspos.mobile.presentation.operator.partpayment
+package com.zimparkspos.mobile.presentation.operator.transaction.partpayment
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -97,7 +97,7 @@ fun OpenPartPaymentSheet(
 
             // First instalment amount
             val amtLabel = if (uiState.selectedCurrency == "USD") "First Payment (USD)"
-                           else "First Payment (${uiState.selectedCurrency})"
+            else "First Payment (${uiState.selectedCurrency})"
             OutlinedTextField(
                 value           = uiState.tenderAmountInput,
                 onValueChange   = viewModel::onTenderAmountChange,
@@ -176,8 +176,8 @@ fun OpenPartPaymentSheet(
             }
 
             val canOpen = uiState.usdEquivalent > 0 &&
-                          uiState.usdEquivalent <= totalAmount &&
-                          !uiState.isSubmitting
+                    uiState.usdEquivalent <= totalAmount &&
+                    !uiState.isSubmitting
             Button(
                 onClick = {
                     val isUsd    = uiState.selectedCurrency == "USD"

@@ -17,6 +17,15 @@ import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zimparkspos.mobile.core.utils.adaptivePadding
+import com.zimparkspos.mobile.core.utils.adaptiveCardPadding
+import com.zimparkspos.mobile.core.utils.adaptiveSpacing
+import com.zimparkspos.mobile.core.utils.adaptiveBody
+import com.zimparkspos.mobile.core.utils.adaptiveBodySm
+import com.zimparkspos.mobile.core.utils.adaptiveBodyLg
+import com.zimparkspos.mobile.core.utils.adaptiveTitle
+import com.zimparkspos.mobile.core.utils.adaptiveButtonHeight
+import com.zimparkspos.mobile.core.utils.adaptiveIconSize
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zimparkspos.mobile.data.remote.dto.TransactionResponse
@@ -75,8 +84,8 @@ fun TransactionHistoryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(adaptivePadding()),
+            verticalArrangement = Arrangement.spacedBy(adaptiveSpacing())
         ) {
             // Search
             OutlinedTextField(
@@ -178,7 +187,7 @@ fun TransactionHistoryCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(adaptivePadding()),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
